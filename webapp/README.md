@@ -39,10 +39,11 @@ Next.js (App Router) + TypeScript + Better Auth を採用しています。
 ```text
 webapp/
 ├── app/                  # Next.js App Router
-│   ├── api/              # API Route Handlers
+│   ├── api/              # API Route Handlers（薄層 HTTP 境界アダプター）
 │   │   ├── auth/         # Better Auth 認証エンドポイント
-│   │   ├── epub/         # EPUB 生成 API
-│   │   └── instagram/    # Instagram Graph API プロキシ
+│   │   ├── epub/         # EPUB 生成 API (`/api/epub`, `/api/epub/demo`)
+│   │   ├── instagram/    # Instagram フィード・ハッシュタグ候補 API
+│   │   └── user/         # 退会・セッション破棄 API (`/api/user/delete`)
 │   ├── data-deletion/    # Meta 審査向けデータ削除手順ページ
 │   ├── layout.tsx        # ルートレイアウト
 │   ├── privacy/          # Meta 審査向けプライバシーポリシーページ
@@ -64,9 +65,12 @@ webapp/
     │   ├── feed/         # Step 2: 投稿確認・カルーセル個別選択・並び替え
     │   └── epub-export/  # Step 3: EPUB 装丁設定・表紙テーマ・生成実行・書き出しモーダル
     ├── lib/              # 共通ライブラリ・ロジック
-    │   ├── auth/         # Better Auth 設定・セッションサービス
+    │   ├── auth/         # Better Auth セッション・退会 Cookie 破棄サービス・Zod スキーマ
+    │   ├── client/       # BFF クライアント API ラッパー（共通エラー解析・Zod ランタイム検証）
     │   ├── epub/         # EPUB ビルダー・レンダラー・Zod v4 スキーマ・生成サービス
-    │   └── instagram/    # Instagram Graph API クライアント
+    │   ├── http/         # 全 BFF 共通エラークラス・HTTP エラーレスポンス変換・エラー Zod スキーマ
+    │   ├── instagram/    # Instagram Graph API クライアント・Zod v4 スキーマ・フィード／ハッシュタグサービス
+    │   └── env.ts        # 遅延評価型 Zod v4 環境変数バリデーション
     └── types/            # UI・ドメイン共通型定義 (ui.ts 等)
 ```
 

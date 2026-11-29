@@ -1,0 +1,127 @@
+---
+name: bff-api-architecture
+description: >-
+  Standard Operating Procedure (Agent-SOP) for designing, implementing, and refactoring
+  Next.js BFF Route Handlers, Zod v4 schemas, OpenAPI 3.1 contracts, client API wrappers,
+  and environment variable validation in webapp/. Activate this skill whenever creating
+  or modifying any BFF API endpoint or related schema/client module.
+---
+
+# BFF API 設計・実装 SOP
+
+## Overview
+
+`webapp/` 配下の Next.js BFF API（`app/api/**/route.ts`）、ドメインスキーマ／サービス（`src/lib/`）、OpenAPI 3.1 仕様書生成（`scripts/openapi/bff-document.ts`）、クライアント API ラッパー（`src/lib/client/`）、および環境変数検証（`src/lib/env.ts`）を新規作成・改修・リファクタリングする際の必須手順（Standard Operating Procedure）を定義します。[ADR-0002](../../../docs/adr/0002-api-validation-and-openapi-architecture.md) に基づき、責務分離・型安全性・OpenAPI 単一ソース化・統一エラー応答を担保します。
+
+## Steps
+
+### 1. Zod v4 スキーマと型・UI 共有ヘルパーの設計
+
+入力検証・TypeScript 型・OpenAPI 3.1 仕様を `.meta()` 付き Zod v4 スキーマから単一ソース化します。
+
+**Constraints:**
+
+- クエリパラメータ、リクエストボディ、およびレスポンスボディのスキーマを `webapp/src/lib/<domain>/*.schema.ts` に定義し、すべての公開スキーマと主要プロパティに `.meta({ id, description, example })` を付与すること（MUST）。
+- クエリパラメータやリクエストボディの不正値・範囲外・日付逆転等はフォールバック黙殺せず、`ApiValidationError`（`@/lib/http/errors`）を送出して HTTP `400` を返すこと（MUST）。
+- UI フォームでも検証が必要なルール（必須タイトル、日付範囲逆転チェック等）は、同一 Zod スキーマを使う検証関数（例: `validateEpubTitle`, `validateFeedFilter`）をエクスポートし、フロントエンドへ共有すること（MUST）。
+- レイヤー間の循環依存（`import/no-cycle`）を起こさないよう、共通エラー・共通エラーレスポンスは `src/lib/http/`、ドメイン共通スキーマは下位ドメイン側へ配置すること（MUST）。
+
+### 2. アプリケーションサービスの分離と薄層 Route Handler 実装
+
+Route Handler を HTTP 境界のみに限定し、業務ロジック・外部 API 連携・リソース管理を `src/lib/` へ分離します。
+
+**Constraints:**
+
+- `webapp/app/api/**/route.ts`（`/api/auth/[...all]` 除く）は、①入力パース → ②認証（`resolveInstagramAccessToken`）→ ③サービス呼出 → ④ログ出力 → ⑤レスポンス返却（例外時は `toApiErrorResponse`）のみで構成すること（MUST）。
+- Route Handler から `node:fs` / `node:fs/promises` / `node:os` / `node:path` や低レベルインフラ（`epub-builder`, `meta-api-client` 等）を直接 import してはならない（MUST NOT — Oxlint `architecture/no-low-level-io-in-api-route` で強制）。
+- Route Handler の `catch` ブロック内で `NextResponse.json({ error: ... })` を手書きしてはならない（MUST NOT — Oxlint `architecture/no-raw-error-json-in-api-route` で強制）。必ず `@/lib/http/error-response` の `toApiErrorResponse` を呼び出すこと（MUST）。
+- 認証失敗（未ログイン・セッション内トークン欠落）は `ApiUnauthorizedError` を送出し、HTTP `401` として統一すること（MUST）。
+
+### 3. OpenAPI 3.1 登録と外部仕様との棲み分け
+
+内部 BFF 仕様と外部 Meta API 仕様の役割を明確に分離し、契約テストで登録漏れを自動検知します。
+
+**Constraints:**
+
+- 新規・変更した BFF エンドポイント（`/api/auth/[...all]` 除く）は必ず `webapp/scripts/openapi/bff-document.ts` に登録すること（MUST）。
+- 本番サーバーに `/api/openapi.json` 等の仕様書配信エンドポイントは公開しないこと（MUST NOT — ADR-0002）。
+- 外部 Meta OAuth / Graph API 契約（`docs/openapi/instagram-graph-api.openapi.yaml`）に内部 BFF エンドポイントや BFF 専用スキーマを混在させてはならない（MUST NOT）。
+- `webapp/scripts/openapi/bff-document.test.ts` の自動ルート網羅テストおよび Route Handler 結合テスト（`assertValidOpenApiSchema(buildBffOpenApiDocument(), ...)`）で契約適合を検証すること（MUST）。
+
+### 4. クライアント API ラッパーと環境変数アクセサの整合
+
+クライアント呼び出しと環境変数参照の重複・型ズレ・サイレント障害を防ぎます。
+
+**Constraints:**
+
+- UI / Feature フックから BFF を呼ぶ際は `webapp/src/lib/client/` に専用ラッパー関数を配置し、`api-client.ts` の `extractApiErrorDetail` と `parseValidatedJsonResponse` を用いてエラー解析と Zod ランタイムレスポンス検証を行うこと（MUST）。
+- リクエスト／レスポンス型は Zod スキーマの推論型（`z.input` / `z.output`）と整合させること（MUST）。
+- `process.env` を各ファイルで直接参照せず、`webapp/src/lib/env.ts` の遅延評価型 Zod v4 アクセサ経由で取得・検証すること（MUST）。
+
+### 5. 機械的品質ゲートとセルフレビュー
+
+変更完了前に以下の品質ゲートをすべてエラー 0 件で通過させます。
+
+```bash
+pnpm test
+pnpm lint
+pnpm typecheck
+pnpm format:check
+pnpm lint:openapi
+pnpm lint:md
+pnpm build
+```
+
+#### セルフレビューチェックリスト
+
+- [ ] Route Handler にビジネスロジック、一時リソース操作、手書きエラー JSON 構築が残っていないか？
+- [ ] クエリ・ボディ・レスポンスの Zod v4 スキーマに `.meta()` が付与され、不正入力で `400` が返るか？
+- [ ] `webapp/scripts/openapi/bff-document.ts` に全 BFF ルートが登録され、`pnpm lint:openapi` が警告・エラー 0 件で通るか？
+- [ ] `docs/openapi/instagram-graph-api.openapi.yaml` に内部 BFF 定義が混入していないか？
+- [ ] クライアント API ラッパーが共通エラー解析と Zod ランタイム検証を利用し、UI フォームと共通バリデーションを共有しているか？
+- [ ] `process.env` の直接参照が増えておらず、`src/lib/env.ts` 経由で検証されているか？
+- [ ] 全テストの `describe` / `it` / `it.each` が `vitest-test-authoring` SOP に準拠した日本語表記になっているか？
+
+## Examples
+
+### Good Example: 薄層 Route Handler
+
+```typescript
+/**
+ * @file Instagram 投稿一覧取得 API ルート (`GET /api/instagram/media`)。
+ */
+import { NextResponse } from "next/server";
+import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
+import { toApiErrorResponse } from "@/lib/http/error-response";
+import { parseInstagramMediaQuery } from "@/lib/instagram/instagram-api.schema";
+import { fetchFilteredInstagramMedia } from "@/lib/instagram/media-feed-service";
+import { getLogger } from "@/lib/logger";
+
+const logger = getLogger("api.instagram.media");
+
+export async function GET(request: Request) {
+  try {
+    const filter = parseInstagramMediaQuery(new URL(request.url).searchParams);
+    const accessToken = await resolveInstagramAccessToken(request);
+    const { items } = await fetchFilteredInstagramMedia({ accessToken, filter });
+    return NextResponse.json({ items });
+  } catch (error) {
+    return toApiErrorResponse(error, logger, "Feed request failed");
+  }
+}
+```
+
+### Bad Example: 責務混在・手書きエラー応答（禁止）
+
+```typescript
+// ❌ NG: Route Handler 内でクエリを手書きパースし、catch 内で生 NextResponse.json({ error }) を返している
+export async function GET(request: Request) {
+  try {
+    const limit = Number(new URL(request.url).searchParams.get("limit") ?? "20");
+    // ... 直接 Graph API やファイル I/O を操作 ...
+    return NextResponse.json({ limit });
+  } catch (error) {
+    return NextResponse.json({ error: String(error) }, { status: 401 });
+  }
+}
+```
