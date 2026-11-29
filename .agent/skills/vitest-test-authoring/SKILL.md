@@ -49,11 +49,15 @@ description: >-
 
 **Constraints:**
 
+- **古典派モック方針（Small / Medium 共通・MUST）**:
+  - Small テスト（`*.test.ts`, `*.test.tsx`）および Medium テスト（`*.browser.test.tsx`）のいずれにおいても、**モックはシステム境界（`globalThis.fetch`、外部 API クライアント（`graph-client` 等）、外部認証セッション、ブラウザ API 等の外部 I/O）のみに限定すること**。
+  - アプリ内部のモジュール・関数・サービス・子コンポーネント同士はモックせず実物を動かして振る舞いを検証し、リファクタリング耐性を担保すること。
+  - 一時ファイル出力を伴う処理（EPUB 生成・表紙画像生成等）の検証では `node:fs/promises` をモックせず、`mkdtemp(path.join(os.tmpdir(), ...))` と `finally` での `rm(..., { recursive: true, force: true })` を用いて実ファイルシステム上で検証すること。
 - トップレベル `vi.mock(...)` と `afterEach(() => vi.restoreAllMocks())` を併用する場合は、`beforeEach` 内でモックのデフォルト戻り値を毎回明示的に設定し、2件目以降のテストで `undefined` になる順序依存を防ぐこと（MUST）。
 - `process.env` や `globalThis.fetch` を書き換えるテストでは、元の値を退避し `afterEach` で確実に復元すること（MUST）。
 - React コンポーネントのテストは以下の 2 層を使い分けること（SHOULD）：
   - **Small テスト（`*.test.tsx` / `small` プロジェクト・`pnpm test:small`）**: `react-dom/server` の `renderToStaticMarkup` を用いて静的なマークアップ・WAI-ARIA 属性・各表示バリエーションを高速検証する。
-  - **Medium テスト（`*.browser.test.tsx` / `medium` プロジェクト・`pnpm test:medium` / Vitest Browser Mode）**: 実ブラウザ（Playwright Chromium）＋ Tailwind CSS 上で、クリック・入力・キーボード操作（`Escape` / 矢印キー等）・フォーカス移動・実タップ領域（`getBoundingClientRect()`）・画面内状態遷移を検証する。**原則としてモックはシステム境界（`fetch`・認証クライアント・ブラウザ API 等の外部 I/O）のみに限定し、子コンポーネントはモックしないこと**。
+  - **Medium テスト（`*.browser.test.tsx` / `medium` プロジェクト・`pnpm test:medium` / Vitest Browser Mode）**: 実ブラウザ（Playwright Chromium）＋ Tailwind CSS 上で、クリック・入力・キーボード操作（`Escape` / 矢印キー等）・フォーカス移動・実タップ領域（`getBoundingClientRect()`）・画面内状態遷移を検証する。モックは上記古典派方針に従いシステム境界のみに限定する。
   - サーバー（Next.js BFF）や認証リダイレクトまで含む一気通貫の主要導線（Large テスト・`pnpm test:large`）は Playwright E2E（`playwright-e2e-authoring` スキル）で検証する。
 - Route Handler 等の結合テストで OpenAPI 定義対象エンドポイントを扱う場合は、`webapp/scripts/openapi-contract.mjs` の `assertValidOpenApiSchema` でレスポンス契約もあわせて検証すること（SHOULD）。
 
