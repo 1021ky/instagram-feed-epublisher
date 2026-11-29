@@ -27,6 +27,10 @@ export async function mapWithConcurrency<T, R>(
   let hasError = false;
   let firstError: unknown;
 
+  /**
+   * 共有インデックスから未着手の要素を順に取り出して処理するワーカー。
+   * いずれかのワーカーでエラーが発生した後は、新しい要素を取り出さずに終了する。
+   */
   const runWorker = async (): Promise<void> => {
     while (!hasError) {
       const currentIndex = nextIndex;

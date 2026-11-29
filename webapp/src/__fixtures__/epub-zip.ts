@@ -3,8 +3,11 @@
  */
 import { inflateRawSync } from "node:zlib";
 
+/** ZIP の End of Central Directory レコードのシグネチャ。 */
 const EOCD_SIGNATURE = 0x06054b50;
+/** ZIP の Central Directory ファイルヘッダのシグネチャ。 */
 const CENTRAL_DIR_SIGNATURE = 0x02014b50;
+/** ZIP の Local File ヘッダのシグネチャ。 */
 const LOCAL_HEADER_SIGNATURE = 0x04034b50;
 
 /**

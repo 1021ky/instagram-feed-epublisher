@@ -36,6 +36,11 @@ export type ChapterPreparationInput = {
   outputDir: string;
 };
 
+/**
+ * 1 チャプター（1 ページ 1 画像）分の準備内容。
+ * `sourceItem` は HTML 描画に使う元投稿、`downloadItem` は画像取得に使う投稿
+ * （カルーセル展開時は子画像の ID・URL に差し替え済み）。
+ */
 type ChapterTask = {
   sourceItem: InstagramMedia;
   downloadItem: InstagramMedia;
@@ -73,6 +78,10 @@ export async function prepareChapters(input: ChapterPreparationInput): Promise<E
   return chapters;
 }
 
+/**
+ * 収録対象の投稿だけを抽出し、指定順（未指定時は新しい順）に並び替えます。
+ * 不正な timestamp を持つ投稿は元の順序のまま末尾に配置されます。
+ */
 function prepareItems(
   items: InstagramMedia[],
   selectedMediaIds?: string[],
@@ -93,6 +102,14 @@ function prepareItems(
   return sortItemsByTimestamp(filtered, sortOrder);
 }
 
+/**
+ * カルーセル投稿を 1 ページ 1 画像のチャプタータスクへ展開します。
+ *
+ * @param item - 展開対象のカルーセル投稿
+ * @param selectedChildIds - 収録対象に選ばれた子要素 ID。未指定時は全画像を対象にする
+ * @returns 展開したタスク列。選択が 0 枚でスキップする場合は空配列、
+ *   画像を解決できず単体投稿として扱うべき場合は `null`
+ */
 function expandCarouselTasks(
   item: InstagramMedia,
   selectedChildIds?: string[],
@@ -131,6 +148,10 @@ function expandCarouselTasks(
   }));
 }
 
+/**
+ * 投稿リストを、投稿順・スライド順を保ったままフラットなチャプタータスク列へ展開します。
+ * 単体投稿は 1 タスク、カルーセル投稿は選択された画像ごとに 1 タスクになります。
+ */
 function planChapterTasks(
   items: InstagramMedia[],
   selectedCarouselChildren?: Record<string, string[]>,
@@ -157,6 +178,9 @@ function planChapterTasks(
   return tasks;
 }
 
+/**
+ * チャプタータスク 1 件分の画像を取得し、チャプター HTML を生成します。
+ */
 async function prepareChapterFromTask(
   task: ChapterTask,
   template: LayoutTemplate,

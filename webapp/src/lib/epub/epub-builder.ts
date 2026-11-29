@@ -9,6 +9,11 @@ import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("epub.builder");
 
+/**
+ * html-to-epub のテンプレートディレクトリを解決します。
+ * 実行ディレクトリ（リポジトリルート・webapp・standalone 配下）ごとの候補を順に探索し、
+ * 見つからない場合は先頭の候補を返します。
+ */
 function getTemplatesDir(): string {
   const candidates = [
     path.resolve(
