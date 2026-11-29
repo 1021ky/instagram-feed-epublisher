@@ -104,7 +104,7 @@ function expandCarouselTasks(
     selectedChildIds !== undefined &&
     selectedChildIds.length === 0
   ) {
-    logger.warn("カルーセル投稿で選択された画像が0枚のためスキップします", {
+    logger.info("カルーセル投稿で選択された画像が0枚のためスキップします", {
       itemId: item.id,
     });
     return [];
