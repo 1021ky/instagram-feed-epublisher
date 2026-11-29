@@ -1,7 +1,7 @@
 /**
  * @file html-to-epubを利用したEPUBビルダー。
  */
-import { EPub } from "@lesjoursfr/html-to-epub";
+import { defaultAllowedAttributes, EPub } from "@lesjoursfr/html-to-epub";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { getLogger } from "@/lib/logger";
@@ -9,6 +9,12 @@ import type { InstagramMedia } from "@/lib/instagram/types";
 import { DEFAULT_COVER_THEME_ID } from "@/lib/epub/themes";
 
 const logger = getLogger("epub.builder");
+
+/**
+ * html-to-epub 既定の許可属性一覧は width / height を含まず <img> から自動除去するため、
+ * 電子書籍リーダーの事前レイアウト計算に必要な width / height を明示許可する。
+ */
+const EPUB_ALLOWED_ATTRIBUTES = [...defaultAllowedAttributes, "width", "height"];
 import type { EpubChapter, EpubInput } from "@/lib/epub/types";
 import { loadLayoutTemplate, renderChapterHtml } from "@/lib/epub/template-renderer";
 import { downloadMedia } from "@/lib/epub/media-downloader";
@@ -37,6 +43,57 @@ function getTemplatesDir(): string {
   return candidates[0];
 }
 
+type LayoutTemplate = Awaited<ReturnType<typeof loadLayoutTemplate>>;
+
+/**
+ * 1ページ分の画像をダウンロード・最適化し、チャプターHTMLとメタ情報を組み立てる。
+ */
+async function buildChapterEntry(params: {
+  template: LayoutTemplate;
+  downloadItem: InstagramMedia;
+  chapterItem: InstagramMedia;
+  outputDir: string;
+  pageIndex?: number;
+  totalPages?: number;
+}): Promise<{ chapter: EpubChapter; isOptimized: boolean }> {
+  const { template, downloadItem, chapterItem, outputDir, pageIndex, totalPages } = params;
+  const downloaded = await downloadMedia(downloadItem, outputDir);
+  const isOptimized = downloaded.width !== undefined && downloaded.height !== undefined;
+  const isMultiPage = totalPages !== undefined && totalPages > 1;
+  const baseTitle = chapterItem.caption?.slice(0, 32) || "Instagram Post";
+
+  const renderOptions =
+    pageIndex !== undefined && totalPages !== undefined
+      ? {
+          pageIndex,
+          totalPages,
+          imageWidth: downloaded.width,
+          imageHeight: downloaded.height,
+        }
+      : {
+          imageWidth: downloaded.width,
+          imageHeight: downloaded.height,
+        };
+
+  const html = renderChapterHtml(
+    template,
+    chapterItem,
+    `file://${downloaded.filePath}`,
+    renderOptions,
+  );
+
+  return {
+    isOptimized,
+    chapter: {
+      title: isMultiPage ? `${baseTitle} (${(pageIndex ?? 0) + 1}/${totalPages})` : baseTitle,
+      data: html,
+      filename: isMultiPage
+        ? `${chapterItem.id}_${(pageIndex ?? 0) + 1}.xhtml`
+        : `${chapterItem.id}.xhtml`,
+    },
+  };
+}
+
 /**
  * Instagramメディア項目からEPUBファイルを生成します。
  */
@@ -52,6 +109,17 @@ export async function buildEpub(input: EpubInput, outputDir: string): Promise<st
 
   const template = await loadLayoutTemplate();
   const chapterData: EpubChapter[] = [];
+  let optimizedImageCount = 0;
+  let fallbackImageCount = 0;
+
+  const appendChapter = (entry: { chapter: EpubChapter; isOptimized: boolean }) => {
+    chapterData.push(entry.chapter);
+    if (entry.isOptimized) {
+      optimizedImageCount += 1;
+    } else {
+      fallbackImageCount += 1;
+    }
+  };
 
   logger.debug("Downloading media for chapters", { itemCount: preparedItems.length });
   for (const item of preparedItems) {
@@ -72,8 +140,6 @@ export async function buildEpub(input: EpubInput, outputDir: string): Promise<st
 
       if (resolvedImages.length > 0) {
         const totalPages = resolvedImages.length;
-        const baseTitle = item.caption?.slice(0, 32) || "Instagram Post";
-
         for (const [pageIndex, entry] of resolvedImages.entries()) {
           const downloadItem: InstagramMedia = {
             ...item,
@@ -81,30 +147,35 @@ export async function buildEpub(input: EpubInput, outputDir: string): Promise<st
             media_type: "IMAGE",
             media_url: entry.url,
           };
-          const imagePath = await downloadMedia(downloadItem, outputDir);
-          const html = renderChapterHtml(template, item, `file://${imagePath}`, {
-            pageIndex,
-            totalPages,
-          });
-          chapterData.push({
-            title: totalPages > 1 ? `${baseTitle} (${pageIndex + 1}/${totalPages})` : baseTitle,
-            data: html,
-            filename: totalPages > 1 ? `${item.id}_${pageIndex + 1}.xhtml` : `${item.id}.xhtml`,
-          });
+          appendChapter(
+            await buildChapterEntry({
+              template,
+              downloadItem,
+              chapterItem: item,
+              outputDir,
+              pageIndex,
+              totalPages,
+            }),
+          );
         }
         continue;
       }
     }
 
-    const imagePath = await downloadMedia(item, outputDir);
-    const html = renderChapterHtml(template, item, `file://${imagePath}`);
-    chapterData.push({
-      title: item.caption?.slice(0, 32) || "Instagram Post",
-      data: html,
-      filename: `${item.id}.xhtml`,
-    });
+    appendChapter(
+      await buildChapterEntry({
+        template,
+        downloadItem: item,
+        chapterItem: item,
+        outputDir,
+      }),
+    );
   }
-  logger.info("Media download completed", { chapterCount: chapterData.length });
+  logger.info("Media download completed", {
+    chapterCount: chapterData.length,
+    optimizedImageCount,
+    fallbackImageCount,
+  });
 
   logger.debug("Generating cover image");
   const coverPath = await renderCoverJpg(
@@ -128,6 +199,7 @@ export async function buildEpub(input: EpubInput, outputDir: string): Promise<st
       appendChapterTitles: false,
       content: chapterData,
       css: template.cssContent,
+      allowedAttributes: EPUB_ALLOWED_ATTRIBUTES,
       customOpfTemplatePath: path.join(templatesDir, "epub3", "content.opf.ejs"),
       customNcxTocTemplatePath: path.join(templatesDir, "toc.ncx.ejs"),
       customHtmlTocTemplatePath: path.join(templatesDir, "epub3", "toc.xhtml.ejs"),

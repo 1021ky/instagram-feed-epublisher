@@ -16,6 +16,7 @@ const capturedEpubOptions: Array<Record<string, unknown>> = [];
 const capturedEpubOutputPaths: string[] = [];
 
 vi.mock("@lesjoursfr/html-to-epub", () => ({
+  defaultAllowedAttributes: ["src", "alt"],
   EPub: class {
     constructor(options: Record<string, unknown>, outputPath: string) {
       capturedEpubOptions.push(options);
@@ -29,7 +30,7 @@ vi.mock("@lesjoursfr/html-to-epub", () => ({
 }));
 
 vi.mock("@/lib/epub/media-downloader", () => ({
-  downloadMedia: vi.fn().mockResolvedValue("/tmp/1.jpg"),
+  downloadMedia: vi.fn().mockResolvedValue({ filePath: "/tmp/1.jpg", width: 1080, height: 1080 }),
 }));
 
 vi.mock("@/lib/epub/template-renderer", () => ({
@@ -54,10 +55,16 @@ const items = [
 
 describe("EPUB ビルド処理 (buildEpub)", () => {
   // 各テスト前にモックの状態をリセット
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     // mockRenderをデフォルトの成功状態に戻す
     mockRender.mockResolvedValue(undefined);
+    const { downloadMedia } = await import("@/lib/epub/media-downloader");
+    vi.mocked(downloadMedia).mockResolvedValue({
+      filePath: "/tmp/1.jpg",
+      width: 1080,
+      height: 1080,
+    });
     capturedEpubOptions.length = 0;
     capturedEpubOutputPaths.length = 0;
   });
@@ -109,8 +116,12 @@ describe("EPUB ビルド処理 (buildEpub)", () => {
       "src/__fixtures__/images/feed_img_sample01.png",
     );
 
-    // downloadMediaモックをダミー画像パスを返すように設定
-    vi.mocked(downloadMedia).mockResolvedValue(fixtureImagePath);
+    // downloadMediaモックをダミー画像パスとサイズを返すように設定
+    vi.mocked(downloadMedia).mockResolvedValue({
+      filePath: fixtureImagePath,
+      width: 602,
+      height: 603,
+    });
 
     const epubInput = {
       items: [mockMediaBasic, mockMediaWithSpecialChars, mockMediaWithNewlines],
@@ -290,8 +301,8 @@ describe("EPUB ビルド処理 (buildEpub)", () => {
     const { renderChapterHtml } = await import("@/lib/epub/template-renderer");
 
     vi.mocked(downloadMedia)
-      .mockResolvedValueOnce("/tmp/carousel-1_1.jpg")
-      .mockResolvedValueOnce("/tmp/carousel-1_2.jpg");
+      .mockResolvedValueOnce({ filePath: "/tmp/carousel-1_1.jpg", width: 1080, height: 1080 })
+      .mockResolvedValueOnce({ filePath: "/tmp/carousel-1_2.jpg", width: 960, height: 1200 });
 
     const carouselItem: InstagramMedia = {
       id: "carousel-1",
@@ -350,18 +361,83 @@ describe("EPUB ビルド処理 (buildEpub)", () => {
       expect.anything(),
       carouselItem,
       "file:///tmp/carousel-1_1.jpg",
-      { pageIndex: 0, totalPages: 2 },
+      { pageIndex: 0, totalPages: 2, imageWidth: 1080, imageHeight: 1080 },
     );
     expect(renderChapterHtml).toHaveBeenNthCalledWith(
       2,
       expect.anything(),
       carouselItem,
       "file:///tmp/carousel-1_2.jpg",
-      { pageIndex: 1, totalPages: 2 },
+      { pageIndex: 1, totalPages: 2, imageWidth: 960, imageHeight: 1200 },
     );
     expect(capturedEpubOptions[0]?.content).toEqual([
       { title: "旅の思い出アルバム (1/2)", data: "<html></html>", filename: "carousel-1_1.xhtml" },
       { title: "旅の思い出アルバム (2/2)", data: "<html></html>", filename: "carousel-1_2.xhtml" },
     ]);
+  });
+
+  test("単体投稿の画像サイズをrenderChapterHtmlへ渡し、EPubのallowedAttributesにwidthとheightを含める", async () => {
+    const { downloadMedia } = await import("@/lib/epub/media-downloader");
+    const { renderChapterHtml } = await import("@/lib/epub/template-renderer");
+
+    vi.mocked(downloadMedia).mockResolvedValueOnce({
+      filePath: "/tmp/resized-1.jpg",
+      width: 1200,
+      height: 800,
+    });
+
+    await buildEpub(
+      {
+        items,
+        metadata: {
+          title: "title",
+          author: "author",
+          contact: "contact",
+          instagramUrl: "url",
+        },
+      },
+      "/tmp",
+    );
+
+    expect(renderChapterHtml).toHaveBeenCalledWith(
+      expect.anything(),
+      items[0],
+      "file:///tmp/resized-1.jpg",
+      { imageWidth: 1200, imageHeight: 800 },
+    );
+    expect(capturedEpubOptions[0]?.css).toBe("y");
+    expect(capturedEpubOptions[0]?.allowedAttributes).toEqual(
+      expect.arrayContaining(["src", "alt", "width", "height"]),
+    );
+  });
+
+  test("画像最適化フォールバックでサイズが未取得の場合もEPUB生成を継続する", async () => {
+    const { downloadMedia } = await import("@/lib/epub/media-downloader");
+    const { renderChapterHtml } = await import("@/lib/epub/template-renderer");
+
+    vi.mocked(downloadMedia).mockResolvedValueOnce({
+      filePath: "/tmp/fallback-1.jpg",
+    });
+
+    const output = await buildEpub(
+      {
+        items,
+        metadata: {
+          title: "title",
+          author: "author",
+          contact: "contact",
+          instagramUrl: "url",
+        },
+      },
+      "/tmp",
+    );
+
+    expect(output).toBe("/tmp/instagram-feed.epub");
+    expect(renderChapterHtml).toHaveBeenCalledWith(
+      expect.anything(),
+      items[0],
+      "file:///tmp/fallback-1.jpg",
+      { imageWidth: undefined, imageHeight: undefined },
+    );
   });
 });

@@ -157,6 +157,100 @@ describe("EPUB 章 HTML レンダリング (renderChapterHtml)", () => {
     expect(page2).toContain('<p class="caption"></p>');
     expect(page2).toContain(mockMediaBasic.permalink);
   });
+
+  test("実レイアウトテンプレートはインラインstyleを含まず、widthとheight付きの有効なXHTMLを出力する", async () => {
+    const { loadLayoutTemplate, renderChapterHtml } = await import(realModulePath);
+    const template = await loadLayoutTemplate();
+    const html = renderChapterHtml(template, mockMediaBasic, "file:///tmp/sample.jpg", {
+      imageWidth: 1080,
+      imageHeight: 1350,
+    });
+
+    expect(html).not.toContain("<style>");
+    expect(html).toContain(
+      '<img src="file:///tmp/sample.jpg" alt="Instagram Post Image" width="1080" height="1350" />',
+    );
+
+    const { parseHTML } = await import("linkedom");
+    const { document } = parseHTML(html);
+    expect(document.querySelectorAll("parsererror").length).toBe(0);
+  });
+
+  test.each([
+    {
+      label: "正の整数サイズ指定 (1080x1350)",
+      imageWidth: 1080,
+      imageHeight: 1350,
+      expectedImgTag:
+        '<img src="image.jpg" alt="Instagram Post Image" width="1080" height="1350" />',
+    },
+    {
+      label: "小数サイズ指定 (四捨五入して整数出力)",
+      imageWidth: 1080.4,
+      imageHeight: 1349.6,
+      expectedImgTag:
+        '<img src="image.jpg" alt="Instagram Post Image" width="1080" height="1350" />',
+    },
+    {
+      label: "サイズ未指定 (両方 undefined)",
+      imageWidth: undefined,
+      imageHeight: undefined,
+      expectedImgTag: '<img src="image.jpg" alt="Instagram Post Image" />',
+    },
+    {
+      label: "幅のみ指定 (高さが undefined)",
+      imageWidth: 1080,
+      imageHeight: undefined,
+      expectedImgTag: '<img src="image.jpg" alt="Instagram Post Image" />',
+    },
+    {
+      label: "高さのみ指定 (幅が undefined)",
+      imageWidth: undefined,
+      imageHeight: 1350,
+      expectedImgTag: '<img src="image.jpg" alt="Instagram Post Image" />',
+    },
+    {
+      label: "幅が 0 の境界値",
+      imageWidth: 0,
+      imageHeight: 1200,
+      expectedImgTag: '<img src="image.jpg" alt="Instagram Post Image" />',
+    },
+    {
+      label: "負数サイズ指定",
+      imageWidth: -100,
+      imageHeight: 1200,
+      expectedImgTag: '<img src="image.jpg" alt="Instagram Post Image" />',
+    },
+    {
+      label: "NaN 指定",
+      imageWidth: Number.NaN,
+      imageHeight: 1200,
+      expectedImgTag: '<img src="image.jpg" alt="Instagram Post Image" />',
+    },
+    {
+      label: "Infinity 指定",
+      imageWidth: Number.POSITIVE_INFINITY,
+      imageHeight: 1200,
+      expectedImgTag: '<img src="image.jpg" alt="Instagram Post Image" />',
+    },
+  ])(
+    "画像サイズ属性の境界値 ($label) が期待どおり出力されること",
+    async ({ imageWidth, imageHeight, expectedImgTag }) => {
+      const { renderChapterHtml } = await import(realModulePath);
+      const template = {
+        layoutHtml:
+          '<html><body><img src="{image_filename}" alt="Instagram Post Image" {image_dimensions} /></body></html>',
+        cssContent: "",
+      };
+
+      const html = renderChapterHtml(template, mockMediaBasic, "image.jpg", {
+        imageWidth,
+        imageHeight,
+      });
+
+      expect(html).toContain(expectedImgTag);
+    },
+  );
 });
 
 test("loadLayoutTemplateは読み込み失敗時に例外を投げる", async () => {

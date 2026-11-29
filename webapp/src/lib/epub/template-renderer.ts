@@ -83,7 +83,32 @@ export type ChapterRenderOptions = {
   pageIndex?: number;
   /** カルーセル展開時の総ページ数 */
   totalPages?: number;
+  /** 出力画像の横幅（px） */
+  imageWidth?: number;
+  /** 出力画像の高さ（px） */
+  imageHeight?: number;
 };
+
+/**
+ * <img> タグに付与する width / height 属性文字列を生成する。
+ * いずれかが未指定または正の有限数でない場合はアスペクト比崩れを防ぐため両方省略する。
+ */
+function formatImageDimensionsAttr(width?: number, height?: number): string {
+  if (
+    width === undefined ||
+    height === undefined ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height)
+  ) {
+    return "";
+  }
+  const roundedWidth = Math.round(width);
+  const roundedHeight = Math.round(height);
+  if (roundedWidth <= 0 || roundedHeight <= 0) {
+    return "";
+  }
+  return `width="${roundedWidth}" height="${roundedHeight}"`;
+}
 
 /**
  * Renders a chapter HTML using the book_layout template.
@@ -111,12 +136,15 @@ export function renderChapterHtml(
 
   // post_urlもエスケープ（URLのクエリパラメータに&が含まれる場合があるため）
   const postUrl = escapeXml(item.permalink);
+  const imageDimensions = formatImageDimensionsAttr(options?.imageWidth, options?.imageHeight);
+  const spacedImageDimensions = imageDimensions ? ` ${imageDimensions}` : "";
 
-  // imagePathはローカルファイルパスなのでエスケープ不要
+  // CSS は epub-builder.ts 側で外部 style.css として1回だけ同梱するため、インライン埋め込みは行わない
   const html = template.layoutHtml
-    .replaceAll("{css_content}", template.cssContent)
     .replaceAll("{chapter_title}", chapterTitle)
     .replaceAll("{image_filename}", imagePath)
+    .replaceAll(" {image_dimensions}", spacedImageDimensions)
+    .replaceAll("{image_dimensions}", spacedImageDimensions)
     .replaceAll("{caption_html}", captionHtml)
     .replaceAll("{post_url}", postUrl);
 

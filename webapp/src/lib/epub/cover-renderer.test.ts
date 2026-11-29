@@ -1,4 +1,5 @@
 import path from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -91,6 +92,38 @@ describe("EPUB 表紙画像レンダラー (cover-renderer)", () => {
       expect(fs.existsSync(coverPath)).toBe(true);
       const stats = fs.statSync(coverPath);
       expect(stats.size).toBeGreaterThan(1000);
+
+      const metadata = await sharp(coverPath).metadata();
+      expect(metadata.format).toBe("jpeg");
+      expect(metadata.width).toBe(1200);
+      expect(metadata.height).toBe(1600);
+    } finally {
+      await fsPromises.rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("renderCoverJpg は 1200x1600 を維持しつつ品質 90 の未最適化出力より軽量な JPEG を生成する", async () => {
+    const os = await import("node:os");
+    const fsPromises = await import("node:fs/promises");
+    const fs = await import("node:fs");
+    const tempDir = await fsPromises.mkdtemp(path.join(os.tmpdir(), "cover-opt-test-"));
+
+    try {
+      const coverMetadata = {
+        title: "写真集 2026",
+        subtitle: "軽量化された表紙の検証",
+        author: "著者名",
+        contact: "",
+        instagramUrl: "https://instagram.com/example",
+        coverTheme: "navy" as const,
+      };
+      const svg = await renderCoverSvg(coverMetadata, "navy");
+      const quality90Buffer = await sharp(Buffer.from(svg)).jpeg({ quality: 90 }).toBuffer();
+
+      const coverPath = await renderCoverJpg(coverMetadata, tempDir, "navy");
+      const optimizedSize = fs.statSync(coverPath).size;
+
+      expect(optimizedSize).toBeLessThan(quality90Buffer.length);
     } finally {
       await fsPromises.rm(tempDir, { recursive: true, force: true });
     }

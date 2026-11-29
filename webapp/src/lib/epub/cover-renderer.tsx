@@ -13,6 +13,9 @@ import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("epub.cover-renderer");
 
+/** 表紙 JPEG の出力品質（1200x1600 解像度を維持しつつ mozjpeg で軽量化） */
+export const COVER_JPEG_QUALITY = 80;
+
 export interface LoadedFonts {
   bold: ArrayBuffer;
   regular: ArrayBuffer;
@@ -223,7 +226,9 @@ export async function renderCoverJpg(
   const svg = await renderCoverSvg(metadata, themeId);
 
   logger.debug("Rasterizing cover SVG to JPEG with sharp");
-  const jpegBuffer = await sharp(Buffer.from(svg)).jpeg({ quality: 90 }).toBuffer();
+  const jpegBuffer = await sharp(Buffer.from(svg))
+    .jpeg({ quality: COVER_JPEG_QUALITY, mozjpeg: true })
+    .toBuffer();
 
   const coverPath = path.join(outputDir, "cover.jpg");
   await writeFile(coverPath, jpegBuffer);
