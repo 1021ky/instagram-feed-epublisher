@@ -10,10 +10,18 @@ import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("epub.media-downloader");
 
-/** 電子書籍リーダーでの視認性と容量削減を両立する長辺上限（px） */
+/**
+ * 本文画像リサイズ時の長辺上限（px）。
+ * 1080px 以下では縦長投稿（1080×1350 等）の Retina 画面での精細さが落ちる一方、
+ * 無制限や 1600px 以上ではリーダーのデコード負荷と EPUB 容量が増大するため 1200px としている。
+ */
 export const MAX_IMAGE_DIMENSION = 1200;
 
-/** 本文画像 JPEG 再圧縮品質（mozjpeg 併用） */
+/**
+ * 本文画像 JPEG の圧縮品質（1–100）。
+ * 90 以上では電子書籍リーダー上の見た目差に対してファイルサイズが過剰に増える一方、
+ * 75 以下では写真細部や文字入り画像に JPEG ノイズが目立ちやすいため、画質と軽量化のバランスを取って 80 としている。
+ */
 export const IMAGE_JPEG_QUALITY = 80;
 
 const JPEG_FLATTEN_BACKGROUND = "#ffffff";

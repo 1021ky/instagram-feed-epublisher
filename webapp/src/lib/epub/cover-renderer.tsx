@@ -13,7 +13,11 @@ import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("epub.cover-renderer");
 
-/** 表紙 JPEG の出力品質（1200x1600 解像度を維持しつつ mozjpeg で軽量化） */
+/**
+ * 表紙 JPEG の圧縮品質（1–100）。
+ * 従来の 90 ではファイルサイズが過剰になる一方、75 以下ではタイトル文字の輪郭に
+ * JPEG ノイズが目立ちやすいため、視認性と軽量化のバランスを取って 80 としている。
+ */
 export const COVER_JPEG_QUALITY = 80;
 
 export interface LoadedFonts {
