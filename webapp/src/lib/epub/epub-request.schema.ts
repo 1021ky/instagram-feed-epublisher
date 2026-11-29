@@ -2,9 +2,24 @@
  * @file EPUB生成API向け Zod v4 スキーマ定義および入力正規化パーサー。
  */
 import { z } from "zod";
+import {
+  CHAPTER_TITLE_TEMPLATE_MAX_LENGTH,
+  DEFAULT_CHAPTER_TITLE_TEMPLATE,
+} from "@/lib/epub/chapter-title";
 import { COVER_THEMES, DEFAULT_COVER_THEME_ID } from "@/lib/epub/themes";
 import type { CoverThemeId, EpubMetadata, EpubSortOrder } from "@/lib/epub/types";
+import { DEFAULT_TIME_ZONE, isValidTimeZone } from "@/lib/format/date";
 import type { FeedFilter, InstagramMedia } from "@/lib/instagram/types";
+
+function hasControlCharacter(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
 
 const coverThemeIds = COVER_THEMES.map((theme) => theme.id) as [CoverThemeId, ...CoverThemeId[]];
 
@@ -89,6 +104,42 @@ export const EpubTitleSchema = z
   });
 
 /**
+ * 各ページの章タイトルテンプレートのバリデーションスキーマ（UI と API で共有）。
+ */
+export const ChapterTitleTemplateSchema = z
+  .string({ error: "chapterTitleTemplate は文字列で指定してください" })
+  .trim()
+  .min(1, "ページタイトルを入力してください")
+  .max(
+    CHAPTER_TITLE_TEMPLATE_MAX_LENGTH,
+    `ページタイトルは${CHAPTER_TITLE_TEMPLATE_MAX_LENGTH}文字以内で入力してください`,
+  )
+  .refine((value) => !hasControlCharacter(value), {
+    error: "ページタイトルに改行や制御文字は使用できません",
+  })
+  .meta({
+    id: "ChapterTitleTemplate",
+    description:
+      "EPUB各ページの章タイトルテンプレート（1〜50文字、{N}で掲載順・{YYYY/MM/DD}で投稿年月日を展開）",
+    example: DEFAULT_CHAPTER_TITLE_TEMPLATE,
+  });
+
+/**
+ * 日付変換に利用する IANA タイムゾーン識別子の Zod スキーマ。
+ */
+export const TimeZoneSchema = z
+  .string({ error: "timeZone は文字列で指定してください" })
+  .trim()
+  .refine((value) => isValidTimeZone(value), {
+    error: "timeZone の値が不正です",
+  })
+  .meta({
+    id: "IanaTimeZone",
+    description: "投稿年月日({YYYY/MM/DD})の変換に用いるIANAタイムゾーン識別子（未指定時はUTC）",
+    example: "Asia/Tokyo",
+  });
+
+/**
  * EPUBメタデータの Zod スキーマ。
  */
 export const EpubMetadataSchema = z
@@ -165,6 +216,8 @@ const BaseEpubRequestFields = {
   metadata: EpubMetadataSchema,
   coverTheme: CoverThemeIdSchema.optional(),
   sortOrder: EpubSortOrderSchema.optional(),
+  chapterTitleTemplate: ChapterTitleTemplateSchema.optional(),
+  timeZone: TimeZoneSchema.optional(),
   selectedCarouselChildren: z.record(z.string(), z.array(z.string())).nullish().meta({
     description: "カルーセル投稿ごとの収録対象子メディアIDマップ",
   }),
@@ -240,6 +293,8 @@ export type NormalizedEpubRequest = {
   metadata: EpubMetadata;
   coverTheme: CoverThemeId;
   sortOrder: EpubSortOrder;
+  chapterTitleTemplate: string;
+  timeZone: string;
   selectedMediaIds?: string[];
   excludedMediaIds?: string[];
   selectedCarouselChildren?: Record<string, string[]>;
@@ -262,6 +317,18 @@ export function validateEpubTitle(title: string): string | null {
     return null;
   }
   return result.error.issues[0]?.message ?? "書籍タイトルを入力してください";
+}
+
+/**
+ * クライアント UI とサーバー双方で利用できる章タイトルテンプレート検証ヘルパー。
+ * 有効な場合は `null`、不正な場合はエラーメッセージを返します。
+ */
+export function validateChapterTitleTemplate(template: string): string | null {
+  const result = ChapterTitleTemplateSchema.safeParse(template);
+  if (result.success) {
+    return null;
+  }
+  return result.error.issues[0]?.message ?? "ページタイトルを入力してください";
 }
 
 function optionalNonEmptyString(value?: string): string | undefined {
@@ -294,6 +361,8 @@ function normalizeCommonFields(
 ) {
   const coverTheme = parsed.coverTheme ?? parsed.metadata.coverTheme ?? DEFAULT_COVER_THEME_ID;
   const sortOrder = parsed.sortOrder ?? parsed.filter.sortOrder ?? "desc";
+  const chapterTitleTemplate = parsed.chapterTitleTemplate ?? DEFAULT_CHAPTER_TITLE_TEMPLATE;
+  const timeZone = parsed.timeZone ?? DEFAULT_TIME_ZONE;
 
   return {
     filter: {
@@ -315,6 +384,8 @@ function normalizeCommonFields(
     },
     coverTheme,
     sortOrder,
+    chapterTitleTemplate,
+    timeZone,
     selectedCarouselChildren: normalizeCarouselSelection(parsed.selectedCarouselChildren),
   };
 }

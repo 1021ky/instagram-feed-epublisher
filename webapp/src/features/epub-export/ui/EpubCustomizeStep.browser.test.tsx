@@ -11,6 +11,7 @@ const initialSettings: EpubCustomSettings = {
   author: "@alice",
   coverTheme: "navy",
   sortOrder: "asc",
+  chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
   contact: "",
   instagramUrl: "",
 };
@@ -38,12 +39,11 @@ function StatefulEpubCustomizeStep() {
 }
 
 describe("EPUB装丁設定ステップの操作 (EpubCustomizeStep)", () => {
-  it("タイトルを空にしてフォーカスを外すとエラーが表示され、推奨タイトル入力ボタンで解消されること", async () => {
+  it("タイトルを空にした時点で即座にエラーが表示され、推奨タイトル入力ボタンで解消されること", async () => {
     const screen = await render(<StatefulEpubCustomizeStep />);
     const titleInput = screen.getByLabelText(/書籍タイトル/);
 
     await titleInput.fill("");
-    await screen.getByLabelText("サブタイトル").click();
 
     await expect.element(titleInput).toHaveAttribute("aria-invalid", "true");
     await expect

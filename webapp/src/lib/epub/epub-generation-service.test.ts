@@ -151,6 +151,8 @@ describe("フィードEPUB生成オーケストレーション (generateFeedEpub
           },
           coverTheme: "navy",
           sortOrder: "desc",
+          chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
+          timeZone: "UTC",
         },
       }),
     ).rejects.toThrow(EpubRequestValidationError);

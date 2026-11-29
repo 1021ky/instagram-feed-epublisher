@@ -27,6 +27,11 @@ describe("投稿カード ViewModel 変換 (toPostCardViewModel)", () => {
     expect(vm.carouselPhotos).toEqual([]);
   });
 
+  it("解決済み章タイトルが渡された場合に ViewModel の chapterTitle へ反映すること", () => {
+    const vm = toPostCardViewModel(basePost, "Post 1: 2026/09/20");
+    expect(vm.chapterTitle).toBe("Post 1: 2026/09/20");
+  });
+
   it("キャプション欠落時にデフォルト文言へフォールバックすること", () => {
     const vm = toPostCardViewModel({ ...basePost, caption: "   " });
     expect(vm.caption).toBe("(キャプションなし)");

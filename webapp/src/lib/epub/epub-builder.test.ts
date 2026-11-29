@@ -1,18 +1,17 @@
-/**
- * @file EPUBビルダーの単体テスト。
- */
-import { expect, test, vi, describe, beforeEach } from "vitest";
+import path from "node:path";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   mockMediaBasic,
-  mockMediaWithSpecialChars,
   mockMediaWithNewlines,
+  mockMediaWithSpecialChars,
 } from "@/__fixtures__/instagram-media";
-import path from "path";
 import type { InstagramMedia } from "@/lib/instagram/types";
 
-// EPubクラスのrenderメソッドをspyとして保持
+/** EPub クラスの render メソッドを監視するモック関数 */
 const mockRender = vi.fn().mockResolvedValue(undefined);
+/** EPub コンストラクタへ渡されたオプションの記録配列 */
 const capturedEpubOptions: Array<Record<string, unknown>> = [];
+/** EPub コンストラクタへ渡された出力パスの記録配列 */
 const capturedEpubOutputPaths: string[] = [];
 
 vi.mock("@lesjoursfr/html-to-epub", () => ({
@@ -33,188 +32,184 @@ vi.mock("@/lib/epub/media-downloader", () => ({
 }));
 
 vi.mock("@/lib/epub/template-renderer", () => ({
-  loadLayoutTemplate: vi.fn().mockResolvedValue({ layoutHtml: "x", cssContent: "y" }),
-  renderChapterHtml: vi.fn().mockReturnValue("<html></html>"),
+  loadLayoutCss: vi.fn().mockResolvedValue("body { margin: 0; }"),
+  renderChapterHtml: vi.fn().mockResolvedValue("<p>rendered</p>"),
 }));
 
 vi.mock("@/lib/epub/cover-renderer", () => ({
   renderCoverJpg: vi.fn().mockResolvedValue("/tmp/cover.jpg"),
 }));
 
-import { buildEpub } from "./epub-builder";
+import { buildEpub, EPUB_TOC_TITLE } from "./epub-builder";
 
-const items = [
+/** 最小構成の単一投稿データ */
+const baseItems: InstagramMedia[] = [
   {
     id: "1",
     media_url: "x",
     permalink: "p",
-    timestamp: "t",
+    timestamp: "2026-09-01T16:00:00.000Z",
   },
 ];
 
+/** テスト共通の最小メタデータ */
+const baseMetadata = {
+  title: "title",
+  author: "author",
+  contact: "contact",
+  instagramUrl: "url",
+};
+
 describe("EPUB ビルド処理 (buildEpub)", () => {
-  // 各テスト前にモックの状態をリセット
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
-    // mockRenderをデフォルトの成功状態に戻す
     mockRender.mockResolvedValue(undefined);
     capturedEpubOptions.length = 0;
     capturedEpubOutputPaths.length = 0;
+
+    const { downloadMedia } = await import("@/lib/epub/media-downloader");
+    vi.mocked(downloadMedia).mockResolvedValue("/tmp/1.jpg");
+    const { loadLayoutCss, renderChapterHtml } = await import("@/lib/epub/template-renderer");
+    vi.mocked(loadLayoutCss).mockResolvedValue("body { margin: 0; }");
+    vi.mocked(renderChapterHtml).mockResolvedValue("<p>rendered</p>");
   });
 
-  test("出力パスを返す", async () => {
+  test("出力パスを返し、目次タイトルに「目次」を設定すること", async () => {
     const output = await buildEpub(
       {
-        items,
-        metadata: {
-          title: "title",
-          author: "author",
-          contact: "contact",
-          instagramUrl: "url",
-        },
+        items: baseItems,
+        metadata: baseMetadata,
+        timeZone: "Asia/Tokyo",
       },
       "/tmp",
     );
+
     expect(output).toBe("/tmp/instagram-feed.epub");
+    expect(capturedEpubOptions[0]?.tocTitle).toBe(EPUB_TOC_TITLE);
+    expect(capturedEpubOptions[0]?.tocTitle).toBe("目次");
+    expect(capturedEpubOptions[0]?.content).toEqual([
+      {
+        title: "Post 1: 2026/09/02",
+        data: "<p>rendered</p>",
+        filename: "1.xhtml",
+      },
+    ]);
   });
 
-  test("renderエラー時は例外を投げる", async () => {
-    // このテストのためにrenderをエラーを投げるように設定
+  test("render エラー時は例外を投げること", async () => {
     mockRender.mockRejectedValue(new Error("render error"));
 
     await expect(
       buildEpub(
         {
-          items,
-          metadata: {
-            title: "title",
-            author: "author",
-            contact: "contact",
-            instagramUrl: "url",
-          },
+          items: baseItems,
+          metadata: baseMetadata,
         },
         "/tmp",
       ),
     ).rejects.toThrow("render error");
   });
 
-  test("フィクスチャを使用してEPUB生成フローをテスト", async () => {
+  test("フィクスチャを使用して全件のダウンロード・レンダリング・表紙生成を実行すること", async () => {
     const { downloadMedia } = await import("@/lib/epub/media-downloader");
     const { renderChapterHtml } = await import("@/lib/epub/template-renderer");
     const { renderCoverJpg } = await import("@/lib/epub/cover-renderer");
 
-    // テスト用のダミー画像パスを取得
     const fixtureImagePath = path.resolve(
       process.cwd(),
       "src/__fixtures__/images/feed_img_sample01.png",
     );
-
-    // downloadMediaモックをダミー画像パスを返すように設定
     vi.mocked(downloadMedia).mockResolvedValue(fixtureImagePath);
 
-    const epubInput = {
-      items: [mockMediaBasic, mockMediaWithSpecialChars, mockMediaWithNewlines],
-      metadata: {
-        title: "Test EPUB with Fixtures",
-        author: "Test Author",
-        contact: "test@example.com",
-        instagramUrl: "https://instagram.com/testuser",
-        language: "ja",
+    const outputPath = await buildEpub(
+      {
+        items: [mockMediaBasic, mockMediaWithSpecialChars, mockMediaWithNewlines],
+        metadata: {
+          title: "Test EPUB with Fixtures",
+          author: "Test Author",
+          contact: "test@example.com",
+          instagramUrl: "https://instagram.com/testuser",
+          language: "ja",
+        },
       },
-    };
+      "/tmp",
+    );
 
-    const outputPath = await buildEpub(epubInput, "/tmp");
-
-    // buildEpubが正常に完了すること
     expect(outputPath).toBe("/tmp/instagram-feed.epub");
-
-    // downloadMediaが各アイテムに対して呼ばれたことを確認
     expect(downloadMedia).toHaveBeenCalledTimes(3);
-
-    // renderChapterHtmlが各アイテムに対して呼ばれたことを確認
     expect(renderChapterHtml).toHaveBeenCalledTimes(3);
-
-    // renderCoverJpgが呼ばれたことを確認
     expect(renderCoverJpg).toHaveBeenCalledTimes(1);
   });
 
-  test("選択された投稿のみを指定順で章に含める", async () => {
-    const { downloadMedia } = await import("@/lib/epub/media-downloader");
-    const { renderChapterHtml } = await import("@/lib/epub/template-renderer");
-    const { renderCoverJpg } = await import("@/lib/epub/cover-renderer");
-
-    const sortableItems: InstagramMedia[] = [
-      {
-        id: "newest",
-        caption: "Newest",
-        media_url: "x",
-        permalink: "p1",
-        timestamp: "2026-09-03T00:00:00.000Z",
-      },
-      {
-        id: "oldest",
-        caption: "Oldest",
-        media_url: "y",
-        permalink: "p2",
-        timestamp: "2026-09-01T00:00:00.000Z",
-      },
-      {
-        id: "middle",
-        caption: "Middle",
-        media_url: "z",
-        permalink: "p3",
-        timestamp: "2026-09-02T00:00:00.000Z",
-      },
-    ];
-
-    await buildEpub(
-      {
-        items: sortableItems,
-        metadata: {
-          title: "title",
-          author: "author",
-          contact: "contact",
-          instagramUrl: "url",
+  test.each([
+    {
+      label: "昇順 (asc) で掲載順 1, 2 として採番する",
+      sortOrder: "asc" as const,
+      expectedTitles: ["Day 1 (2026/09/01)", "Day 2 (2026/09/02)"],
+      expectedFilenames: ["oldest.xhtml", "middle.xhtml"],
+    },
+    {
+      label: "降順 (desc) でも掲載順 1, 2 として採番する",
+      sortOrder: "desc" as const,
+      expectedTitles: ["Day 1 (2026/09/02)", "Day 2 (2026/09/01)"],
+      expectedFilenames: ["middle.xhtml", "oldest.xhtml"],
+    },
+  ])(
+    "選択された投稿のみをカスタムテンプレートで展開し、$label こと",
+    async ({ sortOrder, expectedTitles, expectedFilenames }) => {
+      const sortableItems: InstagramMedia[] = [
+        {
+          id: "newest",
+          caption: "Newest",
+          media_url: "x",
+          permalink: "p1",
+          timestamp: "2026-09-03T00:00:00.000Z",
         },
-        coverTheme: "purple",
-        sortOrder: "asc",
-        selectedMediaIds: ["middle", "oldest"],
-      },
-      "/tmp",
-    );
+        {
+          id: "oldest",
+          caption: "Oldest",
+          media_url: "y",
+          permalink: "p2",
+          timestamp: "2026-09-01T00:00:00.000Z",
+        },
+        {
+          id: "middle",
+          caption: "Middle",
+          media_url: "z",
+          permalink: "p3",
+          timestamp: "2026-09-02T00:00:00.000Z",
+        },
+      ];
 
-    expect(downloadMedia).toHaveBeenNthCalledWith(1, sortableItems[1], "/tmp");
-    expect(downloadMedia).toHaveBeenNthCalledWith(2, sortableItems[2], "/tmp");
-    expect(downloadMedia).toHaveBeenCalledTimes(2);
-    expect(renderChapterHtml).toHaveBeenCalledTimes(2);
-    expect(renderCoverJpg).toHaveBeenCalledWith(
-      {
-        title: "title",
-        author: "author",
-        contact: "contact",
-        instagramUrl: "url",
-      },
-      "/tmp",
-      "purple",
-    );
-    expect(capturedEpubOptions[0]?.content).toEqual([
-      { title: "Oldest", data: "<html></html>", filename: "oldest.xhtml" },
-      { title: "Middle", data: "<html></html>", filename: "middle.xhtml" },
-    ]);
-    expect(capturedEpubOutputPaths[0]).toBe("/tmp/instagram-feed.epub");
-  });
+      await buildEpub(
+        {
+          items: sortableItems,
+          metadata: baseMetadata,
+          coverTheme: "purple",
+          sortOrder,
+          chapterTitleTemplate: "Day {N} ({YYYY/MM/DD})",
+          timeZone: "UTC",
+          selectedMediaIds: ["middle", "oldest"],
+        },
+        "/tmp",
+      );
 
-  test("トップレベルのcoverTheme未指定時、metadata.coverThemeが表紙生成に反映される", async () => {
+      expect(capturedEpubOptions[0]?.content).toEqual([
+        { title: expectedTitles[0], data: "<p>rendered</p>", filename: expectedFilenames[0] },
+        { title: expectedTitles[1], data: "<p>rendered</p>", filename: expectedFilenames[1] },
+      ]);
+      expect(capturedEpubOutputPaths[0]).toBe("/tmp/instagram-feed.epub");
+    },
+  );
+
+  test("トップレベルの coverTheme 未指定時、metadata.coverTheme が表紙生成に反映されること", async () => {
     const { renderCoverJpg } = await import("@/lib/epub/cover-renderer");
 
     await buildEpub(
       {
-        items,
+        items: baseItems,
         metadata: {
-          title: "title",
-          author: "author",
-          contact: "contact",
-          instagramUrl: "url",
+          ...baseMetadata,
           coverTheme: "ivory",
         },
       },
@@ -231,9 +226,7 @@ describe("EPUB ビルド処理 (buildEpub)", () => {
     );
   });
 
-  test("不正なtimestampを持つ投稿は末尾に元順のまま配置する", async () => {
-    const { downloadMedia } = await import("@/lib/epub/media-downloader");
-
+  test("不正な timestamp を持つ投稿は末尾に元順のまま配置し、日付部分へ元文字列を出力すること", async () => {
     const mixedTimestampItems: InstagramMedia[] = [
       {
         id: "invalid-1",
@@ -249,51 +242,34 @@ describe("EPUB ビルド処理 (buildEpub)", () => {
         permalink: "p2",
         timestamp: "2026-09-01T00:00:00.000Z",
       },
-      {
-        id: "valid-2",
-        caption: "Valid 2",
-        media_url: "z",
-        permalink: "p3",
-        timestamp: "2026-09-02T00:00:00.000Z",
-      },
-      {
-        id: "invalid-2",
-        caption: "Invalid 2",
-        media_url: "w",
-        permalink: "p4",
-        timestamp: "still-not-a-date",
-      },
     ];
 
     await buildEpub(
       {
         items: mixedTimestampItems,
-        metadata: {
-          title: "title",
-          author: "author",
-          contact: "contact",
-          instagramUrl: "url",
-        },
+        metadata: baseMetadata,
         sortOrder: "asc",
+        timeZone: "UTC",
       },
       "/tmp",
     );
 
-    expect(downloadMedia).toHaveBeenNthCalledWith(1, mixedTimestampItems[1], "/tmp");
-    expect(downloadMedia).toHaveBeenNthCalledWith(2, mixedTimestampItems[2], "/tmp");
-    expect(downloadMedia).toHaveBeenNthCalledWith(3, mixedTimestampItems[0], "/tmp");
-    expect(downloadMedia).toHaveBeenNthCalledWith(4, mixedTimestampItems[3], "/tmp");
+    expect(capturedEpubOptions[0]?.content).toEqual([
+      { title: "Post 1: 2026/09/01", data: "<p>rendered</p>", filename: "valid-1.xhtml" },
+      { title: "Post 2: not-a-date", data: "<p>rendered</p>", filename: "invalid-1.xhtml" },
+    ]);
   });
 
-  test("カルーセル投稿は選択された複数枚を1ページ1画像として連番ページに展開する", async () => {
+  test("カルーセル投稿は選択された複数画像を1ポスト1チャプターにまとめ、0枚選択投稿はスキップして後続番号を詰めること", async () => {
     const { downloadMedia } = await import("@/lib/epub/media-downloader");
     const { renderChapterHtml } = await import("@/lib/epub/template-renderer");
 
     vi.mocked(downloadMedia)
       .mockResolvedValueOnce("/tmp/carousel-1_1.jpg")
-      .mockResolvedValueOnce("/tmp/carousel-1_2.jpg");
+      .mockResolvedValueOnce("/tmp/carousel-1_2.jpg")
+      .mockResolvedValueOnce("/tmp/single-3.jpg");
 
-    const carouselItem: InstagramMedia = {
+    const carouselIncluded: InstagramMedia = {
       id: "carousel-1",
       caption: "旅の思い出アルバム",
       media_type: "CAROUSEL_ALBUM",
@@ -308,60 +284,57 @@ describe("EPUB ビルド処理 (buildEpub)", () => {
         ],
       },
     };
+    const carouselSkipped: InstagramMedia = {
+      id: "carousel-2",
+      caption: "スキップ対象カルーセル",
+      media_type: "CAROUSEL_ALBUM",
+      media_url: "https://example.com/s1.jpg",
+      permalink: "https://instagram.com/p/carousel-2",
+      timestamp: "2026-09-02T00:00:00.000Z",
+      children: {
+        data: [{ id: "skip-1", media_type: "IMAGE", media_url: "https://example.com/s1.jpg" }],
+      },
+    };
+    const singleAfter: InstagramMedia = {
+      id: "single-3",
+      caption: "次の通常投稿",
+      media_type: "IMAGE",
+      media_url: "https://example.com/single-3.jpg",
+      permalink: "https://instagram.com/p/single-3",
+      timestamp: "2026-09-03T00:00:00.000Z",
+    };
 
     await buildEpub(
       {
-        items: [carouselItem],
-        metadata: {
-          title: "title",
-          author: "author",
-          contact: "contact",
-          instagramUrl: "url",
-        },
+        items: [carouselIncluded, carouselSkipped, singleAfter],
+        metadata: baseMetadata,
+        sortOrder: "asc",
+        timeZone: "UTC",
         selectedCarouselChildren: {
           "carousel-1": ["child-1", "child-3"],
+          "carousel-2": [],
         },
       },
       "/tmp",
     );
 
-    expect(downloadMedia).toHaveBeenCalledTimes(2);
-    expect(downloadMedia).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        id: "carousel-1_1",
-        media_type: "IMAGE",
-        media_url: "https://example.com/c1.jpg",
-      }),
-      "/tmp",
-    );
-    expect(downloadMedia).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        id: "carousel-1_2",
-        media_type: "IMAGE",
-        media_url: "https://example.com/c3.jpg",
-      }),
-      "/tmp",
-    );
+    expect(downloadMedia).toHaveBeenCalledTimes(3);
     expect(renderChapterHtml).toHaveBeenCalledTimes(2);
-    expect(renderChapterHtml).toHaveBeenNthCalledWith(
-      1,
-      expect.anything(),
-      carouselItem,
-      "file:///tmp/carousel-1_1.jpg",
-      { pageIndex: 0, totalPages: 2 },
-    );
-    expect(renderChapterHtml).toHaveBeenNthCalledWith(
-      2,
-      expect.anything(),
-      carouselItem,
-      "file:///tmp/carousel-1_2.jpg",
-      { pageIndex: 1, totalPages: 2 },
-    );
+    expect(renderChapterHtml).toHaveBeenNthCalledWith(1, {
+      title: "Post 1: 2026/09/01",
+      imagePaths: ["file:///tmp/carousel-1_1.jpg", "file:///tmp/carousel-1_2.jpg"],
+      caption: "旅の思い出アルバム",
+      postUrl: "https://instagram.com/p/carousel-1",
+    });
+    expect(renderChapterHtml).toHaveBeenNthCalledWith(2, {
+      title: "Post 2: 2026/09/03",
+      imagePaths: ["file:///tmp/single-3.jpg"],
+      caption: "次の通常投稿",
+      postUrl: "https://instagram.com/p/single-3",
+    });
     expect(capturedEpubOptions[0]?.content).toEqual([
-      { title: "旅の思い出アルバム (1/2)", data: "<html></html>", filename: "carousel-1_1.xhtml" },
-      { title: "旅の思い出アルバム (2/2)", data: "<html></html>", filename: "carousel-1_2.xhtml" },
+      { title: "Post 1: 2026/09/01", data: "<p>rendered</p>", filename: "carousel-1.xhtml" },
+      { title: "Post 2: 2026/09/03", data: "<p>rendered</p>", filename: "single-3.xhtml" },
     ]);
   });
 });

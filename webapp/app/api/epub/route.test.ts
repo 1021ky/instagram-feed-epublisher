@@ -113,6 +113,8 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
         },
         coverTheme: "navy",
         sortOrder: "desc",
+        chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
+        timeZone: "UTC",
       },
       "/tmp/epub-workdir",
     );

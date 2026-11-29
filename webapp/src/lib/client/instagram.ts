@@ -39,6 +39,8 @@ export type EpubRequest = {
   metadata: EpubMetadata;
   coverTheme?: CoverThemeId;
   sortOrder?: EpubSortOrder;
+  chapterTitleTemplate?: string;
+  timeZone?: string;
   selectedMediaIds?: string[];
   excludedMediaIds?: string[];
   selectedCarouselChildren?: Record<string, string[]>;

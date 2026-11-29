@@ -4,6 +4,7 @@
 "use client";
 
 import { useId } from "react";
+import { BookOpen } from "lucide-react";
 import { SelectionCheckbox } from "@/components/atoms";
 import type { PostCardViewModel } from "../model/post-presenter";
 import { CarouselPhotoStrip } from "./CarouselPhotoStrip";
@@ -63,6 +64,13 @@ export function PostCard({ post, onToggleSelect, onToggleChildSelect, index }: P
           isoTimestamp={post.isoTimestamp}
           permalink={post.permalink}
         />
+
+        {post.chapterTitle && (
+          <p className="inline-flex items-center gap-1.5 max-w-full px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-xs font-semibold m-0">
+            <BookOpen className="w-3.5 h-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+            <span className="truncate">{post.chapterTitle}</span>
+          </p>
+        )}
 
         <p className="text-xs sm:text-sm text-slate-700 leading-snug line-clamp-2 sm:line-clamp-3 break-words font-normal">
           {post.caption}

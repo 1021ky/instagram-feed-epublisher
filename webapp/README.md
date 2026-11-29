@@ -61,11 +61,12 @@ webapp/
     ├── features/         # 機能ドメイン垂直スライス (Feature-First: model/・ui/・index.ts)
     │   ├── auth/         # 認証・デモ遷移・ログアウト通知・退会モーダル
     │   ├── feed-filter/  # Step 1: フィード絞り込み・ハッシュタグ候補・期間プリセット
-    │   ├── feed/         # Step 2: 投稿確認・カルーセル個別選択・並び替え
+    │   ├── feed/         # Step 2: 投稿確認・カルーセル個別選択・並び替え・各ページタイトル一括設定
     │   └── epub-export/  # Step 3: EPUB 装丁設定・表紙テーマ・生成実行・書き出しモーダル
     ├── lib/              # 共通ライブラリ・ロジック
     │   ├── auth/         # Better Auth 設定・セッションサービス
-    │   ├── epub/         # EPUB ビルダー・レンダラー・Zod v4 スキーマ・生成サービス
+    │   ├── epub/         # EPUB ビルダー・TSX レンダラー・章タイトル展開・Zod v4 スキーマ・生成サービス
+    │   ├── format/       # 日時・タイムゾーン変換フォーマットユーティリティ
     │   └── instagram/    # Instagram Graph API クライアント
     └── types/            # UI・ドメイン共通型定義 (ui.ts 等)
 ```

@@ -67,6 +67,8 @@ export async function POST(request: Request) {
         metadata: payload.metadata,
         coverTheme: payload.coverTheme,
         sortOrder: payload.sortOrder,
+        chapterTitleTemplate: payload.chapterTitleTemplate,
+        timeZone: payload.timeZone,
         ...(payload.selectedCarouselChildren
           ? { selectedCarouselChildren: payload.selectedCarouselChildren }
           : {}),

@@ -49,6 +49,8 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
           },
           coverTheme: "purple",
           sortOrder: "asc",
+          chapterTitleTemplate: "Day {N}: {YYYY/MM/DD}",
+          timeZone: "Asia/Tokyo",
         }),
       }),
     );
@@ -58,6 +60,8 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
       expect.objectContaining({
         coverTheme: "purple",
         sortOrder: "asc",
+        chapterTitleTemplate: "Day {N}: {YYYY/MM/DD}",
+        timeZone: "Asia/Tokyo",
         metadata: expect.objectContaining({
           title: "Demo Book",
           coverTheme: "purple",
