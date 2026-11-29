@@ -10,11 +10,32 @@ import { DEFAULT_COVER_THEME_ID } from "@/lib/epub/themes";
 
 const logger = getLogger("epub.builder");
 import type { EpubChapter, EpubInput } from "@/lib/epub/types";
-import { loadLayoutTemplate, renderChapterHtml } from "@/lib/epub/template-renderer";
+import {
+  loadLayoutTemplate,
+  renderChapterHtml,
+  type ChapterRenderOptions,
+} from "@/lib/epub/template-renderer";
 import { downloadMedia } from "@/lib/epub/media-downloader";
 import { renderCoverJpg } from "@/lib/epub/cover-renderer";
 import { sortItemsByTimestamp } from "@/lib/epub/sort";
+import { mapWithConcurrency } from "@/lib/epub/concurrency";
 import { resolveMediaImagesForEpub } from "@/lib/instagram/media-resolver";
+
+/**
+ * メディアダウンロード時の同時実行数上限。
+ * Instagram CDN への過剰な負荷およびサーバーのメモリスパイクを防ぐ。
+ */
+export const MEDIA_DOWNLOAD_CONCURRENCY = 5;
+
+type LayoutTemplate = Awaited<ReturnType<typeof loadLayoutTemplate>>;
+
+type ChapterTask = {
+  sourceItem: InstagramMedia;
+  downloadItem: InstagramMedia;
+  title: string;
+  filename: string;
+  renderOptions?: ChapterRenderOptions;
+};
 
 function getTemplatesDir(): string {
   const candidates = [
@@ -51,60 +72,22 @@ export async function buildEpub(input: EpubInput, outputDir: string): Promise<st
   });
 
   const template = await loadLayoutTemplate();
-  const chapterData: EpubChapter[] = [];
+  const chapterTasks = planChapterTasks(preparedItems, input.selectedCarouselChildren);
 
-  logger.debug("Downloading media for chapters", { itemCount: preparedItems.length });
-  for (const item of preparedItems) {
-    if (item.media_type === "CAROUSEL_ALBUM") {
-      const selectedChildIds = input.selectedCarouselChildren?.[item.id];
-      const resolvedImages = resolveMediaImagesForEpub(item, selectedChildIds);
-
-      if (
-        resolvedImages.length === 0 &&
-        selectedChildIds !== undefined &&
-        selectedChildIds.length === 0
-      ) {
-        logger.warn("カルーセル投稿で選択された画像が0枚のためスキップします", {
-          itemId: item.id,
-        });
-        continue;
-      }
-
-      if (resolvedImages.length > 0) {
-        const totalPages = resolvedImages.length;
-        const baseTitle = item.caption?.slice(0, 32) || "Instagram Post";
-
-        for (const [pageIndex, entry] of resolvedImages.entries()) {
-          const downloadItem: InstagramMedia = {
-            ...item,
-            id: totalPages > 1 ? `${item.id}_${pageIndex + 1}` : item.id,
-            media_type: "IMAGE",
-            media_url: entry.url,
-          };
-          const imagePath = await downloadMedia(downloadItem, outputDir);
-          const html = renderChapterHtml(template, item, `file://${imagePath}`, {
-            pageIndex,
-            totalPages,
-          });
-          chapterData.push({
-            title: totalPages > 1 ? `${baseTitle} (${pageIndex + 1}/${totalPages})` : baseTitle,
-            data: html,
-            filename: totalPages > 1 ? `${item.id}_${pageIndex + 1}.xhtml` : `${item.id}.xhtml`,
-          });
-        }
-        continue;
-      }
-    }
-
-    const imagePath = await downloadMedia(item, outputDir);
-    const html = renderChapterHtml(template, item, `file://${imagePath}`);
-    chapterData.push({
-      title: item.caption?.slice(0, 32) || "Instagram Post",
-      data: html,
-      filename: `${item.id}.xhtml`,
-    });
-  }
-  logger.info("Media download completed", { chapterCount: chapterData.length });
+  logger.debug("Downloading media for chapters", {
+    itemCount: preparedItems.length,
+    chapterTaskCount: chapterTasks.length,
+    concurrency: MEDIA_DOWNLOAD_CONCURRENCY,
+  });
+  const downloadStartTime = Date.now();
+  const chapterData = await mapWithConcurrency(chapterTasks, MEDIA_DOWNLOAD_CONCURRENCY, (task) =>
+    buildChapterFromTask(task, template, outputDir),
+  );
+  logger.info("Media download completed", {
+    chapterCount: chapterData.length,
+    concurrency: MEDIA_DOWNLOAD_CONCURRENCY,
+    durationMs: Date.now() - downloadStartTime,
+  });
 
   logger.debug("Generating cover image");
   const coverPath = await renderCoverJpg(
@@ -140,6 +123,87 @@ export async function buildEpub(input: EpubInput, outputDir: string): Promise<st
   await epub.render();
   logger.info("EPUB rendered successfully", { outputPath });
   return outputPath;
+}
+
+function expandCarouselTasks(
+  item: InstagramMedia,
+  selectedChildIds?: string[],
+): ChapterTask[] | null {
+  const resolvedImages = resolveMediaImagesForEpub(item, selectedChildIds);
+
+  if (
+    resolvedImages.length === 0 &&
+    selectedChildIds !== undefined &&
+    selectedChildIds.length === 0
+  ) {
+    logger.warn("カルーセル投稿で選択された画像が0枚のためスキップします", {
+      itemId: item.id,
+    });
+    return [];
+  }
+
+  if (resolvedImages.length === 0) {
+    return null;
+  }
+
+  const totalPages = resolvedImages.length;
+  const baseTitle = item.caption?.slice(0, 32) || "Instagram Post";
+
+  return resolvedImages.map((entry, pageIndex) => ({
+    sourceItem: item,
+    downloadItem: {
+      ...item,
+      id: totalPages > 1 ? `${item.id}_${pageIndex + 1}` : item.id,
+      media_type: "IMAGE",
+      media_url: entry.url,
+    },
+    title: totalPages > 1 ? `${baseTitle} (${pageIndex + 1}/${totalPages})` : baseTitle,
+    filename: totalPages > 1 ? `${item.id}_${pageIndex + 1}.xhtml` : `${item.id}.xhtml`,
+    renderOptions: { pageIndex, totalPages },
+  }));
+}
+
+function planChapterTasks(
+  items: InstagramMedia[],
+  selectedCarouselChildren?: Record<string, string[]>,
+): ChapterTask[] {
+  const tasks: ChapterTask[] = [];
+
+  for (const item of items) {
+    if (item.media_type === "CAROUSEL_ALBUM") {
+      const carouselTasks = expandCarouselTasks(item, selectedCarouselChildren?.[item.id]);
+      if (carouselTasks !== null) {
+        tasks.push(...carouselTasks);
+        continue;
+      }
+    }
+
+    tasks.push({
+      sourceItem: item,
+      downloadItem: item,
+      title: item.caption?.slice(0, 32) || "Instagram Post",
+      filename: `${item.id}.xhtml`,
+    });
+  }
+
+  return tasks;
+}
+
+async function buildChapterFromTask(
+  task: ChapterTask,
+  template: LayoutTemplate,
+  outputDir: string,
+): Promise<EpubChapter> {
+  const imagePath = await downloadMedia(task.downloadItem, outputDir);
+  const html = task.renderOptions
+    ? renderChapterHtml(template, task.sourceItem, `file://${imagePath}`, task.renderOptions)
+    : renderChapterHtml(template, task.sourceItem, `file://${imagePath}`);
+
+  return {
+    title: task.title,
+    data: html,
+    filename: task.filename,
+  };
 }
 
 function prepareItems(
