@@ -4,14 +4,21 @@
 import { z } from "zod";
 import { COVER_THEMES, DEFAULT_COVER_THEME_ID } from "@/lib/epub/themes";
 import type { CoverThemeId, EpubMetadata, EpubSortOrder } from "@/lib/epub/types";
+import { ApiValidationError } from "@/lib/http/errors";
+import {
+  InstagramMediaItemSchema,
+  SortOrderSchema as EpubSortOrderSchema,
+} from "@/lib/instagram/instagram-api.schema";
 import type { FeedFilter, InstagramMedia } from "@/lib/instagram/types";
+
+export { EpubSortOrderSchema };
 
 const coverThemeIds = COVER_THEMES.map((theme) => theme.id) as [CoverThemeId, ...CoverThemeId[]];
 
 /**
  * EPUB生成リクエストの入力検証・制約違反を表す境界エラー。
  */
-export class EpubRequestValidationError extends Error {
+export class EpubRequestValidationError extends ApiValidationError {
   constructor(message: string) {
     super(message);
     this.name = "EpubRequestValidationError";
@@ -29,19 +36,6 @@ export const CoverThemeIdSchema = z
     id: "CoverThemeId",
     description: "EPUB表紙のカラーテーマ識別子",
     example: DEFAULT_COVER_THEME_ID,
-  });
-
-/**
- * 投稿並び順の Zod スキーマ。
- */
-export const EpubSortOrderSchema = z
-  .enum(["asc", "desc"], {
-    error: "sortOrder の値が不正です",
-  })
-  .meta({
-    id: "EpubSortOrder",
-    description: "EPUB内の投稿並び順（asc: 古い順 / desc: 新しい順）",
-    example: "desc",
   });
 
 /**
@@ -133,33 +127,6 @@ export const EpubMetadataSchema = z
     description: "EPUB書籍のメタデータ設定",
   });
 
-const InstagramMediaChildSchema = z.object({
-  id: z.string().min(1),
-  media_type: z.enum(["IMAGE", "VIDEO"]),
-  media_url: z.string().optional(),
-  thumbnail_url: z.string().optional(),
-});
-
-const InstagramMediaItemSchema = z
-  .object({
-    id: z.string().min(1),
-    caption: z.string().optional(),
-    media_type: z.enum(["IMAGE", "VIDEO", "CAROUSEL_ALBUM"]).optional(),
-    media_url: z.string().optional(),
-    thumbnail_url: z.string().optional(),
-    permalink: z.string().min(1),
-    timestamp: z.string().min(1),
-    children: z
-      .object({
-        data: z.array(InstagramMediaChildSchema),
-      })
-      .optional(),
-  })
-  .meta({
-    id: "EpubDemoMediaItem",
-    description: "デモ用EPUB生成リクエストに含まれる投稿データ",
-  });
-
 const BaseEpubRequestFields = {
   filter: EpubFilterSchema,
   metadata: EpubMetadataSchema,
@@ -215,21 +182,6 @@ export const EpubDemoRequestBodySchema = z
   .meta({
     id: "EpubDemoRequestBody",
     description: "デモデータセットからEPUBを生成するリクエスト",
-  });
-
-/**
- * EPUB生成API共通のエラーレスポンス Zod スキーマ。
- */
-export const EpubErrorResponseSchema = z
-  .object({
-    error: z.string().min(1).meta({
-      description: "利用者向けエラーメッセージ",
-      example: "投稿が見つかりません。フィルター条件を確認してください。",
-    }),
-  })
-  .meta({
-    id: "EpubErrorResponse",
-    description: "EPUB生成APIのエラーレスポンス",
   });
 
 export type EpubRequestBody = z.input<typeof EpubRequestBodySchema>;

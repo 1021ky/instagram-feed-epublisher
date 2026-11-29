@@ -5,7 +5,7 @@ export function parseSimpleYaml(yamlText: string): Record<string, unknown>;
 export function loadInstagramOpenApiSpec(specPath?: string): Record<string, unknown>;
 
 export function validateOpenApiSchema(
-  spec: Record<string, unknown>,
+  spec: object,
   schemaName: string,
   value: unknown,
 ): {
@@ -13,8 +13,4 @@ export function validateOpenApiSchema(
   errors: string[];
 };
 
-export function assertValidOpenApiSchema(
-  spec: Record<string, unknown>,
-  schemaName: string,
-  value: unknown,
-): void;
+export function assertValidOpenApiSchema(spec: object, schemaName: string, value: unknown): void;

@@ -27,10 +27,13 @@ vi.mock("@/lib/instagram/filter-service", () => ({
 }));
 
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { sampleDemoFeedData } from "@/lib/demo/sampleData";
 import { buildEpub } from "@/lib/epub/epub-builder";
 import {
+  generateDemoEpub,
   generateFeedEpub,
   renderEpubToBuffer,
+  resolveAllowedDemoItems,
   selectMediaItems,
 } from "@/lib/epub/epub-generation-service";
 import { EpubRequestValidationError } from "@/lib/epub/epub-request.schema";
@@ -152,6 +155,70 @@ describe("フィードEPUB生成オーケストレーション (generateFeedEpub
           coverTheme: "navy",
           sortOrder: "desc",
         },
+      }),
+    ).rejects.toThrow(EpubRequestValidationError);
+
+    expect(buildEpub).not.toHaveBeenCalled();
+  });
+});
+
+describe("デモ用EPUB生成サービス (resolveAllowedDemoItems / generateDemoEpub)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(mkdtemp).mockResolvedValue("/tmp/epub-demo-dir");
+    vi.mocked(buildEpub).mockResolvedValue("/tmp/epub-demo-dir/instagram-feed-demo.epub");
+    vi.mocked(readFile).mockResolvedValue(Buffer.from("epub-demo"));
+    vi.mocked(rm).mockResolvedValue(undefined);
+    vi.mocked(applyFeedFilter).mockImplementation((items) => items);
+  });
+
+  it("同梱サンプルと一致するデモ投稿のみを正本データとして許可すること", () => {
+    const allowed = resolveAllowedDemoItems(sampleDemoFeedData.posts.slice(0, 2));
+    expect(allowed).toEqual(sampleDemoFeedData.posts.slice(0, 2));
+  });
+
+  it.each([
+    {
+      label: "存在しない ID",
+      item: {
+        ...sampleDemoFeedData.posts[0],
+        id: "unknown-demo-id",
+      },
+    },
+    {
+      label: "media_url の改ざん",
+      item: {
+        ...sampleDemoFeedData.posts[0],
+        media_url: "https://evil.example.com/fake.jpg",
+      },
+    },
+    {
+      label: "caption の改ざん",
+      item: {
+        ...sampleDemoFeedData.posts[0],
+        caption: "改ざんされたキャプション",
+      },
+    },
+  ])("不正なデモデータ ($label) で EpubRequestValidationError を送出すること", ({ item }) => {
+    expect(() => resolveAllowedDemoItems([item])).toThrow(EpubRequestValidationError);
+    expect(() => resolveAllowedDemoItems([item])).toThrow("許可されていないデモデータです。");
+  });
+
+  it("generateDemoEpub が絞り込み結果 0 件時に EpubRequestValidationError を送出すること", async () => {
+    vi.mocked(applyFeedFilter).mockReturnValueOnce([]);
+
+    await expect(
+      generateDemoEpub({
+        filter: { maxCount: 10 },
+        metadata: {
+          title: "Demo Book",
+          author: "",
+          contact: "",
+          instagramUrl: "",
+          coverTheme: "navy",
+        },
+        coverTheme: "navy",
+        sortOrder: "desc",
       }),
     ).rejects.toThrow(EpubRequestValidationError);
 

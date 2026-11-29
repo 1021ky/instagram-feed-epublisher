@@ -2,13 +2,14 @@
  * @file Session service for resolving Instagram access tokens from Better Auth sessions.
  */
 import { auth } from "@/lib/auth";
+import { ApiUnauthorizedError } from "@/lib/http/errors";
 
 /**
  * Resolves the Instagram access token from the current session.
  *
  * @param request - The incoming request object
  * @returns The Instagram access token
- * @throws Error if the user is not authenticated or access token is missing
+ * @throws ApiUnauthorizedError if the user is not authenticated or access token is missing
  */
 export async function resolveInstagramAccessToken(request: Request): Promise<string> {
   const session = await auth.api.getSession({
@@ -16,7 +17,7 @@ export async function resolveInstagramAccessToken(request: Request): Promise<str
   });
 
   if (!session?.user) {
-    throw new Error("未ログインです");
+    throw new ApiUnauthorizedError("未ログインです");
   }
 
   // getAccessToken API が利用可能な場合はアクセストークンを直接取得（ステートレス Cookie 対応）
@@ -63,5 +64,5 @@ export async function resolveInstagramAccessToken(request: Request): Promise<str
     }
   }
 
-  throw new Error("Instagram access token not found in session");
+  throw new ApiUnauthorizedError("Instagram access token not found in session");
 }

@@ -1,12 +1,8 @@
-/**
- * @file Integration & OpenAPI contract tests for GET /api/instagram/hashtags.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  assertValidOpenApiSchema,
-  loadInstagramOpenApiSpec,
-} from "../../../../scripts/openapi-contract.mjs";
+import { assertValidOpenApiSchema } from "../../../../scripts/openapi-contract.mjs";
+import { buildBffOpenApiDocument } from "../../../../scripts/openapi/bff-document";
 import { createMockInstagramHandler } from "../../../../scripts/mock-instagram-server.mjs";
+import { ApiUnauthorizedError } from "@/lib/http/errors";
 import type { HashtagSuggestion } from "@/lib/instagram/types";
 
 vi.mock("@/lib/auth/session-service", () => ({
@@ -25,8 +21,10 @@ import { GET } from "./route";
 import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
 import { fetchGraphMedia, InstagramGraphApiError } from "@/lib/instagram/graph-client";
 
+/** テスト実行後にグローバル fetch を復元するための退避参照 */
 const originalFetch = globalThis.fetch;
-const spec = loadInstagramOpenApiSpec();
+/** BFF OpenAPI 3.1 契約検証に用いるドキュメント */
+const bffSpec = buildBffOpenApiDocument();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -38,7 +36,7 @@ afterEach(() => {
 });
 
 describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト (GET /api/instagram/hashtags)", () => {
-  it("直近投稿を Meta Graph API（OpenAPI モックハンドラ）から取得・集計し、OpenAPI スキーマ準拠のレスポンスを返す", async () => {
+  it("直近投稿を Meta Graph API（OpenAPI モックハンドラ）から取得・集計し、BFF OpenAPI スキーマ準拠のレスポンスを返すこと", async () => {
     const mockUpstream = createMockInstagramHandler({
       baseDate: new Date(),
     });
@@ -55,8 +53,7 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
       scannedPosts: number;
     };
 
-    // OpenAPI 3.1 スキーマへの完全適合を検証
-    assertValidOpenApiSchema(spec, "HashtagSuggestionsResponse", body);
+    assertValidOpenApiSchema(bffSpec, "HashtagSuggestionsResponse", body);
 
     expect(body.scannedPosts).toBe(8);
     expect(body.hashtags.map((h) => ({ tag: h.tag, count: h.count }))).toEqual([
@@ -69,7 +66,7 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
     ]);
   });
 
-  it("ハッシュタグ集計用フィールド (HASHTAG_SCAN_FIELDS) とスキャン上限 (HASHTAG_SCAN_MAX_POSTS) を指定して fetchGraphMedia を呼び出す", async () => {
+  it("ハッシュタグ集計用フィールド (HASHTAG_SCAN_FIELDS) とスキャン上限 (HASHTAG_SCAN_MAX_POSTS) を指定して fetchGraphMedia を呼び出すこと", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -90,17 +87,11 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
   });
 
   it.each([
+    { label: "未指定 -> 既定20件", query: "", expectedCount: 20 },
+    { label: "最小値 (1件)", query: "?limit=1", expectedCount: 1 },
     { label: "指定件数 (3件)", query: "?limit=3", expectedCount: 3 },
-    { label: "上限クランプ (999 -> 50件)", query: "?limit=999", expectedCount: 50 },
-    {
-      label: "不正文字列フォールバック (invalid -> 20件)",
-      query: "?limit=invalid",
-      expectedCount: 20,
-    },
-    { label: "小数切り捨て (4.9 -> 4件)", query: "?limit=4.9", expectedCount: 4 },
-    { label: "負数フォールバック (-5 -> 20件)", query: "?limit=-5", expectedCount: 20 },
-    { label: "ゼロ件フォールバック (0 -> 20件)", query: "?limit=0", expectedCount: 20 },
-  ])("limit クエリパラメータの境界値検証: $label", async ({ query, expectedCount }) => {
+    { label: "最大値 (50件)", query: "?limit=50", expectedCount: 50 },
+  ])("有効な limit クエリパラメータの境界値検証: $label", async ({ query, expectedCount }) => {
     const manyCaptions = Array.from({ length: 60 }, (_, idx) => ({
       id: `post-${idx + 1}`,
       caption: `#tag_${String(idx + 1).padStart(2, "0")}`,
@@ -122,22 +113,60 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
       hashtags: HashtagSuggestion[];
       scannedPosts: number;
     };
-    assertValidOpenApiSchema(spec, "HashtagSuggestionsResponse", body);
+    assertValidOpenApiSchema(bffSpec, "HashtagSuggestionsResponse", body);
     expect(body.hashtags).toHaveLength(expectedCount);
   });
 
-  it("未ログイン時は HTTP 401 と OpenAPI BffErrorResponse 準拠のエラーを返す", async () => {
-    vi.mocked(resolveInstagramAccessToken).mockRejectedValueOnce(new Error("未ログインです"));
+  it.each([
+    { label: "上限超過 (999)", query: "?limit=999" },
+    { label: "不正文字列 (invalid)", query: "?limit=invalid" },
+    { label: "小数 (4.9)", query: "?limit=4.9" },
+    { label: "負数 (-5)", query: "?limit=-5" },
+    { label: "ゼロ (0)", query: "?limit=0" },
+  ])(
+    "不正な limit クエリパラメータ ($label) の場合は HTTP 400 と BffErrorResponse を返すこと",
+    async ({ query }) => {
+      const fetchMock = vi.fn();
+      globalThis.fetch = fetchMock;
 
-    const response = await GET(new Request("http://localhost:3100/api/instagram/hashtags"));
-    expect(response.status).toBe(401);
+      const res = await GET(new Request(`http://localhost:3100/api/instagram/hashtags${query}`));
+      expect(res.status).toBe(400);
 
-    const body = await response.json();
-    assertValidOpenApiSchema(spec, "BffErrorResponse", body);
-    expect(body).toEqual({ error: "未ログインです" });
-  });
+      const body = await res.json();
+      assertValidOpenApiSchema(bffSpec, "BffErrorResponse", body);
+      expect(body).toEqual({
+        error: "limit は 1 以上 50 以下の整数で指定してください",
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
-  it("Meta Graph API がトークン失効 (190) を返した場合、HTTP 401 を伝播する", async () => {
+  it.each([
+    {
+      label: "未ログイン (ApiUnauthorizedError)",
+      error: new ApiUnauthorizedError("未ログインです"),
+      expectedError: "未ログインです",
+    },
+    {
+      label: "アクセストークン欠落 (ApiUnauthorizedError)",
+      error: new ApiUnauthorizedError("Instagram access token not found in session"),
+      expectedError: "Instagram access token not found in session",
+    },
+  ])(
+    "認証エラー ($label) 時は HTTP 401 と OpenAPI BffErrorResponse 準拠のエラーを返すこと",
+    async ({ error, expectedError }) => {
+      vi.mocked(resolveInstagramAccessToken).mockRejectedValueOnce(error);
+
+      const response = await GET(new Request("http://localhost:3100/api/instagram/hashtags"));
+      expect(response.status).toBe(401);
+
+      const body = await response.json();
+      assertValidOpenApiSchema(bffSpec, "BffErrorResponse", body);
+      expect(body).toEqual({ error: expectedError });
+    },
+  );
+
+  it("Meta Graph API がトークン失効 (190) を返した場合、HTTP 401 を伝播すること", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 400,
@@ -156,7 +185,7 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
     expect(response.status).toBe(401);
 
     const body = await response.json();
-    assertValidOpenApiSchema(spec, "BffErrorResponse", body);
+    assertValidOpenApiSchema(bffSpec, "BffErrorResponse", body);
   });
 
   it.each([
@@ -185,7 +214,7 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
       expectedHttpStatus: 400,
     },
   ])(
-    "InstagramGraphApiError ($label) 発生時に recommendedHttpStatus ($expectedHttpStatus) を伝播する",
+    "InstagramGraphApiError ($label) 発生時に recommendedHttpStatus ($expectedHttpStatus) を伝播すること",
     async ({ kind, upstreamStatus, expectedHttpStatus }) => {
       vi.mocked(fetchGraphMedia).mockRejectedValueOnce(
         new InstagramGraphApiError({
@@ -199,19 +228,33 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
       expect(response.status).toBe(expectedHttpStatus);
 
       const body = await response.json();
-      assertValidOpenApiSchema(spec, "BffErrorResponse", body);
+      assertValidOpenApiSchema(bffSpec, "BffErrorResponse", body);
       expect(body).toEqual({ error: `Graph failure: ${kind}` });
     },
   );
 
-  it("Error インスタンス以外の例外がスローされた場合、HTTP 401 と既定メッセージを返す", async () => {
-    vi.mocked(resolveInstagramAccessToken).mockRejectedValueOnce("non-error-value");
+  it.each([
+    {
+      label: "予期せぬ Error 例外",
+      error: new Error("Unexpected internal failure"),
+      expectedError: "Unexpected internal failure",
+    },
+    {
+      label: "Error インスタンス以外の例外",
+      error: "non-error-value",
+      expectedError: "不明なエラー",
+    },
+  ])(
+    "$label がスローされた場合、HTTP 500 と BffErrorResponse を返すこと",
+    async ({ error, expectedError }) => {
+      vi.mocked(resolveInstagramAccessToken).mockRejectedValueOnce(error);
 
-    const response = await GET(new Request("http://localhost:3100/api/instagram/hashtags"));
-    expect(response.status).toBe(401);
+      const response = await GET(new Request("http://localhost:3100/api/instagram/hashtags"));
+      expect(response.status).toBe(500);
 
-    const body = await response.json();
-    assertValidOpenApiSchema(spec, "BffErrorResponse", body);
-    expect(body).toEqual({ error: "不明なエラー" });
-  });
+      const body = await response.json();
+      assertValidOpenApiSchema(bffSpec, "BffErrorResponse", body);
+      expect(body).toEqual({ error: expectedError });
+    },
+  );
 });
