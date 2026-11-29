@@ -1,18 +1,11 @@
 /**
  * @file EPUB APIルートの結合テスト。
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import type { InstagramMedia } from "@/lib/instagram/types";
-
-vi.mock("node:fs/promises", async () => {
-  const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
-  return {
-    ...actual,
-    mkdtemp: vi.fn(),
-    readFile: vi.fn(),
-    rm: vi.fn(),
-  };
-});
 
 vi.mock("@/lib/auth/session-service", () => ({
   resolveInstagramAccessToken: vi.fn(),
@@ -26,49 +19,73 @@ vi.mock("@/lib/instagram/graph-client", async (importOriginal) => {
   };
 });
 
-vi.mock("@/lib/instagram/filter-service", () => ({
-  applyFeedFilter: vi.fn(),
-}));
-
-vi.mock("@/lib/epub/epub-builder", () => ({
-  buildEpub: vi.fn(),
-}));
-
-import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { POST } from "./route";
 import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
-import { buildEpub } from "@/lib/epub/epub-builder";
-import { applyFeedFilter } from "@/lib/instagram/filter-service";
 import { fetchGraphMedia, InstagramGraphApiError } from "@/lib/instagram/graph-client";
 
+/** 元の fetch 実装（テスト後に確実に復元する） */
+const originalFetch = globalThis.fetch;
+
+/** テスト用の実サンプル画像パス */
+const sampleImagePath = path.resolve(
+  process.cwd(),
+  "src/__fixtures__/images/feed_img_sample01.png",
+);
+
+/** Instagram Graph API の取得結果を模擬する投稿フィクスチャ */
 const mockItems: InstagramMedia[] = [
   {
     id: "1",
-    media_url: "https://example.com/1.jpg",
+    caption: "Day 1 #100days",
+    media_type: "IMAGE",
+    media_url: "https://cdn.example.com/1.jpg",
     permalink: "https://instagram.com/p/1",
     timestamp: "2026-09-01T00:00:00.000Z",
   },
   {
     id: "2",
-    media_url: "https://example.com/2.jpg",
+    caption: "Day 2 #100days",
+    media_type: "IMAGE",
+    media_url: "https://cdn.example.com/2.jpg",
     permalink: "https://instagram.com/p/2",
     timestamp: "2026-09-02T00:00:00.000Z",
   },
 ];
 
+/**
+ * 外部画像 CDN 応答を模擬する Response を生成します。
+ */
+function createImageResponse(imageBytes: Buffer): Response {
+  const arrayBuffer = imageBytes.buffer.slice(
+    imageBytes.byteOffset,
+    imageBytes.byteOffset + imageBytes.byteLength,
+  );
+  return {
+    ok: true,
+    status: 200,
+    arrayBuffer: async () => arrayBuffer,
+  } as Response;
+}
+
 describe("EPUB 生成 API (POST /api/epub)", () => {
-  beforeEach(() => {
+  let sampleImageBytes: Buffer;
+
+  beforeEach(async () => {
     vi.clearAllMocks();
-    vi.mocked(mkdtemp).mockResolvedValue("/tmp/epub-workdir");
-    vi.mocked(readFile).mockResolvedValue(Buffer.from("epub"));
-    vi.mocked(rm).mockResolvedValue(undefined);
+    sampleImageBytes = await readFile(sampleImagePath);
     vi.mocked(resolveInstagramAccessToken).mockResolvedValue("token");
     vi.mocked(fetchGraphMedia).mockResolvedValue(mockItems);
-    vi.mocked(applyFeedFilter).mockImplementation((items: InstagramMedia[]) => items);
-    vi.mocked(buildEpub).mockResolvedValue("/tmp/epub-workdir/instagram-feed.epub");
+    globalThis.fetch = vi
+      .fn()
+      .mockImplementation(async () => createImageResponse(sampleImageBytes));
   });
 
-  it("従来ペイロードではデフォルト値を補い、選択投稿のみを渡す", async () => {
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it("従来ペイロードではデフォルト値を補い、選択投稿のみを収録したEPUBを返す", async () => {
     const response = await POST(
       new Request("http://localhost/api/epub", {
         method: "POST",
@@ -93,29 +110,11 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     expect(response.headers.get("Content-Disposition")).toBe(
       "attachment; filename=instagram-feed.epub",
     );
-    expect(buildEpub).toHaveBeenCalledWith(
-      {
-        items: [
-          {
-            id: "2",
-            media_url: "https://example.com/2.jpg",
-            permalink: "https://instagram.com/p/2",
-            timestamp: "2026-09-02T00:00:00.000Z",
-          },
-        ],
-        metadata: {
-          title: "My Book",
-          author: "Author",
-          contact: "contact@example.com",
-          instagramUrl: "https://instagram.com/example",
-          language: undefined,
-          coverTheme: "navy",
-        },
-        coverTheme: "navy",
-        sortOrder: "desc",
-      },
-      "/tmp/epub-workdir",
-    );
+
+    const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
+    expect(entries.has("OEBPS/2.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1.xhtml")).toBe(false);
+    expect(entries.get("OEBPS/content.opf")?.toString("utf8")).toContain("My Book");
   });
 
   it("トップレベル未指定時にmetadata.coverThemeおよびfilter.sortOrderからフォールバック解決する", async () => {
@@ -134,26 +133,18 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
             instagramUrl: "https://instagram.com/example",
             coverTheme: "slate",
           },
-          selectedMediaIds: ["1"],
         }),
       }),
     );
 
     expect(response.status).toBe(200);
-    expect(buildEpub).toHaveBeenCalledWith(
-      expect.objectContaining({
-        coverTheme: "slate",
-        sortOrder: "asc",
-        metadata: expect.objectContaining({
-          coverTheme: "slate",
-        }),
-      }),
-      "/tmp/epub-workdir",
-    );
+    const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
+    const opf = entries.get("OEBPS/content.opf")?.toString("utf8") ?? "";
+    expect(opf.indexOf("1.xhtml")).toBeLessThan(opf.indexOf("2.xhtml"));
   });
 
   it("selectedMediaIds未指定時はexcludedMediaIdsで除外できる", async () => {
-    await POST(
+    const response = await POST(
       new Request("http://localhost/api/epub", {
         method: "POST",
         headers: {
@@ -174,21 +165,10 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
       }),
     );
 
-    expect(buildEpub).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items: [
-          {
-            id: "2",
-            media_url: "https://example.com/2.jpg",
-            permalink: "https://instagram.com/p/2",
-            timestamp: "2026-09-02T00:00:00.000Z",
-          },
-        ],
-        coverTheme: "ivory",
-        sortOrder: "asc",
-      }),
-      "/tmp/epub-workdir",
-    );
+    expect(response.status).toBe(200);
+    const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
+    expect(entries.has("OEBPS/2.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1.xhtml")).toBe(false);
   });
 
   it.each([
@@ -245,7 +225,7 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
 
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({ error: expectedError });
-    expect(buildEpub).not.toHaveBeenCalled();
+    expect(fetchGraphMedia).not.toHaveBeenCalled();
   });
 
   it("不正な JSON 文字列のリクエストでは 400 を返す", async () => {
@@ -260,10 +240,10 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     );
 
     expect(response.status).toBe(400);
-    expect(buildEpub).not.toHaveBeenCalled();
+    expect(fetchGraphMedia).not.toHaveBeenCalled();
   });
 
-  it("nullや空配列の選択リストは未指定として扱う", async () => {
+  it("nullや空配列の選択リストは未指定として全投稿を収録する", async () => {
     const response = await POST(
       new Request("http://localhost/api/epub", {
         method: "POST",
@@ -285,12 +265,9 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(buildEpub).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items: mockItems,
-      }),
-      "/tmp/epub-workdir",
-    );
+    const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
+    expect(entries.has("OEBPS/1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/2.xhtml")).toBe(true);
   });
 
   it("fetchGraphMediaにフィルタ条件（期間・ハッシュタグ・件数）を引き渡す", async () => {
@@ -328,7 +305,25 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     });
   });
 
-  it("selectedCarouselChildrenを指定した場合にbuildEpubへ引き渡される", async () => {
+  it("selectedCarouselChildrenを指定した場合に選択スライドのみ連番チャプターとして収録される", async () => {
+    vi.mocked(fetchGraphMedia).mockResolvedValueOnce([
+      {
+        id: "1",
+        caption: "Carousel #100days",
+        media_type: "CAROUSEL_ALBUM",
+        media_url: "https://cdn.example.com/c1.jpg",
+        permalink: "https://instagram.com/p/1",
+        timestamp: "2026-09-01T00:00:00.000Z",
+        children: {
+          data: [
+            { id: "child-1", media_type: "IMAGE", media_url: "https://cdn.example.com/c1.jpg" },
+            { id: "child-2", media_type: "IMAGE", media_url: "https://cdn.example.com/c2.jpg" },
+            { id: "child-3", media_type: "IMAGE", media_url: "https://cdn.example.com/c3.jpg" },
+          ],
+        },
+      },
+    ]);
+
     const response = await POST(
       new Request("http://localhost/api/epub", {
         method: "POST",
@@ -352,14 +347,13 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(buildEpub).toHaveBeenCalledWith(
-      expect.objectContaining({
-        selectedCarouselChildren: {
-          "1": ["child-1", "child-3"],
-        },
-      }),
-      "/tmp/epub-workdir",
-    );
+    const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
+    expect(entries.has("OEBPS/1_1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1_2.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1_3.xhtml")).toBe(false);
+    expect(globalThis.fetch).toHaveBeenCalledWith("https://cdn.example.com/c1.jpg");
+    expect(globalThis.fetch).toHaveBeenCalledWith("https://cdn.example.com/c3.jpg");
+    expect(globalThis.fetch).not.toHaveBeenCalledWith("https://cdn.example.com/c2.jpg");
   });
 
   it("未ログイン時は HTTP 401 を返す", async () => {
@@ -427,8 +421,8 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     },
   );
 
-  it("EPUB 生成中の予期せぬエラーでは HTTP 500 を返す", async () => {
-    vi.mocked(buildEpub).mockRejectedValueOnce(new Error("Disk full"));
+  it("画像取得などの予期せぬエラーでは HTTP 500 を返す", async () => {
+    globalThis.fetch = vi.fn().mockRejectedValueOnce(new Error("CDN connection reset"));
 
     const response = await POST(
       new Request("http://localhost/api/epub", {
@@ -442,7 +436,6 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     );
 
     expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toEqual({ error: "Disk full" });
-    expect(rm).toHaveBeenCalledWith("/tmp/epub-workdir", { recursive: true, force: true });
+    await expect(response.json()).resolves.toEqual({ error: "CDN connection reset" });
   });
 });

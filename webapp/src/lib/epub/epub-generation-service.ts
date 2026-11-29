@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { buildEpub } from "@/lib/epub/epub-builder";
+import { prepareEpubMaterials } from "@/lib/epub/epub-material-preparer";
 import {
   EpubRequestValidationError,
   type NormalizedEpubRequest,
@@ -42,7 +43,8 @@ export function selectMediaItems(
 export async function renderEpubToBuffer(input: EpubInput, tempPrefix = "epub-"): Promise<Buffer> {
   const workDir = await mkdtemp(path.join(os.tmpdir(), tempPrefix));
   try {
-    const epubPath = await buildEpub(input, workDir);
+    const materials = await prepareEpubMaterials(input, workDir);
+    const epubPath = await buildEpub(materials, workDir);
     return await readFile(epubPath);
   } finally {
     await rm(workDir, { recursive: true, force: true });

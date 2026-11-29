@@ -1,19 +1,20 @@
 /**
- * @file 投稿リストから EPUB チャプター群（画像ダウンロード＋HTML生成）を構築するビルダー。
+ * @file 投稿リストの選定・ソート・カルーセル展開および並列メディア取得を行い、EPUBチャプター材料を準備するモジュール。
  */
 import { mapWithConcurrency } from "@/lib/epub/concurrency";
 import { downloadMedia } from "@/lib/epub/media-downloader";
+import { sortItemsByTimestamp } from "@/lib/epub/sort";
 import {
   renderChapterHtml,
   type ChapterRenderOptions,
   type loadLayoutTemplate,
 } from "@/lib/epub/template-renderer";
-import type { EpubChapter } from "@/lib/epub/types";
+import type { EpubChapter, EpubSortOrder } from "@/lib/epub/types";
 import { resolveMediaImagesForEpub } from "@/lib/instagram/media-resolver";
 import type { InstagramMedia } from "@/lib/instagram/types";
 import { getLogger } from "@/lib/logger";
 
-const logger = getLogger("epub.chapter-builder");
+const logger = getLogger("epub.chapter-preparer");
 
 /**
  * メディアダウンロード時の同時実行数上限。
@@ -22,6 +23,18 @@ const logger = getLogger("epub.chapter-builder");
 export const MEDIA_DOWNLOAD_CONCURRENCY = 5;
 
 export type LayoutTemplate = Awaited<ReturnType<typeof loadLayoutTemplate>>;
+
+/**
+ * チャプター材料準備に必要な入力。
+ */
+export type ChapterPreparationInput = {
+  items: InstagramMedia[];
+  selectedMediaIds?: string[];
+  sortOrder?: EpubSortOrder;
+  selectedCarouselChildren?: Record<string, string[]>;
+  template: LayoutTemplate;
+  outputDir: string;
+};
 
 type ChapterTask = {
   sourceItem: InstagramMedia;
@@ -32,27 +45,23 @@ type ChapterTask = {
 };
 
 /**
- * 投稿リストからチャプター HTML 配列を同時実行数制限付きで並列構築します。
+ * 投稿リストからチャプター HTML 配列を同時実行数制限付きで並列準備します。
  * カルーセル展開を含めて事前にフラットなタスク列へ展開するため、
  * 完了順が前後しても投稿順・スライド順が決定的に維持されます。
  */
-export async function buildChapters(
-  items: InstagramMedia[],
-  template: LayoutTemplate,
-  outputDir: string,
-  selectedCarouselChildren?: Record<string, string[]>,
-): Promise<EpubChapter[]> {
-  const chapterTasks = planChapterTasks(items, selectedCarouselChildren);
+export async function prepareChapters(input: ChapterPreparationInput): Promise<EpubChapter[]> {
+  const preparedItems = prepareItems(input.items, input.selectedMediaIds, input.sortOrder);
+  const chapterTasks = planChapterTasks(preparedItems, input.selectedCarouselChildren);
 
   logger.debug("Downloading media for chapters", {
-    itemCount: items.length,
+    itemCount: preparedItems.length,
     chapterTaskCount: chapterTasks.length,
     concurrency: MEDIA_DOWNLOAD_CONCURRENCY,
   });
 
   const downloadStartTime = Date.now();
   const chapters = await mapWithConcurrency(chapterTasks, MEDIA_DOWNLOAD_CONCURRENCY, (task) =>
-    buildChapterFromTask(task, template, outputDir),
+    prepareChapterFromTask(task, input.template, input.outputDir),
   );
 
   logger.info("Media download completed", {
@@ -62,6 +71,26 @@ export async function buildChapters(
   });
 
   return chapters;
+}
+
+function prepareItems(
+  items: InstagramMedia[],
+  selectedMediaIds?: string[],
+  sortOrder: EpubSortOrder = "desc",
+): InstagramMedia[] {
+  const selectedIds = selectedMediaIds?.length ? new Set(selectedMediaIds) : null;
+  const filtered = items.filter((item) => (selectedIds ? selectedIds.has(item.id) : true));
+
+  const invalidTimestampCount = filtered.filter((item) =>
+    Number.isNaN(Date.parse(item.timestamp)),
+  ).length;
+  if (invalidTimestampCount > 0) {
+    logger.debug("一部のEPUB項目で不正なtimestampを検出したため元の順序を維持します", {
+      invalidTimestampCount,
+    });
+  }
+
+  return sortItemsByTimestamp(filtered, sortOrder);
 }
 
 function expandCarouselTasks(
@@ -128,7 +157,7 @@ function planChapterTasks(
   return tasks;
 }
 
-async function buildChapterFromTask(
+async function prepareChapterFromTask(
   task: ChapterTask,
   template: LayoutTemplate,
   outputDir: string,
