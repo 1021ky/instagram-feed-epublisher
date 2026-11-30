@@ -22,6 +22,9 @@ const logger = getLogger("epub.chapter-preparer");
  */
 export const MEDIA_DOWNLOAD_CONCURRENCY = 5;
 
+/**
+ * `loadLayoutTemplate` が返すチャプター用 HTML / CSS テンプレート対。
+ */
 export type LayoutTemplate = Awaited<ReturnType<typeof loadLayoutTemplate>>;
 
 /**
