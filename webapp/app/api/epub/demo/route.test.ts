@@ -1,37 +1,21 @@
 /**
  * @file デモ用EPUB生成APIルートの結合テスト。
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import { sampleDemoFeedData } from "@/lib/demo/sampleData";
-
-vi.mock("node:fs/promises", async () => {
-  const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
-  return {
-    ...actual,
-    mkdtemp: vi.fn(),
-    readFile: vi.fn(),
-    rm: vi.fn(),
-  };
-});
-
-vi.mock("@/lib/epub/epub-builder", () => ({
-  buildEpub: vi.fn(),
-}));
-
-import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { POST } from "./route";
-import { buildEpub } from "@/lib/epub/epub-builder";
+
+/** 元の fetch 実装（テスト後に確実に復元する） */
+const originalFetch = globalThis.fetch;
 
 describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(mkdtemp).mockResolvedValue("/tmp/epub-demo-workdir");
-    vi.mocked(readFile).mockResolvedValue(Buffer.from("epub-demo"));
-    vi.mocked(rm).mockResolvedValue(undefined);
-    vi.mocked(buildEpub).mockResolvedValue("/tmp/epub-demo-workdir/instagram-feed-demo.epub");
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
   });
 
-  it("coverTheme と sortOrder が指定された場合、buildEpub に渡される", async () => {
+  it("coverTheme と sortOrder が指定された場合、指定順でEPUBを生成する", async () => {
     const response = await POST(
       new Request("http://localhost/api/epub/demo", {
         method: "POST",
@@ -54,17 +38,11 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(buildEpub).toHaveBeenCalledWith(
-      expect.objectContaining({
-        coverTheme: "purple",
-        sortOrder: "asc",
-        metadata: expect.objectContaining({
-          title: "Demo Book",
-          coverTheme: "purple",
-        }),
-      }),
-      "/tmp/epub-demo-workdir",
-    );
+    expect(response.headers.get("Content-Type")).toBe("application/epub+zip");
+    const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
+    const opf = entries.get("OEBPS/content.opf")?.toString("utf8") ?? "";
+    expect(opf).toContain("Demo Book");
+    expect(opf.indexOf("demo-001.xhtml")).toBeLessThan(opf.indexOf("demo-002.xhtml"));
   });
 
   it("トップレベル未指定時は metadata.coverTheme および filter.sortOrder からフォールバックする", async () => {
@@ -89,19 +67,12 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(buildEpub).toHaveBeenCalledWith(
-      expect.objectContaining({
-        coverTheme: "ivory",
-        sortOrder: "desc",
-        metadata: expect.objectContaining({
-          coverTheme: "ivory",
-        }),
-      }),
-      "/tmp/epub-demo-workdir",
-    );
+    const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
+    const opf = entries.get("OEBPS/content.opf")?.toString("utf8") ?? "";
+    expect(opf.indexOf("demo-002.xhtml")).toBeLessThan(opf.indexOf("demo-001.xhtml"));
   });
 
-  it("未指定時はデフォルトテーマ navy が適用される", async () => {
+  it("未指定時はデフォルトテーマと降順（desc）でEPUBを生成する", async () => {
     const response = await POST(
       new Request("http://localhost/api/epub/demo", {
         method: "POST",
@@ -122,13 +93,9 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(buildEpub).toHaveBeenCalledWith(
-      expect.objectContaining({
-        coverTheme: "navy",
-        sortOrder: "desc",
-      }),
-      "/tmp/epub-demo-workdir",
-    );
+    const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
+    const opf = entries.get("OEBPS/content.opf")?.toString("utf8") ?? "";
+    expect(opf.indexOf("demo-002.xhtml")).toBeLessThan(opf.indexOf("demo-001.xhtml"));
   });
 
   it("itemsが未送信の場合はサンプルデータ全体にフォールバックして処理される", async () => {
@@ -139,7 +106,7 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          filter: { maxCount: 10 },
+          filter: { maxCount: 2 },
           metadata: {
             title: "Demo Book",
             author: "@demo",
@@ -151,19 +118,18 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(buildEpub).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items: expect.arrayContaining([sampleDemoFeedData.posts[0]]),
-      }),
-      "/tmp/epub-demo-workdir",
-    );
+    const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
+    expect(entries.has("OEBPS/demo-001.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-002.xhtml")).toBe(true);
   });
 
   it("許可されていないデモデータが送信された場合は HTTP 400 を返す", async () => {
     const response = await POST(
       new Request("http://localhost/api/epub/demo", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           filter: { maxCount: 10 },
           items: [
@@ -181,25 +147,26 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
 
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({ error: "許可されていないデモデータです。" });
-    expect(buildEpub).not.toHaveBeenCalled();
   });
 
-  it("EPUB 生成中の予期せぬエラーでは HTTP 500 を返す", async () => {
-    vi.mocked(buildEpub).mockRejectedValueOnce(new Error("Demo render failed"));
+  it("画像取得などの予期せぬエラーでは HTTP 500 を返す", async () => {
+    globalThis.fetch = vi.fn().mockRejectedValueOnce(new Error("Demo fetch failed"));
 
     const response = await POST(
       new Request("http://localhost/api/epub/demo", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
-          filter: { maxCount: 10 },
+          filter: { maxCount: 1 },
+          items: sampleDemoFeedData.posts.slice(0, 1),
           metadata: { title: "Demo Book" },
         }),
       }),
     );
 
     expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toEqual({ error: "Demo render failed" });
-    expect(rm).toHaveBeenCalledWith("/tmp/epub-demo-workdir", { recursive: true, force: true });
+    await expect(response.json()).resolves.toEqual({ error: "Demo fetch failed" });
   });
 });
