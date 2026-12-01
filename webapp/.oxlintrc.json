@@ -24,6 +24,7 @@
         "architecture/no-runtime-react-in-atoms": "error",
         "architecture/no-wildcard-reexport": "error",
         "architecture/require-file-header": "error",
+        "architecture/require-jsdoc": "warn",
         "architecture/no-low-level-io-in-api-route": "error",
         "architecture/no-raw-error-json-in-api-route": "error"
       }

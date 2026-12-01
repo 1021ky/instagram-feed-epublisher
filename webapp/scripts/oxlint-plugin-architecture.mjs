@@ -1,5 +1,5 @@
 /**
- * @file Feature-First × Atomic Design のレイヤー依存方向・Public API・純粋モデル分離・@file ヘッダ規約を強制するカスタム Oxlint JS プラグイン。
+ * @file Feature-First × Atomic Design のレイヤー依存方向・Public API・純粋モデル分離・@file ヘッダ・TSDoc/JSDoc および BFF Route Handler 規約を強制するカスタム Oxlint JS プラグイン。
  */
 import path from "node:path";
 
@@ -29,6 +29,9 @@ const FORBIDDEN_ROUTE_NODE_MODULES = new Set([
 
 const FORBIDDEN_ROUTE_INFRA_MODULES = [
   "@/lib/epub/epub-builder",
+  "@/lib/epub/epub-material-preparer",
+  "@/lib/epub/chapter-preparer",
+  "@/lib/epub/concurrency",
   "@/lib/instagram/meta-api-client",
 ];
 
@@ -151,6 +154,60 @@ function createModuleSourceVisitor(check) {
     ExportNamedDeclaration: handleNode,
     ExportAllDeclaration: handleNode,
   };
+}
+
+/**
+ * 対象ノード（export 修飾がある場合は親の Export 宣言）の直前に、
+ * `@file` ヘッダではない有効な JSDoc コメント（`/** ... *\/`）が存在するか判定する。
+ */
+function hasPrecedingJsDoc(sourceCode, node) {
+  const target =
+    node.parent?.type === "ExportNamedDeclaration" ||
+    node.parent?.type === "ExportDefaultDeclaration"
+      ? node.parent
+      : node;
+
+  const comments = sourceCode.getCommentsBefore(target);
+  if (!Array.isArray(comments) || comments.length === 0) {
+    return false;
+  }
+
+  const lastComment = comments[comments.length - 1];
+  if (lastComment.type !== "Block" || !lastComment.value.startsWith("*")) {
+    return false;
+  }
+  if (FILE_TAG_PATTERN.test(lastComment.value)) {
+    return false;
+  }
+
+  const bodyText = lastComment.value
+    .replace(/^\*+|\*+$/g, "")
+    .replace(/^\s*\*\s?/gm, "")
+    .trim();
+  return bodyText.length > 0;
+}
+
+/**
+ * 式ノードが関数式またはアロー関数式かどうかを判定する。
+ */
+function isFunctionInitializer(initNode) {
+  return initNode?.type === "ArrowFunctionExpression" || initNode?.type === "FunctionExpression";
+}
+
+/**
+ * MethodDefinition のキーから表示用のメソッド識別子を取得する。
+ */
+function getMethodLabel(node) {
+  if (node.kind === "constructor") {
+    return "constructor";
+  }
+  if (node.key?.type === "Identifier") {
+    return node.key.name;
+  }
+  if (node.key?.type === "Literal") {
+    return String(node.key.value);
+  }
+  return "<computed>";
 }
 
 export const rules = {
@@ -389,6 +446,77 @@ export const rules = {
               message:
                 "Implementation files must start with a JSDoc header containing `@file <concise description of the file's role>`.",
             });
+          }
+        },
+      };
+    },
+  },
+
+  "require-jsdoc": {
+    meta: {
+      type: "suggestion",
+      docs: {
+        description:
+          "Require a preceding TSDoc/JSDoc comment on functions, interfaces, type aliases, classes, and module-level arrow/function constants regardless of export visibility.",
+      },
+    },
+    create(context) {
+      const filename = normalizePath(context.filename);
+      if (isTestOrDeclarationFile(filename)) {
+        return {};
+      }
+
+      const { sourceCode } = context;
+
+      /**
+       * 指定ノードの直前に TSDoc/JSDoc が無い場合に違反を報告する。
+       */
+      function checkDeclaration(node, kindLabel, name, reportNode = node) {
+        if (!hasPrecedingJsDoc(sourceCode, node)) {
+          context.report({
+            node: reportNode,
+            message: `${kindLabel} \`${name}\` must have a preceding TSDoc/JSDoc comment.`,
+          });
+        }
+      }
+
+      return {
+        FunctionDeclaration(node) {
+          const name = node.id?.name ?? "<default>";
+          checkDeclaration(node, "Function", name, node.id ?? node);
+        },
+        TSInterfaceDeclaration(node) {
+          checkDeclaration(node, "Interface", node.id.name, node.id);
+        },
+        TSTypeAliasDeclaration(node) {
+          checkDeclaration(node, "Type alias", node.id.name, node.id);
+        },
+        ClassDeclaration(node) {
+          const name = node.id?.name ?? "<default>";
+          checkDeclaration(node, "Class", name, node.id ?? node);
+        },
+        MethodDefinition(node) {
+          checkDeclaration(node, "Method", getMethodLabel(node), node.key ?? node);
+        },
+        VariableDeclaration(node) {
+          const isModuleTopLevel =
+            node.parent?.type === "Program" ||
+            (node.parent?.type === "ExportNamedDeclaration" &&
+              node.parent.parent?.type === "Program");
+          if (!isModuleTopLevel) {
+            return;
+          }
+          for (const declarator of node.declarations) {
+            if (isFunctionInitializer(declarator.init)) {
+              const name =
+                declarator.id?.type === "Identifier" ? declarator.id.name : "<anonymous>";
+              checkDeclaration(node, "Function", name, declarator.id ?? declarator);
+            }
+          }
+        },
+        ExportDefaultDeclaration(node) {
+          if (isFunctionInitializer(node.declaration)) {
+            checkDeclaration(node, "Function", "<default>", node);
           }
         },
       };

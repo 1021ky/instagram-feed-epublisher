@@ -33,7 +33,7 @@ Route Handler を HTTP 境界のみに限定し、業務ロジック・外部 AP
 **Constraints:**
 
 - `webapp/app/api/**/route.ts`（`/api/auth/[...all]` 除く）は、①入力パース → ②認証（`resolveInstagramAccessToken`）→ ③サービス呼出 → ④ログ出力 → ⑤レスポンス返却（例外時は `toApiErrorResponse`）のみで構成すること（MUST）。
-- Route Handler から `node:fs` / `node:fs/promises` / `node:os` / `node:path` や低レベルインフラ（`epub-builder`, `meta-api-client` 等）を直接 import してはならない（MUST NOT — Oxlint `architecture/no-low-level-io-in-api-route` で強制）。
+- Route Handler から `node:fs` / `node:fs/promises` / `node:os` / `node:path` や低レベルインフラ（`epub-builder`, `epub-material-preparer`, `chapter-preparer`, `concurrency`, `meta-api-client` 等）を直接 import してはならない（MUST NOT — Oxlint `architecture/no-low-level-io-in-api-route` で強制）。
 - Route Handler の `catch` ブロック内で `NextResponse.json({ error: ... })` を手書きしてはならない（MUST NOT — Oxlint `architecture/no-raw-error-json-in-api-route` で強制）。必ず `@/lib/http/error-response` の `toApiErrorResponse` を呼び出すこと（MUST）。
 - 認証失敗（未ログイン・セッション内トークン欠落）は `ApiUnauthorizedError` を送出し、HTTP `401` として統一すること（MUST）。
 
@@ -80,7 +80,8 @@ pnpm build
 - [ ] `docs/openapi/instagram-graph-api.openapi.yaml` に内部 BFF 定義が混入していないか？
 - [ ] クライアント API ラッパーが共通エラー解析と Zod ランタイム検証を利用し、UI フォームと共通バリデーションを共有しているか？
 - [ ] `process.env` の直接参照が増えておらず、`src/lib/env.ts` 経由で検証されているか？
-- [ ] 全テストの `describe` / `it` / `it.each` が `vitest-test-authoring` SOP に準拠した日本語表記になっているか？
+- [ ] `export` の有無を問わず全関数・型・インターフェース・クラス・コンストラクタに日本語 TSDoc が記載され、`architecture/require-jsdoc` の警告が変更対象ファイルで 0 件か？
+- [ ] 全テストが `vitest-test-authoring` SOP（日本語表記・`it.each` パラメータ化・Small/Medium 共通の古典派モック方針＝システム境界以外はモックしない）に準拠しているか？
 
 ## Examples
 

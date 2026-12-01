@@ -12,6 +12,9 @@ import {
   InstagramMediaResponseSchema,
 } from "@/lib/instagram/instagram-api.schema";
 
+/**
+ * 共通 `BffErrorResponse` スキーマを参照する JSON エラー応答定義を生成する。
+ */
 function jsonErrorResponse(description: string) {
   return {
     description,
@@ -23,6 +26,9 @@ function jsonErrorResponse(description: string) {
   };
 }
 
+/**
+ * Meta Graph API 連携エンドポイント共通の 401 / 429 / 502 / 504 / 500 エラー応答マップを生成する。
+ */
 function buildGraphUpstreamErrorResponses() {
   return {
     "401": jsonErrorResponse("未ログインまたはInstagramアクセストークン失効"),

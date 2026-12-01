@@ -15,8 +15,10 @@
 ### 2. アプリケーションサービスの分離と薄層 Route Handler 実装
 
 - `webapp/app/api/**/route.ts`（`/api/auth/[...all]` 除く）は HTTP 境界アダプターのみに限定すること（MUST）。
-- `node:fs` / `node:os` / `node:path` および低レベルインフラモジュールの直接 import を禁止する（MUST NOT）。
+- `node:fs` / `node:os` / `node:path` および低レベルインフラモジュール（`epub-builder`, `epub-material-preparer`, `chapter-preparer`, `concurrency`, `meta-api-client`）の直接 import を禁止する（MUST NOT）。
 - 例外処理は必ず `@/lib/http/error-response` の `toApiErrorResponse` へ委譲すること（MUST）。
+- 実装ファイル内の全関数・型・クラス・コンストラクタに `export` の有無を問わず日本語 TSDoc を記載すること（MUST — `architecture/require-jsdoc`）。
+- 単体・結合テストは `vitest-test-authoring` の古典派モック方針に従い、システム境界以外はモックせず実物を検証すること（MUST）。
 
 ### 3. OpenAPI 3.1 登録と外部仕様との棲み分け
 

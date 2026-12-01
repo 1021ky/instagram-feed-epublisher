@@ -272,6 +272,9 @@ export type InstagramHashtagsQueryInput = z.input<typeof InstagramHashtagsQueryS
  */
 export type InstagramHashtagsResponse = z.output<typeof InstagramHashtagsResponseSchema>;
 
+/**
+ * クエリパラメータ文字列をトリムし、未指定または空白のみの場合は `undefined` を返す。
+ */
 function optionalQueryString(raw: string | null): string | undefined {
   if (raw === null) {
     return undefined;
@@ -280,6 +283,9 @@ function optionalQueryString(raw: string | null): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+/**
+ * クエリパラメータを厳格に整数へ変換する。未指定・空文字は `undefined`、非整数文字列は `ApiValidationError` を送出する。
+ */
 function parseStrictIntegerQueryParam(
   raw: string | null,
   errorMessage: string,

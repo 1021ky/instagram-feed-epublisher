@@ -55,6 +55,7 @@ webapp/
 │   └── pages/            # Page Object Model クラス群
 ├── scripts/              # 開発サーバー・OpenAPI モック/仕様書生成・Oxlint プラグイン
 └── src/
+    ├── __fixtures__/     # テスト用共通フィクスチャ（EPUB ZIP 検証ヘルパー・サンプル画像）
     ├── components/       # ドメイン非依存の共通 UI コンポーネント (Atomic Design)
     │   ├── atoms/        # 最小単位 UI 要素 (ActionButton, FilterChip, IconButton, InlineLoadingStatus, InstagramBrandIcon, SelectionCheckbox)
     │   ├── molecules/    # 単一責務の複合パーツ (AlertBanner, InAppBrowserAlert, ModalDialog, SegmentedControl, StatusBanner, StepCardHeader)
@@ -67,7 +68,7 @@ webapp/
     ├── lib/              # 共通ライブラリ・ロジック
     │   ├── auth/         # Better Auth セッション・退会 Cookie 破棄サービス・Zod スキーマ
     │   ├── client/       # BFF クライアント API ラッパー（共通エラー解析・Zod ランタイム検証）
-    │   ├── epub/         # EPUB ビルダー・レンダラー・Zod v4 スキーマ・生成サービス
+    │   ├── epub/         # EPUB 材料準備・並列画像取得・ビルダー・Zod v4 スキーマ・生成サービス
     │   ├── http/         # 全 BFF 共通エラークラス・HTTP エラーレスポンス変換・エラー Zod スキーマ
     │   ├── instagram/    # Instagram Graph API クライアント・Zod v4 スキーマ・フィード／ハッシュタグサービス
     │   └── env.ts        # 遅延評価型 Zod v4 環境変数バリデーション

@@ -78,6 +78,9 @@ export class InstagramGraphApiError extends Error {
   readonly kind: GraphErrorKind;
   readonly retryAfterMs?: number;
 
+  /**
+   * Meta Graph API 応答の分類情報・ステータス・診断メタデータを保持する例外を生成する。
+   */
   constructor(params: {
     message: string;
     status: number;

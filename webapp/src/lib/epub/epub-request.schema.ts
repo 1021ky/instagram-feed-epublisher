@@ -19,6 +19,9 @@ const coverThemeIds = COVER_THEMES.map((theme) => theme.id) as [CoverThemeId, ..
  * EPUB生成リクエストの入力検証・制約違反を表す境界エラー。
  */
 export class EpubRequestValidationError extends ApiValidationError {
+  /**
+   * EPUB リクエスト検証エラーのメッセージを指定してインスタンスを生成する。
+   */
   constructor(message: string) {
     super(message);
     this.name = "EpubRequestValidationError";
@@ -184,9 +187,19 @@ export const EpubDemoRequestBodySchema = z
     description: "デモデータセットからEPUBを生成するリクエスト",
   });
 
+/**
+ * `POST /api/epub` リクエストボディの入力型。
+ */
 export type EpubRequestBody = z.input<typeof EpubRequestBodySchema>;
+
+/**
+ * `POST /api/epub/demo` リクエストボディの入力型。
+ */
 export type EpubDemoRequestBody = z.input<typeof EpubDemoRequestBodySchema>;
 
+/**
+ * 検証・正規化済みの `POST /api/epub` リクエストデータ型。
+ */
 export type NormalizedEpubRequest = {
   filter: FeedFilter;
   metadata: EpubMetadata;
@@ -197,6 +210,9 @@ export type NormalizedEpubRequest = {
   selectedCarouselChildren?: Record<string, string[]>;
 };
 
+/**
+ * 検証・正規化済みの `POST /api/epub/demo` リクエストデータ型。
+ */
 export type NormalizedEpubDemoRequest = Omit<
   NormalizedEpubRequest,
   "selectedMediaIds" | "excludedMediaIds"
@@ -216,10 +232,16 @@ export function validateEpubTitle(title: string): string | null {
   return result.error.issues[0]?.message ?? "書籍タイトルを入力してください";
 }
 
+/**
+ * 空文字を `undefined` に正規化し、非空文字列のみをそのまま返す。
+ */
 function optionalNonEmptyString(value?: string): string | undefined {
   return value && value.length > 0 ? value : undefined;
 }
 
+/**
+ * 文字列配列を重複排除し、空配列または未指定の場合は `undefined` を返す。
+ */
 function normalizeStringArray(value?: string[] | null): string[] | undefined {
   if (!value || value.length === 0) {
     return undefined;
@@ -228,6 +250,9 @@ function normalizeStringArray(value?: string[] | null): string[] | undefined {
   return deduplicated.length > 0 ? deduplicated : undefined;
 }
 
+/**
+ * カルーセル子メディア選択マップの各配列を重複排除し、空マップ時は `undefined` を返す。
+ */
 function normalizeCarouselSelection(
   value?: Record<string, string[]> | null,
 ): Record<string, string[]> | undefined {
@@ -241,6 +266,9 @@ function normalizeCarouselSelection(
   return Object.keys(record).length > 0 ? record : undefined;
 }
 
+/**
+ * 通常・デモ EPUB リクエスト共通のフィルター・メタデータ・表紙テーマ・並び順を正規化する。
+ */
 function normalizeCommonFields(
   parsed: z.output<typeof EpubRequestBodySchema> | z.output<typeof EpubDemoRequestBodySchema>,
 ) {
@@ -271,6 +299,9 @@ function normalizeCommonFields(
   };
 }
 
+/**
+ * Zod バリデーション失敗時の先頭 issue から利用者向けエラーメッセージを抽出する。
+ */
 function formatZodIssueMessage(error: z.ZodError): string {
   const firstIssue = error.issues[0];
   if (!firstIssue) {

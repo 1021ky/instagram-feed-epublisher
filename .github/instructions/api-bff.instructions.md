@@ -15,7 +15,7 @@ BFF API の新規作成・改修・リファクタリングに着手する前に
 
 - `webapp/app/api/**/route.ts`（Better Auth 管理下の `/api/auth/[...all]` を除く）は **HTTP 境界アダプターのみ** に限定すること。
   - 許可される責務: 入力パース（Zod パーサー呼出）・認証（`resolveInstagramAccessToken`）・アプリケーションサービス呼出・構造化ログ・HTTP レスポンス／エラー変換。
-  - 禁止される責務: ビジネスロジック、一時ディレクトリ作成・削除（`node:fs` / `node:os` / `node:path`）、低レベルクライアント／ビルダーの直接呼び出し、手書きバリデーション、Cookie 失効ロジックの直書き。これらは必ず `webapp/src/lib/<domain>/` へ分離する。
+  - 禁止される責務: ビジネスロジック、一時ディレクトリ作成・削除（`node:fs` / `node:os` / `node:path`）、低レベルクライアント／ビルダー・材料準備モジュール（`epub-builder`, `epub-material-preparer`, `chapter-preparer`, `concurrency`, `meta-api-client`）の直接呼び出し、手書きバリデーション、Cookie 失効ロジックの直書き。これらは必ず `webapp/src/lib/<domain>/` へ分離する。
 - Oxlint カスタムルール `architecture/no-low-level-io-in-api-route` および `architecture/no-raw-error-json-in-api-route` により静的強制される。
 
 ## 3. Zod v4（`.meta()`）＋ `zod-openapi` による単一ソース化
@@ -41,7 +41,12 @@ BFF API の新規作成・改修・リファクタリングに着手する前に
 - フロントエンドから BFF を呼び出す際は直接 `fetch` を散在させず、`webapp/src/lib/client/` のラッパー経由とし、`api-client.ts` の共通エラー解析（`extractApiErrorDetail`）およびレスポンスの Zod ランタイム検証（`parseValidatedJsonResponse`）を適用すること。
 - サーバー／クライアントの環境変数参照は `process.env` を各所へ直書きせず、`webapp/src/lib/env.ts` の遅延評価型 Zod v4 アクセサ経由で行うこと（ビルド時・テスト時のクラッシュを避けつつ URL・enum 形式を検証する）。
 
-## 6. 完了前の必須品質ゲート
+## 6. TSDoc 規約・古典派テスト方針との連携
+
+- **TSDoc / JSDoc（`documentation.instructions.md` / `architecture/require-jsdoc`）**: 実装ファイル内の `function` / `interface` / `type` / `class` / メソッド（`constructor` 含む）には、`export` の有無を問わず日本語 TSDoc を必ず記載し、変更対象ファイルで `architecture/require-jsdoc` の警告を 0 件に保つこと。
+- **古典派テスト方針（`testing.instructions.md` / `vitest-test-authoring`）**: Route Handler・サービス・クライアントラッパーのテストでは、モックをシステム境界（`globalThis.fetch`, `graph-client`, `session-service`, `auth` 等の外部 I/O）のみに限定し、内部モジュールや `node:fs/promises` をモックせず実物を動かして検証すること。
+
+## 7. 完了前の必須品質ゲート
 
 変更完了前に以下を実行し、すべてエラー 0 件であることを確認すること:
 

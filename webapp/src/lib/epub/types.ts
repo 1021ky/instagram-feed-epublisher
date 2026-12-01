@@ -29,6 +29,16 @@ export type EpubChapter = {
 };
 
 /**
+ * EPUB組み立て（ビルド）に必要なすべての材料が揃った状態。
+ */
+export type EpubBuildMaterials = {
+  metadata: EpubMetadata;
+  chapters: EpubChapter[];
+  coverPath: string;
+  cssContent: string;
+};
+
+/**
  * EPUB生成時の入力データ。
  */
 export type EpubInput = {
