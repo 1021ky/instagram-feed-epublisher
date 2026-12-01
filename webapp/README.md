@@ -57,7 +57,7 @@ webapp/
 └── src/
     ├── __fixtures__/     # テスト用共通フィクスチャ（EPUB ZIP 検証ヘルパー・サンプル画像）
     ├── components/       # ドメイン非依存の共通 UI コンポーネント (Atomic Design)
-    │   ├── atoms/        # 最小単位 UI 要素 (ActionButton, FilterChip, IconButton, InlineLoadingStatus, InstagramBrandIcon, SelectionCheckbox)
+    │   ├── atoms/        # 最小単位 UI 要素 (ActionButton, FieldErrorMessage, FilterChip, FormInput, IconButton, InlineLoadingStatus, InstagramBrandIcon, SelectionCheckbox)
     │   ├── molecules/    # 単一責務の複合パーツ (AlertBanner, InAppBrowserAlert, ModalDialog, SegmentedControl, StatusBanner, StepCardHeader)
     │   └── organisms/    # ページ横断のレイアウトブロック (Navbar, StickyActionBar, SiteFooter, LegalPage)
     ├── features/         # 機能ドメイン垂直スライス (Feature-First: model/・ui/・index.ts)
