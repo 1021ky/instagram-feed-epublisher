@@ -66,6 +66,7 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 - 🏛 [アーキテクチャ決定記録 (ADR)](docs/adr/)
   - [ADR-0001: Instagram OAuth ログイン時の再認証制御とログアウト通知の設計](docs/adr/0001-instagram-oauth-login-and-account-switching.md)
   - [ADR-0002: Next.js Route Handler の責務分離と Zod v4 ＋ `zod-openapi` による BFF 契約管理](docs/adr/0002-api-validation-and-openapi-architecture.md)
+  - [ADR-0003: BFF Route Handler の責務と「引数渡し DI ＋ `composition.ts`」によるサービス疎結合化](docs/adr/0003-bff-route-service-di-and-composition-root.md)
 
 ---
 
