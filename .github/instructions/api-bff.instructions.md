@@ -16,6 +16,7 @@ BFF API の新規作成・改修・リファクタリングに着手する前に
 - `webapp/app/api/**/route.ts`（Better Auth 管理下の `/api/auth/[...all]` を除く）は **HTTP 境界アダプターのみ** に限定すること。
   - 許可される責務: 入力パース（Zod パーサー呼出）・認証（`resolveInstagramAccessToken`）・アプリケーションサービス呼出・構造化ログ・HTTP レスポンス／エラー変換。
   - 禁止される責務: ビジネスロジック、一時ディレクトリ作成・削除（`node:fs` / `node:os` / `node:path`）、低レベルクライアント／ビルダー・材料準備モジュール（`epub-builder`, `epub-material-preparer`, `chapter-preparer`, `concurrency`, `meta-api-client`）の直接呼び出し、手書きバリデーション、Cookie 失効ロジックの直書き。これらは必ず `webapp/src/lib/<domain>/` へ分離する。
+- **サービス疎結合化（ADR-0004）**: データ取得元やロガー等の差し替え可能な依存を持つサービスは、使う側（Service 側）にポート型を定義し、第 2 引数で依存を受け取る**引数渡し DI（`fn(payload, deps)`）**で実装すること。具象依存の配線は `webapp/src/lib/<domain>/composition.ts`（Composition Root）へ分離し、`route.ts` は配線済み関数のみを呼び出すこと。
 - Oxlint カスタムルール `architecture/no-low-level-io-in-api-route` および `architecture/no-raw-error-json-in-api-route` により静的強制される。
 
 ## 3. Zod v4（`.meta()`）＋ `zod-openapi` による単一ソース化

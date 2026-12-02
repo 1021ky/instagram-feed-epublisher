@@ -1,12 +1,11 @@
 /**
- * @file InstagramおよびEPUB向けクライアントAPIラッパー。
+ * @file Instagram フィード・ハッシュタグ候補取得向けクライアント API ラッパー。
  */
 import {
   extractApiErrorDetail,
   formatApiErrorMessage,
   parseValidatedJsonResponse,
 } from "@/lib/client/api-client";
-import type { EpubDemoRequestBody, EpubRequestBody } from "@/lib/epub/epub-request.schema";
 import {
   InstagramHashtagsResponseSchema,
   InstagramMediaResponseSchema,
@@ -26,19 +25,6 @@ export type {
   InstagramMediaChild,
   InstagramMediaType,
 };
-
-/**
- * EPUBメタデータのペイロード（`EpubRequestBodySchema` の入力型から導出）。
- */
-export type EpubMetadata = EpubRequestBody["metadata"];
-
-/**
- * EPUB生成リクエストのペイロード（`EpubRequestBodySchema` / `EpubDemoRequestBodySchema` の入力型から導出）。
- */
-export type EpubRequest = EpubRequestBody &
-  Pick<EpubDemoRequestBody, "items"> & {
-    demoMode?: boolean;
-  };
 
 /**
  * バックエンドから絞り込み済みのInstagramメディアを取得します。
@@ -93,25 +79,4 @@ export async function fetchHashtagSuggestions(limit = 20): Promise<HashtagSugges
     "ハッシュタグ候補の取得に失敗しました",
   );
   return payload.hashtags;
-}
-
-/**
- * バックエンドへEPUB生成をリクエストします。
- */
-export async function requestEpub(request: EpubRequest): Promise<Blob> {
-  const response = await fetch(request.demoMode ? "/api/epub/demo" : "/api/epub", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    credentials: "include",
-    body: JSON.stringify(request),
-  });
-
-  if (!response.ok) {
-    const detail = await extractApiErrorDetail(response);
-    throw new Error(formatApiErrorMessage("EPUB生成に失敗しました", response.status, detail));
-  }
-
-  return response.blob();
 }
