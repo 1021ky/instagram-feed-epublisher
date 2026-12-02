@@ -7,6 +7,8 @@ import type { CoverThemeId, EpubMetadata, EpubSortOrder } from "@/lib/epub/types
 import { ApiValidationError } from "@/lib/http/errors";
 import {
   InstagramMediaItemSchema,
+  IsoDateStringSchema,
+  MAX_MEDIA_MAX_COUNT,
   SortOrderSchema as EpubSortOrderSchema,
 } from "@/lib/instagram/instagram-api.schema";
 import type { FeedFilter, InstagramMedia } from "@/lib/instagram/types";
@@ -41,6 +43,20 @@ export const CoverThemeIdSchema = z
     example: DEFAULT_COVER_THEME_ID,
   });
 
+const EPUB_MAX_COUNT_ERROR = `filter.maxCount は 1 以上 ${MAX_MEDIA_MAX_COUNT} 以下の整数で指定してください`;
+const SELECTED_MEDIA_IDS_ERROR = "selectedMediaIds は文字列配列で指定してください";
+const EXCLUDED_MEDIA_IDS_ERROR = "excludedMediaIds は文字列配列で指定してください";
+
+/**
+ * EPUB リクエスト内の日付文字列（未指定・空文字は未設定扱い、非空時は YYYY-MM-DD の実在暦日）を検証するスキーマ。
+ */
+const OptionalEpubDateStringSchema = z
+  .string()
+  .refine((value) => value === "" || IsoDateStringSchema.safeParse(value).success, {
+    message: "日付は YYYY-MM-DD 形式の有効な日付で指定してください",
+  })
+  .optional();
+
 /**
  * フィード絞り込み条件の Zod スキーマ。
  */
@@ -50,23 +66,32 @@ export const EpubFilterSchema = z
       description: "絞り込み対象のハッシュタグ（先頭 # 任意）",
       example: "100日チャレンジ",
     }),
-    startDate: z.string().optional().meta({
+    startDate: OptionalEpubDateStringSchema.meta({
       description: "取得開始日（YYYY-MM-DD）",
       example: "2026-09-01",
     }),
-    endDate: z.string().optional().meta({
+    endDate: OptionalEpubDateStringSchema.meta({
       description: "取得終了日（YYYY-MM-DD）",
       example: "2026-10-20",
     }),
     maxCount: z
-      .number({ error: "filter.maxCount は 1 以上の数値で指定してください" })
-      .finite("filter.maxCount は 1 以上の数値で指定してください")
-      .positive("filter.maxCount は 1 以上の数値で指定してください")
+      .int({ error: EPUB_MAX_COUNT_ERROR })
+      .min(1, EPUB_MAX_COUNT_ERROR)
+      .max(MAX_MEDIA_MAX_COUNT, EPUB_MAX_COUNT_ERROR)
       .meta({
-        description: "収録する最大投稿件数（1以上）",
+        description: `収録する最大投稿件数（1〜${MAX_MEDIA_MAX_COUNT}の整数）`,
         example: 200,
       }),
     sortOrder: EpubSortOrderSchema.optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.startDate && val.endDate && val.startDate > val.endDate) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["startDate"],
+        message: "開始日は終了日以前の日付を指定してください",
+      });
+    }
   })
   .meta({
     id: "EpubFeedFilter",
@@ -147,13 +172,13 @@ export const EpubRequestBodySchema = z
   .object({
     ...BaseEpubRequestFields,
     selectedMediaIds: z
-      .array(z.string(), { error: "selectedMediaIds は文字列配列で指定してください" })
+      .array(z.string({ error: SELECTED_MEDIA_IDS_ERROR }), { error: SELECTED_MEDIA_IDS_ERROR })
       .nullish()
       .meta({
         description: "収録対象として明示選択された投稿ID一覧（excludedMediaIds と併用不可）",
       }),
     excludedMediaIds: z
-      .array(z.string(), { error: "excludedMediaIds は文字列配列で指定してください" })
+      .array(z.string({ error: EXCLUDED_MEDIA_IDS_ERROR }), { error: EXCLUDED_MEDIA_IDS_ERROR })
       .nullish()
       .meta({
         description: "除外対象として指定された投稿ID一覧（selectedMediaIds と併用不可）",

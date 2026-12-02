@@ -47,6 +47,24 @@ describe("環境変数 Zod v4 バリデーション (env)", () => {
       label: "NEXT_PUBLIC_CONTACT_FORM_URL",
       run: () => getPublicEnv({ NEXT_PUBLIC_CONTACT_FORM_URL: "invalid-url" }),
     },
+    {
+      label: "NEXT_PUBLIC_CONTACT_FORM_URL (javascript スキーム)",
+      run: () => getPublicEnv({ NEXT_PUBLIC_CONTACT_FORM_URL: "javascript:alert(1)" }),
+    },
+    {
+      label: "META_GRAPH_API_BASE_URL (ftp スキーム)",
+      run: () => getMetaApiEnv({ META_GRAPH_API_BASE_URL: "ftp://example.com" }),
+    },
+    {
+      label: "BETTER_AUTH_URL (本番検証で javascript スキーム)",
+      run: () =>
+        validateProductionEnv({
+          BETTER_AUTH_SECRET: "secret",
+          BETTER_AUTH_URL: "javascript:alert(1)",
+          INSTAGRAM_CLIENT_ID: "id",
+          INSTAGRAM_CLIENT_SECRET: "client-secret",
+        }),
+    },
   ])("不正な URL ($label) が指定された場合に検証エラーを送出すること", ({ run }) => {
     expect(run).toThrow();
   });

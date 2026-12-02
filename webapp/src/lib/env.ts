@@ -23,13 +23,16 @@ export type EnvLogLevel = (typeof LOG_LEVELS)[number];
 /**
  * 空文字・空白・スラッシュのみを `undefined` へ正規化し、指定時は有効な HTTP(S) URL を検証するスキーマ。
  */
-const OptionalNormalizedUrlSchema = z.preprocess((raw) => {
-  if (typeof raw !== "string") {
-    return undefined;
-  }
-  const normalized = raw.trim().replace(/\/+$/, "");
-  return normalized.length > 0 ? normalized : undefined;
-}, z.url().optional());
+const OptionalNormalizedUrlSchema = z.preprocess(
+  (raw) => {
+    if (typeof raw !== "string") {
+      return undefined;
+    }
+    const normalized = raw.trim().replace(/\/+$/, "");
+    return normalized.length > 0 ? normalized : undefined;
+  },
+  z.url({ protocol: /^https?$/ }).optional(),
+);
 
 const OptionalNonEmptyStringSchema = z.preprocess((raw) => {
   if (typeof raw !== "string") {
@@ -71,7 +74,10 @@ const PublicEnvSchema = z.object({
 
 const ProductionRequiredAuthEnvSchema = z.object({
   BETTER_AUTH_SECRET: z.string().trim().min(1, "BETTER_AUTH_SECRET は本番環境で必須です"),
-  BETTER_AUTH_URL: z.url("BETTER_AUTH_URL は有効な URL で指定してください"),
+  BETTER_AUTH_URL: z.url({
+    protocol: /^https?$/,
+    error: "BETTER_AUTH_URL は有効な HTTP(S) URL で指定してください",
+  }),
   INSTAGRAM_CLIENT_ID: z.string().trim().min(1, "INSTAGRAM_CLIENT_ID は本番環境で必須です"),
   INSTAGRAM_CLIENT_SECRET: z.string().trim().min(1, "INSTAGRAM_CLIENT_SECRET は本番環境で必須です"),
 });
