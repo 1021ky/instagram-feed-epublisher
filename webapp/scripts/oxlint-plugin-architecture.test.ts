@@ -539,11 +539,21 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
         {
           name: "BFF Route Handler から concurrency を直接 import することを禁止する",
           filename: "/repo/webapp/app/api/epub/route.ts",
-          code: 'import { mapWithConcurrency } from "@/lib/epub/concurrency";',
+          code: 'import { mapWithConcurrency } from "@/lib/concurrency";',
+          errors: [
+            {
+              message: /must not import low-level infrastructure module "@\/lib\/concurrency"/,
+            },
+          ],
+        },
+        {
+          name: "BFF Route Handler から media-fetcher を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { fetchMediaBinaries } from "@/lib/instagram/media-fetcher";',
           errors: [
             {
               message:
-                /must not import low-level infrastructure module "@\/lib\/epub\/concurrency"/,
+                /must not import low-level infrastructure module "@\/lib\/instagram\/media-fetcher"/,
             },
           ],
         },

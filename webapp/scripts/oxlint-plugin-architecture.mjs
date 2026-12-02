@@ -31,7 +31,8 @@ const FORBIDDEN_ROUTE_INFRA_MODULES = [
   "@/lib/epub/epub-builder",
   "@/lib/epub/epub-material-preparer",
   "@/lib/epub/chapter-preparer",
-  "@/lib/epub/concurrency",
+  "@/lib/concurrency",
+  "@/lib/instagram/media-fetcher",
   "@/lib/instagram/meta-api-client",
 ];
 

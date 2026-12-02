@@ -1,32 +1,34 @@
 /**
- * @file 投稿メディア画像ダウンローダーの単体テスト
+ * @file EPUB 用メディアバイナリ最適化・保存ユーティリティの単体テスト。
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { downloadMedia } from "./media-downloader";
+import { afterEach, describe, expect, it } from "vitest";
+import { saveMediaBinary } from "./media-downloader";
 
-/** 元の fetch 実装をテスト後に復元するための退避参照 */
-const originalFetch = globalThis.fetch;
-
-/** デモモードと同等の角丸・viewBox 付き SVG 画像文字列（透過コーナー白背景補完の検証用） */
+/** デモモードと同等の角丸・viewBox 付き SVG 画像文字列（透過コーナー白背景補完の検証用）。 */
 const demoStyleSvg = `
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080">
     <rect width="1080" height="1080" rx="96" fill="#3b82f6" />
   </svg>
 `;
 
-vi.mock("node:fs/promises", async () => {
-  const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
-  return {
-    ...actual,
-    writeFile: vi.fn(),
-  };
-});
+/** テストごとの一時出力ディレクトリ一覧。 */
+const tempDirs: string[] = [];
 
 /**
- * 指定サイズのテスト用 PNG バッファを生成する。
+ * テスト用の一時出力ディレクトリを作成して記録します。
+ */
+async function createTempDir(): Promise<string> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "epub-media-save-test-"));
+  tempDirs.push(dir);
+  return dir;
+}
+
+/**
+ * 指定サイズのテスト用 PNG バッファを生成します。
  */
 async function createTestPngBuffer(
   width: number,
@@ -45,28 +47,13 @@ async function createTestPngBuffer(
     .toBuffer();
 }
 
-/**
- * Buffer から fetch の成功レスポンスモックを生成する。
- */
-function createImageResponse(buffer: Buffer): Response {
-  const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
-  return {
-    ok: true,
-    arrayBuffer: async () => arrayBuffer,
-  } as Response;
-}
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  vi.mocked(writeFile).mockResolvedValue(undefined);
+afterEach(async () => {
+  for (const dir of tempDirs.splice(0, tempDirs.length)) {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  vi.restoreAllMocks();
-});
-
-describe("メディア画像のダウンロード保存と最適化 (downloadMedia)", () => {
+describe("EPUB 用メディア最適化・保存 (saveMediaBinary)", () => {
   it.each([
     {
       label: "長辺上限を超過する横長画像 (2400x1200 -> 1200x600)",
@@ -111,21 +98,18 @@ describe("メディア画像のダウンロード保存と最適化 (downloadMed
   ])(
     "$label を JPEG 最適化して保存し確定サイズを返すこと",
     async ({ inputWidth, inputHeight, alpha, expectedWidth, expectedHeight }) => {
+      const outputDir = await createTempDir();
       const pngBuffer = await createTestPngBuffer(inputWidth, inputHeight, { alpha });
-      globalThis.fetch = vi.fn().mockResolvedValue(createImageResponse(pngBuffer));
 
-      const result = await downloadMedia(
-        { id: "1", media_url: "http://example.com/x.png", permalink: "p", timestamp: "t" },
-        "/tmp",
-      );
+      const result = await saveMediaBinary("1", pngBuffer, outputDir);
 
       expect(result).toEqual({
-        filePath: "/tmp/1.jpg",
+        filePath: path.join(outputDir, "1.jpg"),
         width: expectedWidth,
         height: expectedHeight,
       });
 
-      const writtenBuffer = vi.mocked(writeFile).mock.calls[0]?.[1] as Buffer;
+      const writtenBuffer = await readFile(result.filePath);
       const meta = await sharp(writtenBuffer).metadata();
       expect(meta.format).toBe("jpeg");
       expect(meta.width).toBe(expectedWidth);
@@ -135,6 +119,7 @@ describe("メディア画像のダウンロード保存と最適化 (downloadMed
   );
 
   it("EXIF の回転情報をピクセルへ反映しつつ EXIF メタデータを削除すること", async () => {
+    const outputDir = await createTempDir();
     const jpegWithExif = await sharp({
       create: {
         width: 400,
@@ -152,20 +137,15 @@ describe("メディア画像のダウンロード保存と最適化 (downloadMed
       })
       .toBuffer();
 
-    globalThis.fetch = vi.fn().mockResolvedValue(createImageResponse(jpegWithExif));
-
-    const result = await downloadMedia(
-      { id: "exif-1", media_url: "http://example.com/exif.jpg", permalink: "p", timestamp: "t" },
-      "/tmp",
-    );
+    const result = await saveMediaBinary("exif-1", jpegWithExif, outputDir);
 
     expect(result).toEqual({
-      filePath: "/tmp/exif-1.jpg",
+      filePath: path.join(outputDir, "exif-1.jpg"),
       width: 200,
       height: 400,
     });
 
-    const writtenBuffer = vi.mocked(writeFile).mock.calls[0]?.[1] as Buffer;
+    const writtenBuffer = await readFile(result.filePath);
     const meta = await sharp(writtenBuffer).metadata();
     expect(meta.format).toBe("jpeg");
     expect(meta.width).toBe(200);
@@ -174,26 +154,18 @@ describe("メディア画像のダウンロード保存と最適化 (downloadMed
   });
 
   it("デモ用 SVG の透過背景を白背景でフラット化した JPEG として保存すること", async () => {
+    const outputDir = await createTempDir();
     const svgBuffer = Buffer.from(demoStyleSvg, "utf-8");
-    globalThis.fetch = vi.fn().mockResolvedValue(createImageResponse(svgBuffer));
 
-    const result = await downloadMedia(
-      {
-        id: "demo-1",
-        media_url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(demoStyleSvg)}`,
-        permalink: "p",
-        timestamp: "t",
-      },
-      "/tmp",
-    );
+    const result = await saveMediaBinary("demo-1", svgBuffer, outputDir);
 
-    expect(result.filePath).toBe("/tmp/demo-1.jpg");
+    expect(result.filePath).toBe(path.join(outputDir, "demo-1.jpg"));
     expect(result.width).toBeGreaterThan(0);
     expect(result.height).toBeGreaterThan(0);
     expect(result.width).toBeLessThanOrEqual(1200);
     expect(result.height).toBeLessThanOrEqual(1200);
 
-    const writtenBuffer = vi.mocked(writeFile).mock.calls[0]?.[1] as Buffer;
+    const writtenBuffer = await readFile(result.filePath);
     const { data, info } = await sharp(writtenBuffer)
       .extract({ left: 0, top: 0, width: 1, height: 1 })
       .raw()
@@ -207,116 +179,29 @@ describe("メディア画像のダウンロード保存と最適化 (downloadMed
   });
 
   it("大容量の PNG フィクスチャ画像を大幅に軽量化して JPEG 保存すること", async () => {
+    const outputDir = await createTempDir();
     const fixturePath = path.resolve(
       process.cwd(),
       "src/__fixtures__/images/feed_img_sample02.png",
     );
     const originalBuffer = await readFile(fixturePath);
-    globalThis.fetch = vi.fn().mockResolvedValue(createImageResponse(originalBuffer));
 
-    const result = await downloadMedia(
-      {
-        id: "fixture-2",
-        media_url: "http://example.com/sample02.png",
-        permalink: "p",
-        timestamp: "t",
-      },
-      "/tmp",
-    );
+    const result = await saveMediaBinary("fixture-2", originalBuffer, outputDir);
 
-    const writtenBuffer = vi.mocked(writeFile).mock.calls[0]?.[1] as Buffer;
-    expect(result.filePath).toBe("/tmp/fixture-2.jpg");
+    const writtenBuffer = await readFile(result.filePath);
+    expect(result.filePath).toBe(path.join(outputDir, "fixture-2.jpg"));
     expect(result.width).toBe(1176);
     expect(result.height).toBe(1183);
     expect(writtenBuffer.length).toBeLessThan(originalBuffer.length * 0.4);
   });
 
   it("sharp での変換に失敗した場合は元画像バッファをそのまま保存しサイズ未指定で返すこと", async () => {
+    const outputDir = await createTempDir();
     const invalidBytes = Buffer.from("not-a-valid-image-buffer");
-    globalThis.fetch = vi.fn().mockResolvedValue(createImageResponse(invalidBytes));
 
-    const result = await downloadMedia(
-      {
-        id: "broken-1",
-        media_url: "http://example.com/broken.jpg",
-        permalink: "p",
-        timestamp: "t",
-      },
-      "/tmp",
-    );
+    const result = await saveMediaBinary("broken-1", invalidBytes, outputDir);
 
-    expect(result).toEqual({ filePath: "/tmp/broken-1.jpg" });
-    expect(writeFile).toHaveBeenCalledWith("/tmp/broken-1.jpg", invalidBytes);
-  });
-
-  it("画像の取得に失敗した場合にエラーを送出する", async () => {
-    const response = { ok: false, status: 500 } as Response;
-    globalThis.fetch = vi.fn().mockResolvedValue(response);
-
-    await expect(
-      downloadMedia(
-        { id: "1", media_url: "http://example.com/x.jpg", permalink: "p", timestamp: "t" },
-        "/tmp",
-      ),
-    ).rejects.toThrow("画像の取得に失敗しました");
-  });
-
-  it.each([
-    {
-      label: "動画投稿 (VIDEO) の thumbnail_url",
-      item: {
-        id: "v1",
-        media_type: "VIDEO" as const,
-        media_url: "http://example.com/video.mp4",
-        thumbnail_url: "http://example.com/video-thumb.jpg",
-        permalink: "p",
-        timestamp: "t",
-      },
-      expectedFetchUrl: "http://example.com/video-thumb.jpg",
-      expectedPath: "/tmp/v1.jpg",
-    },
-    {
-      label: "カルーセル投稿 (CAROUSEL_ALBUM) の先頭画像",
-      item: {
-        id: "c1",
-        media_type: "CAROUSEL_ALBUM" as const,
-        permalink: "p",
-        timestamp: "t",
-        children: {
-          data: [
-            { id: "ch1", media_type: "IMAGE" as const, media_url: "http://example.com/ch1.jpg" },
-            { id: "ch2", media_type: "IMAGE" as const, media_url: "http://example.com/ch2.jpg" },
-          ],
-        },
-      },
-      expectedFetchUrl: "http://example.com/ch1.jpg",
-      expectedPath: "/tmp/c1.jpg",
-    },
-  ])("$label を解決してダウンロードすること", async ({ item, expectedFetchUrl, expectedPath }) => {
-    const pngBuffer = await createTestPngBuffer(320, 240);
-    const fetchMock = vi.fn().mockResolvedValue(createImageResponse(pngBuffer));
-    globalThis.fetch = fetchMock;
-
-    const result = await downloadMedia(item, "/tmp");
-    expect(fetchMock).toHaveBeenCalledWith(expectedFetchUrl);
-    expect(result).toEqual({
-      filePath: expectedPath,
-      width: 320,
-      height: 240,
-    });
-  });
-
-  it("解決できる画像 URL が存在しない場合にエラーを送出する", async () => {
-    await expect(
-      downloadMedia(
-        {
-          id: "empty-1",
-          media_type: "VIDEO",
-          permalink: "p",
-          timestamp: "t",
-        },
-        "/tmp",
-      ),
-    ).rejects.toThrow("画像のURLが見つかりません: empty-1");
+    expect(result).toEqual({ filePath: path.join(outputDir, "broken-1.jpg") });
+    await expect(readFile(result.filePath)).resolves.toEqual(invalidBytes);
   });
 });

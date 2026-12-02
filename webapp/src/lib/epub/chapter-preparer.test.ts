@@ -6,7 +6,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MEDIA_DOWNLOAD_CONCURRENCY, prepareChapters } from "@/lib/epub/chapter-preparer";
+import { prepareChapters } from "@/lib/epub/chapter-preparer";
+import { INSTAGRAM_MEDIA_FETCH_CONCURRENCY } from "@/lib/instagram/media-fetcher";
 import type { InstagramMedia } from "@/lib/instagram/types";
 
 /** 元の fetch 実装（テスト後に確実に復元する） */
@@ -253,8 +254,8 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
       outputDir: tempDir,
     });
 
-    expect(MEDIA_DOWNLOAD_CONCURRENCY).toBe(5);
-    expect(maxInFlight).toBe(MEDIA_DOWNLOAD_CONCURRENCY);
+    expect(INSTAGRAM_MEDIA_FETCH_CONCURRENCY).toBe(5);
+    expect(maxInFlight).toBe(INSTAGRAM_MEDIA_FETCH_CONCURRENCY);
     expect(chapters).toHaveLength(12);
     expect(globalThis.fetch).toHaveBeenCalledTimes(12);
   });
@@ -432,7 +433,7 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
       }),
     ).rejects.toThrow("画像の取得に失敗しました: 500");
 
-    expect(startedUrls.length).toBeLessThanOrEqual(MEDIA_DOWNLOAD_CONCURRENCY);
+    expect(startedUrls.length).toBeLessThanOrEqual(INSTAGRAM_MEDIA_FETCH_CONCURRENCY);
   });
 
   it("画像最適化がフォールバックした場合でも width/height 省略でチャプター生成を継続する", async () => {

@@ -1,11 +1,9 @@
 /**
- * @file EPUB 同梱用メディア画像のダウンロードおよび最適化（リサイズ・JPEG再圧縮）処理。
+ * @file EPUB 同梱用メディア画像の最適化（リサイズ・JPEG再圧縮）および一時保存ユーティリティ。
  */
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
-import { resolveMediaDisplayUrl } from "@/lib/instagram/media-resolver";
-import type { InstagramMedia } from "@/lib/instagram/types";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("epub.media-downloader");
@@ -24,12 +22,13 @@ export const MAX_IMAGE_DIMENSION = 1200;
  */
 export const IMAGE_JPEG_QUALITY = 80;
 
+/** 透過領域を JPEG へ変換する際の白背景色。 */
 const JPEG_FLATTEN_BACKGROUND = "#ffffff";
 
 /**
- * ダウンロード・最適化後のメディアファイル情報。
+ * 最適化・保存後のメディアファイル情報。
  */
-export type DownloadedMedia = {
+export type SavedMedia = {
   filePath: string;
   width?: number;
   height?: number;
@@ -45,7 +44,7 @@ type OptimizedImageResult = {
 };
 
 /**
- * 取得した画像バッファを EPUB 表示向けにリサイズ・JPEG 再圧縮する。
+ * 取得済み画像バッファを EPUB 表示向けにリサイズ・JPEG 再圧縮する。
  *
  * Why not:
  * - sharp 変換失敗時に例外で EPUB 生成全体を中断する案は採らず、
@@ -81,33 +80,16 @@ async function optimizeMediaImage(buffer: Buffer, itemId: string): Promise<Optim
 }
 
 /**
- * Instagram メディア画像を取得・最適化してローカルに保存する。
+ * 取得済みメディアバイナリを EPUB 表示向けに最適化し、一時ディレクトリへ JPEG ファイルとして保存します。
  */
-export async function downloadMedia(
-  item: InstagramMedia,
+export async function saveMediaBinary(
+  itemId: string,
+  binary: Uint8Array,
   outputDir: string,
-): Promise<DownloadedMedia> {
-  const url = resolveMediaDisplayUrl(item);
-  if (!url) {
-    logger.error("Media image URL not found", {
-      itemId: item.id,
-      mediaType: item.media_type,
-    });
-    throw new Error(`画像のURLが見つかりません: ${item.id}`);
-  }
-
-  const response = await fetch(url);
-  if (!response.ok) {
-    logger.error("Media image fetch failed", {
-      itemId: item.id,
-      status: response.status,
-    });
-    throw new Error(`画像の取得に失敗しました: ${response.status}`);
-  }
-
-  const rawBuffer = Buffer.from(await response.arrayBuffer());
-  const optimized = await optimizeMediaImage(rawBuffer, item.id);
-  const filePath = path.join(outputDir, `${item.id}.jpg`);
+): Promise<SavedMedia> {
+  const rawBuffer = Buffer.isBuffer(binary) ? binary : Buffer.from(binary);
+  const optimized = await optimizeMediaImage(rawBuffer, itemId);
+  const filePath = path.join(outputDir, `${itemId}.jpg`);
   await writeFile(filePath, optimized.buffer);
 
   return {

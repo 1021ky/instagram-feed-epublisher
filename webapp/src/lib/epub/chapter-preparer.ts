@@ -2,23 +2,20 @@
  * @file 投稿リストの選定・ソート・カルーセル展開および並列メディア取得を行い、EPUBチャプター材料を準備するモジュール。
  */
 import { DEFAULT_CHAPTER_TITLE_TEMPLATE, resolveChapterTitle } from "@/lib/epub/chapter-title";
-import { mapWithConcurrency } from "@/lib/epub/concurrency";
-import { downloadMedia } from "@/lib/epub/media-downloader";
+import { saveMediaBinary } from "@/lib/epub/media-downloader";
 import { sortItemsByTimestamp } from "@/lib/epub/sort";
 import { type ChapterImage, renderChapterHtml } from "@/lib/epub/template-renderer";
 import type { EpubChapter, EpubSortOrder } from "@/lib/epub/types";
 import { DEFAULT_TIME_ZONE } from "@/lib/format/date";
+import {
+  fetchMediaBinaries,
+  INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
+} from "@/lib/instagram/media-fetcher";
 import { resolveMediaImagesForEpub } from "@/lib/instagram/media-resolver";
 import type { InstagramMedia } from "@/lib/instagram/types";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("epub.chapter-preparer");
-
-/**
- * メディアダウンロード時の同時実行数上限。
- * Instagram CDN への過剰な負荷およびサーバーのメモリスパイクを防ぐ。
- */
-export const MEDIA_DOWNLOAD_CONCURRENCY = 5;
 
 /**
  * チャプター材料準備に必要な入力。
@@ -70,31 +67,30 @@ export async function prepareChapters(input: ChapterPreparationInput): Promise<E
     itemCount: preparedItems.length,
     chapterCount: chapterPlans.length,
     downloadTaskCount: downloadTasks.length,
-    concurrency: MEDIA_DOWNLOAD_CONCURRENCY,
+    concurrency: INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
   });
 
   const downloadStartTime = Date.now();
-  const downloadedResults = await mapWithConcurrency(
-    downloadTasks,
-    MEDIA_DOWNLOAD_CONCURRENCY,
-    async (task) => {
-      const downloaded = await downloadMedia(task.downloadItem, input.outputDir);
+  const binaries = await fetchMediaBinaries(downloadTasks.map((task) => task.downloadItem));
+  const savedResults = await Promise.all(
+    downloadTasks.map(async (task, index) => {
+      const saved = await saveMediaBinary(task.downloadItem.id, binaries[index], input.outputDir);
       return {
         chapterPlanIndex: task.chapterPlanIndex,
         image: {
-          src: `file://${downloaded.filePath}`,
-          width: downloaded.width,
-          height: downloaded.height,
+          src: `file://${saved.filePath}`,
+          width: saved.width,
+          height: saved.height,
         } satisfies ChapterImage,
-        isOptimized: downloaded.width !== undefined && downloaded.height !== undefined,
+        isOptimized: saved.width !== undefined && saved.height !== undefined,
       };
-    },
+    }),
   );
 
   let optimizedImageCount = 0;
   let fallbackImageCount = 0;
   const imagesByChapter = new Map<number, ChapterImage[]>();
-  for (const result of downloadedResults) {
+  for (const result of savedResults) {
     if (result.isOptimized) {
       optimizedImageCount += 1;
     } else {
@@ -107,7 +103,7 @@ export async function prepareChapters(input: ChapterPreparationInput): Promise<E
 
   logger.info("Media download completed", {
     chapterCount: chapterPlans.length,
-    concurrency: MEDIA_DOWNLOAD_CONCURRENCY,
+    concurrency: INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
     durationMs: Date.now() - downloadStartTime,
     optimizedImageCount,
     fallbackImageCount,
