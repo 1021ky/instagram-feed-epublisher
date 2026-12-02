@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+if command -v corepack >/dev/null 2>&1; then
+  exec corepack pnpm verify
+fi
+exec pnpm verify

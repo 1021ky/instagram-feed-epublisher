@@ -19,8 +19,10 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 
 ```text
 .
-├── .agent/skills/        # AIエージェント向けスキル定義・標準作業手順書 (Agent-SOP)
+├── .agent/skills/        # AIエージェント向けスキル定義・標準作業手順書 (Agent-SOP / verification-gate 等)
 ├── .github/              # GitHub Actions CI ワークフロー、エージェント向け指示定義
+├── .husky/               # Git フック（pre-commit: lint-staged / pre-push: pnpm verify）
+├── AGENTS.md             # AIエージェント向け共通ガイドライン・完了前検証ゲート参照
 ├── book_layout/          # EPUB 生成時の CSS レイアウトスタイル
 ├── docs/                 # 設計資産・ドキュメント更新ポリシー
 │   ├── adr/              # アーキテクチャ決定記録 (ADR)
@@ -182,14 +184,22 @@ docker compose up
 
 ## 6. コード品質と開発コマンド
 
-### Pre-commit Hooks
+### Git Hooks（Pre-commit / Pre-push）
 
-このリポジトリでは Husky + lint-staged を設定しており、コミット時にステージされたファイルに対して自動的にフォーマットと検証が実行されます：
+このリポジトリでは Husky を設定しており、コミット時およびプッシュ時に品質チェックが自動実行されます：
+
+#### Pre-commit（`.husky/pre-commit` + `lint-staged`）
+
+コミット時にステージされたファイルに対して自動的にフォーマットと検証が実行されます：
 
 - **TypeScript / JavaScript** (`*.{js,jsx,ts,tsx}`): `oxlint --fix` による静的解析自動修正 ＋ `oxfmt --write` によるコード整形
 - **Markdown** (`*.md`): `oxfmt --write` による整形 ＋ `markdownlint-cli2 --fix` による構文チェック・自動修正
 - **Mermaid 図面** (`*.mmd`): `scripts/check-mermaid.mjs`（`mmdc`）による構文解析・画像変換検証
 - **Terraform** (`*.tf`): `terraform fmt` によるインフラコードの自動整形
+
+#### Pre-push（`.husky/pre-push`）
+
+`git push` の直前に `pnpm verify`（全 Lint・フォーマット・型チェック・Mermaid 検証・本番ビルド・Small/Medium/Large 全テスト）が自動実行されます。検証に失敗した場合はプッシュがブロックされます。
 
 ### 主な開発コマンド
 
@@ -199,30 +209,32 @@ docker compose up
 # 開発サーバー起動 (HTTPS: https://localhost:3000)
 pnpm dev
 
-# Next.js ビルドキャッシュ (.next) の削除
+# Next.js ビルドキャッシュ (.next / .next-e2e) の削除
 pnpm clean
 
 # 本番用ビルド（クリーンビルドは pnpm build:clean）
 pnpm build
 
-# コードの Lint 実行 (oxlint)
+# 完了前フル検証ゲート（lint -> check -> build -> test の全件実行）
+pnpm verify
+
+# 全種別の Lint 実行（lint:code && lint:md && lint:openapi）
 pnpm lint
 
-# 型チェック実行 (next typegen + tsc --noEmit)
-pnpm typecheck
+# 個別 Lint 実行
+pnpm lint:code    # webapp のコード静的解析 (oxlint)
+pnpm lint:md      # Markdown の Lint 実行 (markdownlint-cli2)
+pnpm lint:md:fix  # Markdown の Lint 自動修正
+pnpm lint:openapi # OpenAPI 3.1 仕様書の妥当性検証 (redocly lint)
 
-# Markdown の Lint 実行 (markdownlint-cli2)
-pnpm lint:md
+# フォーマット・型・Mermaid の一括チェック（format:check && typecheck && check:mermaid）
+pnpm check
 
-# Markdown の Lint 自動修正
-pnpm lint:md:fix
-
-# コード・Markdown のフォーマット実行 (oxfmt)
-pnpm format
-pnpm format:check
-
-# Mermaid 図面の変換チェック (mmdc)
-pnpm check:mermaid
+# 個別チェック・フォーマット実行
+pnpm format        # コード・Markdown のフォーマット実行 (oxfmt)
+pnpm format:check  # フォーマットチェックのみ
+pnpm typecheck     # 型チェック実行 (next typegen + tsc --noEmit)
+pnpm check:mermaid # Mermaid 図面の変換チェック (mmdc / 必要時は PUPPETEER_EXECUTABLE_PATH を指定)
 
 # Terraform のフォーマット・構文検証
 pnpm terraform:fmt
@@ -235,11 +247,10 @@ pnpm test
 # 粒度別テスト実行
 pnpm test:small   # Small テスト (Node / Vitest)
 pnpm test:medium  # Medium テスト (Browser Mode / Vitest)
-pnpm test:large   # Large テスト (Playwright E2E + OpenAPI ローカルモックサーバー)
+pnpm test:large   # Large テスト (Playwright E2E + OpenAPI ローカルモックサーバー / NEXT_DIST_DIR=.next-e2e)
 
-# BFF API OpenAPI 仕様書 (JSON / Redocly 静的 HTML) の生成・OpenAPI Lint 検証
+# BFF API OpenAPI 仕様書 (JSON / Redocly 静的 HTML) の生成
 pnpm doc:apischema
-pnpm lint:openapi
 ```
 
 ---
