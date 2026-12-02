@@ -4,10 +4,14 @@
 import { betterAuth } from "better-auth";
 import { genericOAuth } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
+import {
+  DEFAULT_INSTAGRAM_OAUTH_AUTHORIZE_URL,
+  DEFAULT_INSTAGRAM_OAUTH_TOKEN_URL,
+  getAuthEnv,
+} from "@/lib/env";
 import { resolveMetaGraphApiBaseUrl } from "@/lib/instagram/meta-api-client";
 
-export const DEFAULT_INSTAGRAM_OAUTH_AUTHORIZE_URL = "https://www.instagram.com/oauth/authorize";
-export const DEFAULT_INSTAGRAM_OAUTH_TOKEN_URL = "https://api.instagram.com/oauth/access_token";
+export { DEFAULT_INSTAGRAM_OAUTH_AUTHORIZE_URL, DEFAULT_INSTAGRAM_OAUTH_TOKEN_URL };
 
 /**
  * 実行時の Instagram OAuth エンドポイント URL（認可・トークン交換）を解決します。
@@ -17,15 +21,14 @@ export function resolveInstagramOAuthUrls(): {
   authorizeUrl: string;
   tokenUrl: string;
 } {
-  const authorizeUrl =
-    process.env.INSTAGRAM_OAUTH_AUTHORIZE_URL?.trim().replace(/\/+$/, "") ||
-    DEFAULT_INSTAGRAM_OAUTH_AUTHORIZE_URL;
-  const tokenUrl =
-    process.env.INSTAGRAM_OAUTH_TOKEN_URL?.trim().replace(/\/+$/, "") ||
-    DEFAULT_INSTAGRAM_OAUTH_TOKEN_URL;
-  return { authorizeUrl, tokenUrl };
+  const { instagramOAuthAuthorizeUrl, instagramOAuthTokenUrl } = getAuthEnv();
+  return {
+    authorizeUrl: instagramOAuthAuthorizeUrl,
+    tokenUrl: instagramOAuthTokenUrl,
+  };
 }
 
+const initialAuthEnv = getAuthEnv();
 const { authorizeUrl: instagramAuthorizeUrl, tokenUrl: instagramTokenUrl } =
   resolveInstagramOAuthUrls();
 
@@ -39,9 +42,10 @@ export async function exchangeInstagramToken({
   code: string;
   redirectURI: string;
 }) {
+  const { instagramClientId, instagramClientSecret } = getAuthEnv();
   const form = new URLSearchParams({
-    client_id: process.env.INSTAGRAM_CLIENT_ID ?? "",
-    client_secret: process.env.INSTAGRAM_CLIENT_SECRET ?? "",
+    client_id: instagramClientId,
+    client_secret: instagramClientSecret,
     grant_type: "authorization_code",
     redirect_uri: redirectURI,
     code,
@@ -76,7 +80,7 @@ export async function exchangeInstagramToken({
   // 長期トークン交換とユーザー情報 (/me) の取得
   const longUrl = new URL(`${resolveMetaGraphApiBaseUrl()}/access_token`);
   longUrl.searchParams.set("grant_type", "ig_exchange_token");
-  longUrl.searchParams.set("client_secret", process.env.INSTAGRAM_CLIENT_SECRET ?? "");
+  longUrl.searchParams.set("client_secret", instagramClientSecret);
   longUrl.searchParams.set("access_token", shortAccessToken);
 
   const userUrl = new URL(`${resolveMetaGraphApiBaseUrl()}/me`);
@@ -193,8 +197,8 @@ export async function getInstagramUserInfo(tokens: { accessToken?: string; raw?:
  * Better Auth instance configured for Instagram SSO with stateless session.
  */
 export const auth = betterAuth({
-  secret: process.env.BETTER_AUTH_SECRET,
-  baseURL: process.env.BETTER_AUTH_URL,
+  secret: initialAuthEnv.betterAuthSecret,
+  baseURL: initialAuthEnv.betterAuthUrl,
   session: {
     cookieCache: {
       enabled: true,
@@ -210,8 +214,8 @@ export const auth = betterAuth({
       config: [
         {
           providerId: "instagram",
-          clientId: process.env.INSTAGRAM_CLIENT_ID as string,
-          clientSecret: process.env.INSTAGRAM_CLIENT_SECRET as string,
+          clientId: initialAuthEnv.instagramClientId,
+          clientSecret: initialAuthEnv.instagramClientSecret,
           authorizationUrl: instagramAuthorizeUrl,
           tokenUrl: instagramTokenUrl,
           scopes: ["instagram_business_basic"],

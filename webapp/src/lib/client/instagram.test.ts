@@ -80,10 +80,10 @@ describe("Instagram クライアント API ヘルパー", () => {
     );
   });
 
-  it("fetchHashtagSuggestions が引数省略時に limit=20 を使い、hashtags キー省略時は空配列へフォールバックする", async () => {
+  it("fetchHashtagSuggestions が引数省略時に limit=20 を使い、空の候補配列を返す", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ scannedPosts: 0 }),
+      json: async () => ({ hashtags: [], scannedPosts: 0 }),
     } as Response);
     globalThis.fetch = fetchMock;
 
@@ -92,6 +92,28 @@ describe("Instagram クライアント API ヘルパー", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/instagram/hashtags?limit=20",
       expect.objectContaining({ credentials: "include" }),
+    );
+  });
+
+  it("fetchHashtagSuggestions が契約違反レスポンス（hashtags 欠落）受信時に Zod 検証エラーを送出する", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ scannedPosts: 0 }),
+    } as Response);
+
+    await expect(fetchHashtagSuggestions()).rejects.toThrow(
+      "ハッシュタグ候補の取得に失敗しました: レスポンス形式が不正です",
+    );
+  });
+
+  it("fetchInstagramFeed が契約違反レスポンス（items 欠落）受信時に Zod 検証エラーを送出する", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [] }),
+    } as Response);
+
+    await expect(fetchInstagramFeed({ maxCount: 10 })).rejects.toThrow(
+      "フィード取得に失敗しました: レスポンス形式が不正です",
     );
   });
 

@@ -1,7 +1,16 @@
 /**
  * @file InstagramおよびEPUB向けクライアントAPIラッパー。
  */
-import type { CoverThemeId, EpubSortOrder } from "@/types/ui";
+import {
+  extractApiErrorDetail,
+  formatApiErrorMessage,
+  parseValidatedJsonResponse,
+} from "@/lib/client/api-client";
+import type { EpubDemoRequestBody, EpubRequestBody } from "@/lib/epub/epub-request.schema";
+import {
+  InstagramHashtagsResponseSchema,
+  InstagramMediaResponseSchema,
+} from "@/lib/instagram/instagram-api.schema";
 import type {
   FeedFilter,
   HashtagSuggestion,
@@ -19,33 +28,17 @@ export type {
 };
 
 /**
- * EPUBメタデータのペイロード。
+ * EPUBメタデータのペイロード（`EpubRequestBodySchema` の入力型から導出）。
  */
-export type EpubMetadata = {
-  title: string;
-  author: string;
-  contact: string;
-  instagramUrl: string;
-  subtitle?: string;
-  coverTheme?: CoverThemeId;
-};
+export type EpubMetadata = EpubRequestBody["metadata"];
 
 /**
- * EPUB生成リクエストのペイロード。
+ * EPUB生成リクエストのペイロード（`EpubRequestBodySchema` / `EpubDemoRequestBodySchema` の入力型から導出）。
  */
-export type EpubRequest = {
-  demoMode?: boolean;
-  filter: FeedFilter;
-  metadata: EpubMetadata;
-  coverTheme?: CoverThemeId;
-  sortOrder?: EpubSortOrder;
-  chapterTitleTemplate?: string;
-  timeZone?: string;
-  selectedMediaIds?: string[];
-  excludedMediaIds?: string[];
-  selectedCarouselChildren?: Record<string, string[]>;
-  items?: InstagramMedia[];
-};
+export type EpubRequest = EpubRequestBody &
+  Pick<EpubDemoRequestBody, "items"> & {
+    demoMode?: boolean;
+  };
 
 /**
  * バックエンドから絞り込み済みのInstagramメディアを取得します。
@@ -59,26 +52,21 @@ export async function fetchInstagramFeed(filter: FeedFilter): Promise<InstagramM
   if (filter.endDate) params.set("endDate", filter.endDate);
   if (filter.sortOrder) params.set("sortOrder", filter.sortOrder);
 
-  const url = `/api/instagram/media?${params.toString()}`;
-
-  const response = await fetch(url, {
+  const response = await fetch(`/api/instagram/media?${params.toString()}`, {
     credentials: "include",
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
-    let errorMessage = errorText;
-    try {
-      const errorJson = JSON.parse(errorText);
-      errorMessage = errorJson.error ?? errorText;
-    } catch {
-      // JSONでない場合はレスポンステキストをそのまま使う
-    }
-    throw new Error(`フィード取得に失敗しました: ${response.status} - ${errorMessage}`);
+    const detail = await extractApiErrorDetail(response);
+    throw new Error(formatApiErrorMessage("フィード取得に失敗しました", response.status, detail));
   }
 
-  const payload = (await response.json()) as { items: InstagramMedia[] };
-  return payload.items ?? [];
+  const payload = await parseValidatedJsonResponse(
+    response,
+    InstagramMediaResponseSchema,
+    "フィード取得に失敗しました",
+  );
+  return payload.items;
 }
 
 /**
@@ -93,22 +81,18 @@ export async function fetchHashtagSuggestions(limit = 20): Promise<HashtagSugges
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
-    let errorMessage = errorText;
-    try {
-      const errorJson = JSON.parse(errorText) as { error?: string };
-      errorMessage = errorJson.error ?? errorText;
-    } catch {
-      // JSONでない場合はレスポンステキストをそのまま使う
-    }
-    throw new Error(`ハッシュタグ候補の取得に失敗しました: ${response.status} - ${errorMessage}`);
+    const detail = await extractApiErrorDetail(response);
+    throw new Error(
+      formatApiErrorMessage("ハッシュタグ候補の取得に失敗しました", response.status, detail),
+    );
   }
 
-  const payload = (await response.json()) as {
-    hashtags?: HashtagSuggestion[];
-    scannedPosts?: number;
-  };
-  return payload.hashtags ?? [];
+  const payload = await parseValidatedJsonResponse(
+    response,
+    InstagramHashtagsResponseSchema,
+    "ハッシュタグ候補の取得に失敗しました",
+  );
+  return payload.hashtags;
 }
 
 /**
@@ -125,15 +109,8 @@ export async function requestEpub(request: EpubRequest): Promise<Blob> {
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
-    let errorMessage = errorText;
-    try {
-      const errorJson = JSON.parse(errorText);
-      errorMessage = errorJson.error ?? errorText;
-    } catch {
-      // JSONでない場合はレスポンステキストをそのまま使う
-    }
-    throw new Error(`EPUB生成に失敗しました: ${response.status} - ${errorMessage}`);
+    const detail = await extractApiErrorDetail(response);
+    throw new Error(formatApiErrorMessage("EPUB生成に失敗しました", response.status, detail));
   }
 
   return response.blob();

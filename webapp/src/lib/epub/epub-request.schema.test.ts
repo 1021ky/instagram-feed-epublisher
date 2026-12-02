@@ -151,12 +151,63 @@ describe("EPUB生成リクエストの正規化パーサー (parseEpubRequestPay
     {
       label: "filter.maxCount が 0",
       raw: { filter: { maxCount: 0 }, metadata: validMetadata },
-      expectedMessage: "filter.maxCount は 1 以上の数値で指定してください",
+      expectedMessage: "filter.maxCount は 1 以上 500 以下の整数で指定してください",
+    },
+    {
+      label: "filter.maxCount が小数 (0.5)",
+      raw: { filter: { maxCount: 0.5 }, metadata: validMetadata },
+      expectedMessage: "filter.maxCount は 1 以上 500 以下の整数で指定してください",
+    },
+    {
+      label: "filter.maxCount が小数 (10.5)",
+      raw: { filter: { maxCount: 10.5 }, metadata: validMetadata },
+      expectedMessage: "filter.maxCount は 1 以上 500 以下の整数で指定してください",
+    },
+    {
+      label: "filter.maxCount が上限超過 (501)",
+      raw: { filter: { maxCount: 501 }, metadata: validMetadata },
+      expectedMessage: "filter.maxCount は 1 以上 500 以下の整数で指定してください",
     },
     {
       label: "filter.maxCount が文字列",
       raw: { filter: { maxCount: "10" }, metadata: validMetadata },
-      expectedMessage: "filter.maxCount は 1 以上の数値で指定してください",
+      expectedMessage: "filter.maxCount は 1 以上 500 以下の整数で指定してください",
+    },
+    {
+      label: "filter.startDate が不正形式",
+      raw: { filter: { maxCount: 10, startDate: "2026/09/01" }, metadata: validMetadata },
+      expectedMessage: "日付は YYYY-MM-DD 形式の有効な日付で指定してください",
+    },
+    {
+      label: "filter.endDate が存在しない暦日 (2026-02-30)",
+      raw: { filter: { maxCount: 10, endDate: "2026-02-30" }, metadata: validMetadata },
+      expectedMessage: "日付は YYYY-MM-DD 形式の有効な日付で指定してください",
+    },
+    {
+      label: "filter.startDate > filter.endDate の逆転期間",
+      raw: {
+        filter: { maxCount: 10, startDate: "2026-10-21", endDate: "2026-10-20" },
+        metadata: validMetadata,
+      },
+      expectedMessage: "開始日は終了日以前の日付を指定してください",
+    },
+    {
+      label: "selectedMediaIds の要素に非文字列が混入",
+      raw: {
+        filter: { maxCount: 10 },
+        metadata: validMetadata,
+        selectedMediaIds: [123],
+      },
+      expectedMessage: "selectedMediaIds は文字列配列で指定してください",
+    },
+    {
+      label: "excludedMediaIds の要素に非文字列が混入",
+      raw: {
+        filter: { maxCount: 10 },
+        metadata: validMetadata,
+        excludedMediaIds: [null],
+      },
+      expectedMessage: "excludedMediaIds は文字列配列で指定してください",
     },
     {
       label: "metadata.title が空文字",

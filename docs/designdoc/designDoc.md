@@ -269,13 +269,32 @@
    - `webapp/scripts/oxlint-plugin-playwright.mjs` により、`waitForTimeout` 禁止、`.spec.ts` での直接ロケータ・`goto` 禁止、Custom Fixture（`e2e/fixtures/test.ts`）インポート強制、POM 内での `expect` 禁止など 10 ルールを静的コード解析で強制。
    - AI エージェント向けに `strands-agents/agent-sop` 形式の作成 SOP（`playwright-e2e-authoring`）およびセルフレビュー SOP（`playwright-e2e-self-review`）を整備。
 2. **OpenAPI 3.1 契約検証付きローカルモックサーバー ＋ ハイブリッド E2E（Option A）**:
-   - `docs/openapi/instagram-graph-api.openapi.yaml` に Meta OAuth / Graph API（`/me/media` 等）および内部 BFF API（`/api/instagram/hashtags`）のスキーマを定義。
+   - `docs/openapi/instagram-graph-api.openapi.yaml` は外部 Meta OAuth / Graph API（`/oauth/*`, `/access_token`, `/me`, `/me/media`）専用の契約仕様として管理し、内部 BFF API（`/api/instagram/media`, `/api/instagram/hashtags`, `/api/user/delete`, `/api/epub`, `/api/epub/demo`）は Zod v4 スキーマから `webapp/scripts/openapi/bff-document.ts` により OpenAPI 3.1.0 を単一ソース生成する。
    - E2E 実行時は `playwright.config.ts` が OpenAPI スキーマ検証付きのローカルモックサーバー（`webapp/scripts/mock-instagram-server.mjs`）と E2E 専用 Next.js サーバーを自動起動し、OAuth ログインから Route Handler・`graph-client.ts`・`hashtag-service.ts` まで本番 Instagram に一切触れずに一気通貫で検証。
    - エラー応答（502）やローディング待機などの異常系・境界値シナリオは、Custom Fixture 内の `page.route()` ゲートを用いてテストケース単位で完全分離して検証。
 
 ---
 
-## 13. Architecture Decision Records (ADR)
+## 13. BFF API 責務分離・Zod v4 契約管理・環境変数検証標準
+
+[ADR-0002](../adr/0002-api-validation-and-openapi-architecture.md) に基づき、全 BFF エンドポイントおよび周辺クライアント・環境変数管理に以下の設計標準を適用している（詳細は `.github/instructions/api-bff.instructions.md` および `.agent/skills/bff-api-architecture/SKILL.md` を参照）。
+
+1. **薄層 Route Handler とアプリケーションサービス分離**:
+   - `webapp/app/api/**/route.ts`（Better Auth 管理下の `/api/auth/[...all]` を除く）は入力パース・認証・サービス呼出・HTTP 応答変換のみを担い、ビジネスロジックや一時リソース／Cookie 破棄処理は `webapp/src/lib/` へ分離する。
+   - Oxlint カスタムルール（`architecture/no-low-level-io-in-api-route`, `architecture/no-raw-error-json-in-api-route`）により、低レベル I/O の直接 import および `catch` 内での生エラー JSON 構築を静的に禁止する。
+2. **Zod v4（`.meta()`）単一ソース化と厳格バリデーション**:
+   - クエリ・リクエストボディ・レスポンスおよび共通エラー（`BffErrorResponse`）を Zod v4 スキーマから単一ソース化し、不正クエリ（範囲外・小数・日付逆転等）は HTTP `400` として厳格に拒否する。
+   - 書籍タイトル必須チェック（`validateEpubTitle`）や絞り込み期間チェック（`validateFeedFilter`）はクライアント UI と同一 Zod スキーマを共有する。
+3. **共通 HTTP エラーマッピングと非公開 OpenAPI 3.1 生成**:
+   - `@/lib/http/error-response`（`toApiErrorResponse`）と `@/lib/http/errors`（`ApiValidationError` / `ApiUnauthorizedError`）により、全 BFF ルートのステータスコードを `400` / `401` / `InstagramGraphApiError.recommendedHttpStatus` / `500` に統一する。
+   - `webapp/scripts/openapi/bff-document.ts` に全 5 BFF エンドポイントを統合し、`bff-document.test.ts` の自動ルート網羅テストと `pnpm lint:openapi`（Redocly CLI）で仕様の健全性を常時検証する（`/api/openapi.json` は非公開方針を維持）。
+4. **クライアント API ラッパーのランタイム検証と遅延評価型環境変数検証**:
+   - `webapp/src/lib/client/`（`api-client.ts`, `instagram.ts`, `user.ts`）にエラー詳細抽出と Zod ランタイムレスポンス検証を集約する。
+   - `webapp/src/lib/env.ts` に遅延評価型 Zod v4 アクセサを集約し、ビルドやテストを阻害せずに URL・`LOG_LEVEL` 等の環境変数を実行時検証する。
+
+---
+
+## 14. Architecture Decision Records (ADR)
 
 設計上の主要な意思決定ログは `docs/adr/` 配下に記録しています。
 

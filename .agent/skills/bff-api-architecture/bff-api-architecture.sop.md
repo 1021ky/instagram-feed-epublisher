@@ -1,0 +1,36 @@
+# BFF API 設計・実装 SOP
+
+## Overview
+
+`webapp/` 配下の Next.js BFF API（`app/api/**/route.ts`）、ドメインスキーマ／サービス（`src/lib/`）、OpenAPI 3.1 仕様書生成（`scripts/openapi/bff-document.ts`）、クライアント API ラッパー（`src/lib/client/`）、および環境変数検証（`src/lib/env.ts`）を新規作成・改修・リファクタリングする際の必須手順（Standard Operating Procedure）を定義します。
+
+## Steps
+
+### 1. Zod v4 スキーマと型・UI 共有ヘルパーの設計
+
+- クエリパラメータ、リクエストボディ、およびレスポンスボディのスキーマを `webapp/src/lib/<domain>/*.schema.ts` に定義し、`.meta({ id, description, example })` を付与すること（MUST）。
+- 不正入力は `ApiValidationError`（HTTP `400`）で厳格に拒否すること（MUST）。
+- UI フォームと共通のバリデーションルールは同一 Zod スキーマから検証ヘルパーを公開して共有すること（MUST）。
+
+### 2. アプリケーションサービスの分離と薄層 Route Handler 実装
+
+- `webapp/app/api/**/route.ts`（`/api/auth/[...all]` 除く）は HTTP 境界アダプターのみに限定すること（MUST）。
+- `node:fs` / `node:os` / `node:path` および低レベルインフラモジュール（`epub-builder`, `epub-material-preparer`, `chapter-preparer`, `concurrency`, `meta-api-client`）の直接 import を禁止する（MUST NOT）。
+- 例外処理は必ず `@/lib/http/error-response` の `toApiErrorResponse` へ委譲すること（MUST）。
+- 実装ファイル内の全関数・型・クラス・コンストラクタに `export` の有無を問わず日本語 TSDoc を記載すること（MUST — `architecture/require-jsdoc`）。
+- 単体・結合テストは `vitest-test-authoring` の古典派モック方針に従い、システム境界以外はモックせず実物を検証すること（MUST）。
+
+### 3. OpenAPI 3.1 登録と外部仕様との棲み分け
+
+- 全 BFF エンドポイント（`/api/auth/[...all]` 除く）を `webapp/scripts/openapi/bff-document.ts` に登録すること（MUST）。
+- `/api/openapi.json` 等の仕様書配信エンドポイントは公開しないこと（MUST NOT）。
+- `docs/openapi/instagram-graph-api.openapi.yaml` は外部 Meta API 専用に保つこと（MUST）。
+
+### 4. クライアント API ラッパーと環境変数検証
+
+- BFF 呼び出しは `webapp/src/lib/client/` へ集約し、`api-client.ts` の共通エラー解析と Zod ランタイムレスポンス検証を適用すること（MUST）。
+- 環境変数参照は `webapp/src/lib/env.ts` の遅延評価型 Zod v4 アクセサを経由すること（MUST）。
+
+### 5. 品質ゲート実行
+
+- `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, `pnpm lint:openapi`, `pnpm lint:md`, `pnpm build` をすべてエラー 0 件で通過させること（MUST）。

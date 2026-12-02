@@ -1,11 +1,12 @@
 /**
  * @file EPUB生成API。
  */
-import { getLogger } from "@/lib/logger";
 import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
 import { generateFeedEpub } from "@/lib/epub/epub-generation-service";
-import { createEpubDownloadResponse, toEpubErrorResponse } from "@/lib/epub/http-response";
 import { parseEpubRequestPayload } from "@/lib/epub/epub-request.schema";
+import { createEpubDownloadResponse } from "@/lib/epub/http-response";
+import { toApiErrorResponse } from "@/lib/http/error-response";
+import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("api.epub");
 
@@ -28,6 +29,6 @@ export async function POST(request: Request) {
     logger.info("EPUB generation completed", { itemCount });
     return createEpubDownloadResponse(buffer, "instagram-feed.epub");
   } catch (error) {
-    return toEpubErrorResponse(error, logger, "EPUB generation failed");
+    return toApiErrorResponse(error, logger, "EPUB generation failed");
   }
 }

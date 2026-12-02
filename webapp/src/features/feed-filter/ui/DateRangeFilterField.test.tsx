@@ -62,4 +62,24 @@ describe("期間指定フィールド (DateRangeFilterField)", () => {
       }
     },
   );
+
+  it("errorMessage 指定時に aria-invalid と role=alert エラーメッセージを描画すること", () => {
+    const html = renderToStaticMarkup(
+      <DateRangeFilterField
+        startDate="2026-10-21"
+        endDate="2026-10-20"
+        activePreset="custom"
+        onPresetSelect={vi.fn()}
+        onStartDateChange={vi.fn()}
+        onEndDateChange={vi.fn()}
+        isDemoMode={false}
+        onDemoBlocked={vi.fn()}
+        errorMessage="開始日は終了日以前の日付を指定してください"
+      />,
+    );
+
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("開始日は終了日以前の日付を指定してください");
+    expect(html).toContain('aria-invalid="true"');
+  });
 });

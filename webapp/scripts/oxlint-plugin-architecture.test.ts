@@ -336,4 +336,261 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
       ],
     },
   );
+
+  ruleTester.run(
+    "公開・非公開シンボルの TSDoc/JSDoc 必須ルール (require-jsdoc)",
+    rules["require-jsdoc"],
+    {
+      valid: [
+        {
+          name: "公開・非公開の function / interface / type / class に JSDoc があるコードを許可する",
+          filename: "/repo/webapp/src/lib/epub/example.ts",
+          code: [
+            "/** @file サンプル実装ファイル。 */",
+            "/** 内部用の設定型。 */",
+            "type InternalConfig = { limit: number };",
+            "/** 公開用のオプション契約。 */",
+            "export interface PublicOptions { name: string }",
+            "/** 非公開の内部ヘルパー関数。 */",
+            "function normalizeLimit(limit: number): number { return Math.max(1, limit); }",
+            "/** 公開エントリ関数。 */",
+            "export function executeTask(opts: PublicOptions, cfg: InternalConfig) {",
+            "  return `${opts.name}:${normalizeLimit(cfg.limit)}`;",
+            "}",
+            "/** サービスクラス。 */",
+            "class InternalRunner {",
+            "  /** 実行メソッド。 */",
+            "  run(): void {}",
+            "}",
+            "export { InternalRunner };",
+          ].join("\n"),
+        },
+        {
+          name: "トップレベルのアロー関数定数および export default 関数に JSDoc があるコードを許可する",
+          filename: "/repo/webapp/src/components/atoms/SampleView.tsx",
+          code: [
+            "/** @file サンプルコンポーネント。 */",
+            "/** ラベル整形用のモジュールスコープ関数。 */",
+            "const formatLabel = (text: string) => text.trim();",
+            "/** デフォルトエクスポートのコンポーネント。 */",
+            "export default function SampleView() {",
+            "  const handleClick = () => formatLabel('ok');",
+            "  return <button onClick={handleClick}>OK</button>;",
+            "}",
+          ].join("\n"),
+        },
+        {
+          name: "テストファイルおよび型宣言ファイル (.d.ts) は JSDoc 必須チェックの対象外とする",
+          filename: "/repo/webapp/src/lib/epub/example.test.ts",
+          code: "function helperWithoutDoc() { return 1; }\ntype LocalType = string;",
+        },
+        {
+          name: "型宣言ファイル (.d.ts) は JSDoc 必須チェックの対象外とする",
+          filename: "/repo/webapp/src/types/global.d.ts",
+          code: "export interface CustomGlobal { flag: boolean }",
+        },
+      ],
+      invalid: [
+        {
+          name: "非公開（非 export）の function に JSDoc が無い場合を禁止する",
+          filename: "/repo/webapp/src/lib/epub/helper.ts",
+          code: [
+            "/** @file ヘルパーモジュール。 */",
+            'import path from "node:path";',
+            "function resolvePath(name: string) { return path.join('/tmp', name); }",
+          ].join("\n"),
+          errors: [
+            { message: /Function `resolvePath` must have a preceding TSDoc\/JSDoc comment/ },
+          ],
+        },
+        {
+          name: "公開（export）の function に JSDoc が無い場合を禁止する",
+          filename: "/repo/webapp/src/lib/epub/public-fn.ts",
+          code: [
+            "/** @file 公開モジュール。 */",
+            'import path from "node:path";',
+            "export function buildPath(name: string) { return path.join('/tmp', name); }",
+          ].join("\n"),
+          errors: [{ message: /Function `buildPath` must have a preceding TSDoc\/JSDoc comment/ }],
+        },
+        {
+          name: "非公開の type および公開の interface に JSDoc が無い場合を禁止する",
+          filename: "/repo/webapp/src/lib/epub/models.ts",
+          code: [
+            "/** @file 型定義モジュール。 */",
+            'import type { ReactNode } from "react";',
+            "type InternalId = string;",
+            "export interface CardProps { children: ReactNode }",
+          ].join("\n"),
+          errors: [
+            { message: /Type alias `InternalId` must have a preceding TSDoc\/JSDoc comment/ },
+            { message: /Interface `CardProps` must have a preceding TSDoc\/JSDoc comment/ },
+          ],
+        },
+        {
+          name: "モジュールトップレベルのアロー関数定数に JSDoc が無い場合を禁止する",
+          filename: "/repo/webapp/src/lib/epub/arrow.ts",
+          code: [
+            "/** @file アロー関数モジュール。 */",
+            'import path from "node:path";',
+            "const toPosix = (p: string) => p.split(path.sep).join('/');",
+            "export const formatName = (name: string) => toPosix(name);",
+          ].join("\n"),
+          errors: [
+            { message: /Function `toPosix` must have a preceding TSDoc\/JSDoc comment/ },
+            { message: /Function `formatName` must have a preceding TSDoc\/JSDoc comment/ },
+          ],
+        },
+        {
+          name: "import が無く先頭の @file JSDoc の直後に JSDoc 無し関数がある場合を禁止する（@file 流用防止）",
+          filename: "/repo/webapp/src/lib/epub/no-import.ts",
+          code: "/**\n * @file import を持たないファイル。\n */\nfunction computeSum(a: number, b: number) { return a + b; }",
+          errors: [{ message: /Function `computeSum` must have a preceding TSDoc\/JSDoc comment/ }],
+        },
+        {
+          name: "通常のブロックコメント (/* ... */) や行コメント (//) や空の JSDoc (/** */) のみの場合を禁止する",
+          filename: "/repo/webapp/src/lib/epub/invalid-comments.ts",
+          code: [
+            "/** @file コメント種別検証。 */",
+            "// 行コメントのみ",
+            "function lineCommentOnly() {}",
+            "/* 通常のブロックコメントのみ */",
+            "function blockCommentOnly() {}",
+            "/**   */",
+            "function emptyJsDoc() {}",
+          ].join("\n"),
+          errors: [
+            { message: /Function `lineCommentOnly` must have a preceding TSDoc\/JSDoc comment/ },
+            { message: /Function `blockCommentOnly` must have a preceding TSDoc\/JSDoc comment/ },
+            { message: /Function `emptyJsDoc` must have a preceding TSDoc\/JSDoc comment/ },
+          ],
+        },
+      ],
+    },
+  );
+
+  ruleTester.run(
+    "BFF Route Handler の低レベル I/O 直接 import 禁止ルール (no-low-level-io-in-api-route)",
+    rules["no-low-level-io-in-api-route"],
+    {
+      valid: [
+        {
+          name: "BFF Route Handler がアプリケーションサービスと共通 HTTP ヘルパーのみを import することを許可する",
+          filename: "/repo/webapp/app/api/instagram/media/route.ts",
+          code: 'import { NextResponse } from "next/server"; import { toApiErrorResponse } from "@/lib/http/error-response"; import { fetchFilteredInstagramMedia } from "@/lib/instagram/media-feed-service";',
+        },
+        {
+          name: "src/lib 配下のサービス層では node:fs/promises の import を許可する",
+          filename: "/repo/webapp/src/lib/epub/epub-generation-service.ts",
+          code: 'import { mkdtemp } from "node:fs/promises";',
+        },
+        {
+          name: "Route Handler のテストファイルでは node:fs/promises の import を許可する",
+          filename: "/repo/webapp/app/api/epub/route.test.ts",
+          code: 'import { readFile } from "node:fs/promises";',
+        },
+      ],
+      invalid: [
+        {
+          name: "BFF Route Handler から node:fs/promises を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { mkdtemp } from "node:fs/promises";',
+          errors: [{ message: /must not import low-level I\/O module "node:fs\/promises"/ }],
+        },
+        {
+          name: "BFF Route Handler から node:os を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/demo/route.ts",
+          code: 'import os from "node:os";',
+          errors: [{ message: /must not import low-level I\/O module "node:os"/ }],
+        },
+        {
+          name: "BFF Route Handler から epub-builder を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { buildEpub } from "@/lib/epub/epub-builder";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "@\/lib\/epub\/epub-builder"/,
+            },
+          ],
+        },
+        {
+          name: "BFF Route Handler から epub-material-preparer を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { prepareEpubMaterials } from "@/lib/epub/epub-material-preparer";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "@\/lib\/epub\/epub-material-preparer"/,
+            },
+          ],
+        },
+        {
+          name: "BFF Route Handler から chapter-preparer を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/demo/route.ts",
+          code: 'import { prepareChapters } from "@/lib/epub/chapter-preparer";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "@\/lib\/epub\/chapter-preparer"/,
+            },
+          ],
+        },
+        {
+          name: "BFF Route Handler から concurrency を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { mapWithConcurrency } from "@/lib/epub/concurrency";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "@\/lib\/epub\/concurrency"/,
+            },
+          ],
+        },
+        {
+          name: "BFF Route Handler から meta-api-client を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/instagram/media/route.ts",
+          code: 'import { requestMetaGraphApi } from "@/lib/instagram/meta-api-client";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "@\/lib\/instagram\/meta-api-client"/,
+            },
+          ],
+        },
+      ],
+    },
+  );
+
+  ruleTester.run(
+    "BFF Route Handler の catch 内生エラー JSON 禁止ルール (no-raw-error-json-in-api-route)",
+    rules["no-raw-error-json-in-api-route"],
+    {
+      valid: [
+        {
+          name: "catch ブロックで共通 toApiErrorResponse へ委譲することを許可する",
+          filename: "/repo/webapp/app/api/instagram/media/route.ts",
+          code: 'export async function GET() { try { return NextResponse.json({ items: [] }); } catch (error) { return toApiErrorResponse(error, logger, "failed"); } }',
+        },
+        {
+          name: "try ブロック内の正常 JSON レスポンスを許可する",
+          filename: "/repo/webapp/app/api/user/delete/route.ts",
+          code: 'export async function POST() { try { return NextResponse.json({ ok: true }); } catch (error) { return toApiErrorResponse(error, logger, "failed"); } }',
+        },
+        {
+          name: "src/lib/http/error-response.ts 自体での NextResponse.json({ error }) は対象外とする",
+          filename: "/repo/webapp/src/lib/http/error-response.ts",
+          code: 'export function handle() { try { return null; } catch { return NextResponse.json({ error: "x" }, { status: 500 }); } }',
+        },
+      ],
+      invalid: [
+        {
+          name: "BFF Route Handler の catch 内で NextResponse.json({ error: ... }) を手書きすることを禁止する",
+          filename: "/repo/webapp/app/api/instagram/hashtags/route.ts",
+          code: 'export async function GET() { try { return NextResponse.json({ hashtags: [] }); } catch (error) { return NextResponse.json({ error: "failed" }, { status: 401 }); } }',
+          errors: [{ message: /must not hand-write `NextResponse\.json\(\{ error: \.\.\. \}\)`/ }],
+        },
+      ],
+    },
+  );
 });

@@ -43,6 +43,18 @@ function FeedFilterHarness(props: UseFeedFilterOptions) {
       <button type="button" onClick={state.toggleFilterCollapsed}>
         折りたたみ切替
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          state.setFilter((prev) => ({
+            ...prev,
+            startDate: "2026-10-21",
+            endDate: "2026-10-20",
+          }))
+        }
+      >
+        逆転期間を設定
+      </button>
     </div>
   );
 }
@@ -121,6 +133,38 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
 
     expect(onError).toHaveBeenCalledWith("先にログインしてください");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("開始日が終了日より後の状態で取得実行するとエラー通知のみ行いフィード取得 API を呼ばないこと", async () => {
+    const onError = vi.fn();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/instagram/hashtags")) {
+        return createJsonResponse({ hashtags: [], scannedPosts: 0 });
+      }
+      return createJsonResponse({ items: [] });
+    }) as typeof fetch;
+    globalThis.fetch = fetchMock;
+
+    const screen = await render(
+      <FeedFilterHarness
+        isLoggedIn={true}
+        isDemoMode={false}
+        canUseApp={true}
+        sortOrder="asc"
+        onError={onError}
+        onFeedFetched={vi.fn()}
+      />,
+    );
+
+    await screen.getByRole("button", { name: "逆転期間を設定" }).click();
+    await screen.getByRole("button", { name: "取得実行" }).click();
+
+    expect(onError).toHaveBeenCalledWith("開始日は終了日以前の日付を指定してください");
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining("/api/instagram/media"),
+      expect.anything(),
+    );
   });
 
   it("投稿を 1 件以上取得すると全件選択状態で通知し、自動折りたたみと成功コールバックを実行すること", async () => {
