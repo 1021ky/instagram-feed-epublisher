@@ -69,7 +69,7 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
   it("トップレベル未指定時は metadata.coverTheme および filter.sortOrder からフォールバックする", async () => {
     const response = await POST(
       createDemoPostRequest({
-        filter: { maxCount: 10, sortOrder: "desc" },
+        filter: { maxCount: 10, sortOrder: "asc" },
         selectedMediaIds: ["demo-001", "demo-002"],
         metadata: {
           title: "Demo Book",
@@ -84,7 +84,7 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     expect(response.status).toBe(200);
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
     const opf = entries.get("OEBPS/content.opf")?.toString("utf8") ?? "";
-    expect(opf.indexOf("demo-002.xhtml")).toBeLessThan(opf.indexOf("demo-001.xhtml"));
+    expect(opf.indexOf("demo-001.xhtml")).toBeLessThan(opf.indexOf("demo-002.xhtml"));
   });
 
   it("未指定時はデフォルトテーマと降順（desc）で EPUB を生成する", async () => {
@@ -167,7 +167,13 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
 
     expect(response.status).toBe(200);
     const requestedUrls = fetchSpy.mock.calls.map(([input]) => String(input));
+    expect(requestedUrls.length).toBeGreaterThan(0);
     expect(requestedUrls.every((url) => !url.includes("evil.example.com"))).toBe(true);
+
+    const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
+    const chapterHtml = entries.get("OEBPS/demo-001.xhtml")?.toString("utf8") ?? "";
+    expect(chapterHtml).not.toContain("evil.example.com");
+    expect(chapterHtml).toContain("https://www.instagram.com/p/demo001/");
   });
 
   it.each([
