@@ -2,7 +2,9 @@
  * @file EPUB の初期設定・デモ設定・ユーザー名補完、および生成 API 向けリクエストペイロードとダウンロードファイル名を組み立てる。
  */
 import type { EpubRequest, FeedFilter } from "@/lib/client/instagram";
+import { DEFAULT_CHAPTER_TITLE_TEMPLATE } from "@/lib/epub/chapter-title";
 import { sortItemsByTimestamp } from "@/lib/epub/sort";
+import { detectBrowserTimeZone } from "@/lib/format/date";
 import type { EpubCustomSettings, ExportProgress, FeedPostItem } from "@/types/ui";
 
 /** ユーザー名未設定時に使用する書籍タイトルの既定値 */
@@ -27,6 +29,8 @@ export interface BuildEpubExportPayloadInput {
   settings: EpubCustomSettings;
   /** EPUB 収録対象として選択されている投稿一覧 */
   selectedPosts: FeedPostItem[];
+  /** 日付変換に使用する IANA タイムゾーン（未指定時はブラウザ環境から自動取得） */
+  timeZone?: string;
 }
 
 /**
@@ -39,6 +43,7 @@ export function createInitialEpubSettings(): EpubCustomSettings {
     author: "",
     coverTheme: "navy",
     sortOrder: "asc",
+    chapterTitleTemplate: DEFAULT_CHAPTER_TITLE_TEMPLATE,
     contact: "",
     instagramUrl: "",
   };
@@ -56,6 +61,7 @@ export function createDemoEpubSettings(demoUsername: string): EpubCustomSettings
     instagramUrl: `https://www.instagram.com/${demoUsername}/`,
     coverTheme: "navy",
     sortOrder: "asc",
+    chapterTitleTemplate: DEFAULT_CHAPTER_TITLE_TEMPLATE,
   };
 }
 
@@ -111,6 +117,7 @@ export function buildEpubExportPayload({
   filter,
   settings,
   selectedPosts,
+  timeZone,
 }: BuildEpubExportPayloadInput): EpubRequest {
   const itemsForEpub = selectedPosts.map((post) => ({
     id: post.id,
@@ -148,6 +155,8 @@ export function buildEpubExportPayload({
     },
     coverTheme: settings.coverTheme,
     sortOrder: settings.sortOrder,
+    chapterTitleTemplate: settings.chapterTitleTemplate.trim(),
+    timeZone: timeZone ?? detectBrowserTimeZone(),
     selectedMediaIds: itemsForEpub.map((item) => item.id),
     ...(hasCarouselSelections ? { selectedCarouselChildren } : {}),
     items: sortedItemsForEpub,

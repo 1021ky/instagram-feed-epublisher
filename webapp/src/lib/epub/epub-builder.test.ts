@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
-import { buildEpub } from "@/lib/epub/epub-builder";
+import { buildEpub, EPUB_TOC_TITLE } from "@/lib/epub/epub-builder";
 import { renderCoverJpg } from "@/lib/epub/cover-renderer";
 import type { EpubBuildMaterials } from "@/lib/epub/types";
 
@@ -39,7 +39,7 @@ describe("EPUB ビルド処理 (buildEpub)", () => {
     await rm(tempDir, { recursive: true, force: true });
   });
 
-  it("揃った材料から有効なEPUBファイルを生成し、チャプター・CSS・メタデータを同梱する", async () => {
+  it("揃った材料から有効なEPUBファイルを生成し、チャプター・CSS・メタデータ・日本語目次タイトルを同梱する", async () => {
     const materials: EpubBuildMaterials = {
       metadata: {
         title: "Test Book Title",
@@ -79,6 +79,9 @@ describe("EPUB ビルド処理 (buildEpub)", () => {
     expect(opfContent).toContain("Test Book Title");
     expect(opfContent).toContain("Test Author Name");
     expect(opfContent.indexOf("post-1.xhtml")).toBeLessThan(opfContent.indexOf("post-2.xhtml"));
+
+    expect(entries.get("OEBPS/toc.xhtml")?.toString("utf8")).toContain(EPUB_TOC_TITLE);
+    expect(entries.get("OEBPS/toc.ncx")?.toString("utf8")).toContain(EPUB_TOC_TITLE);
 
     expect(entries.get("OEBPS/post-1.xhtml")?.toString("utf8")).toContain("最初の本文");
     expect(entries.get("OEBPS/post-2.xhtml")?.toString("utf8")).toContain("2番目の本文");

@@ -1,10 +1,9 @@
 /**
- * @file Step 3 の EPUB 装丁・メタデータ入力フォームを表示し、必須タイトル検証・推奨タイトル補完・表紙テーマ選択を提供する。
+ * @file Step 3 の EPUB 装丁・メタデータ入力フォームを表示し、必須タイトルの即時検証・推奨タイトル補完・表紙テーマ選択を提供する。
  */
 "use client";
 
 import type * as React from "react";
-import { useState } from "react";
 import { FieldErrorMessage, FormInput } from "@/components/atoms";
 import { StepCardHeader } from "@/components/molecules";
 import { validateEpubTitle } from "@/lib/epub/epub-request.schema";
@@ -37,11 +36,8 @@ export function EpubCustomizeStep({
   settings,
   onChange,
   defaultTitle,
-  showValidationErrors = false,
   titleInputRef,
 }: EpubCustomizeStepProps) {
-  const [titleTouched, setTitleTouched] = useState(false);
-
   const update = <Key extends keyof EpubCustomSettings>(
     key: Key,
     value: EpubCustomSettings[Key],
@@ -49,11 +45,7 @@ export function EpubCustomizeStep({
     onChange({ ...settings, [key]: value });
   };
 
-  const titleValidationMessage = validateEpubTitle(settings.title);
-  const titleError =
-    (titleTouched || showValidationErrors) && titleValidationMessage
-      ? titleValidationMessage
-      : null;
+  const titleError = validateEpubTitle(settings.title);
   const isTitleEmpty = settings.title.trim().length === 0;
 
   return (
@@ -76,10 +68,7 @@ export function EpubCustomizeStep({
             {isTitleEmpty && (
               <button
                 type="button"
-                onClick={() => {
-                  update("title", defaultTitle);
-                  setTitleTouched(false);
-                }}
+                onClick={() => update("title", defaultTitle)}
                 className="text-[11px] font-medium text-slate-600 hover:text-slate-900 underline cursor-pointer"
               >
                 推奨タイトルを入力
@@ -96,7 +85,6 @@ export function EpubCustomizeStep({
             aria-describedby={titleError ? TITLE_ERROR_ID : undefined}
             placeholder={defaultTitle}
             value={settings.title}
-            onBlur={() => setTitleTouched(true)}
             onChange={(event) => update("title", event.target.value)}
           />
           <FieldErrorMessage id={TITLE_ERROR_ID} message={titleError} />

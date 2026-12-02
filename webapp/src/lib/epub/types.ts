@@ -46,6 +46,8 @@ export type EpubInput = {
   items: InstagramMedia[];
   coverTheme?: CoverThemeId;
   sortOrder?: EpubSortOrder;
+  chapterTitleTemplate?: string;
+  timeZone?: string;
   selectedMediaIds?: string[];
   selectedCarouselChildren?: Record<string, string[]>;
 };

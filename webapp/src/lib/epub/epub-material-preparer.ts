@@ -3,7 +3,7 @@
  */
 import { prepareChapters } from "@/lib/epub/chapter-preparer";
 import { renderCoverJpg } from "@/lib/epub/cover-renderer";
-import { loadLayoutTemplate } from "@/lib/epub/template-renderer";
+import { loadLayoutCss } from "@/lib/epub/template-renderer";
 import { DEFAULT_COVER_THEME_ID } from "@/lib/epub/themes";
 import type { EpubBuildMaterials, EpubInput } from "@/lib/epub/types";
 import { getLogger } from "@/lib/logger";
@@ -24,13 +24,14 @@ export async function prepareEpubMaterials(
     hasSelection: Boolean(input.selectedMediaIds?.length),
   });
 
-  const template = await loadLayoutTemplate();
+  const cssContent = await loadLayoutCss();
   const chapters = await prepareChapters({
     items: input.items,
     selectedMediaIds: input.selectedMediaIds,
     sortOrder: input.sortOrder,
+    chapterTitleTemplate: input.chapterTitleTemplate,
+    timeZone: input.timeZone,
     selectedCarouselChildren: input.selectedCarouselChildren,
-    template,
     outputDir,
   });
 
@@ -46,6 +47,6 @@ export async function prepareEpubMaterials(
     metadata: input.metadata,
     chapters,
     coverPath,
-    cssContent: template.cssContent,
+    cssContent,
   };
 }

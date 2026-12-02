@@ -107,6 +107,8 @@ export async function generateFeedEpub(params: {
       metadata: payload.metadata,
       coverTheme: payload.coverTheme,
       sortOrder: payload.sortOrder,
+      chapterTitleTemplate: payload.chapterTitleTemplate,
+      timeZone: payload.timeZone,
       ...(payload.selectedCarouselChildren
         ? { selectedCarouselChildren: payload.selectedCarouselChildren }
         : {}),
@@ -140,6 +142,8 @@ export async function generateDemoEpub(
       metadata: payload.metadata,
       coverTheme: payload.coverTheme,
       sortOrder: payload.sortOrder,
+      chapterTitleTemplate: payload.chapterTitleTemplate,
+      timeZone: payload.timeZone,
       ...(payload.selectedCarouselChildren
         ? { selectedCarouselChildren: payload.selectedCarouselChildren }
         : {}),

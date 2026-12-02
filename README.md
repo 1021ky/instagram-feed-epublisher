@@ -8,7 +8,7 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 ## 1. このリポジトリで管理しているもの
 
 - **Web アプリケーション本体 (`webapp/`)**: Next.js (App Router) によるフロントエンド、Better Auth を用いた Instagram SSO、フィード取得・EPUB 生成 API Route。
-- **EPUB レイアウトテンプレート (`book_layout/`)**: 電子書籍のスタイル（CSS）および HTML テンプレート。
+- **EPUB レイアウトスタイル (`book_layout/`)**: 電子書籍の共通スタイルシート（CSS）。
 - **設計・運用ドキュメント (`docs/`)**: 要件定義、アーキテクチャ、データフロー、ER図・フローチャート等の設計資産（`docs/designdoc/`）およびドキュメント更新ポリシー。
 - **プロジェクト共通スクリプト (`scripts/`)**: Mermaid 図面検証等のリポジトリ共通スクリプト。
 - **CI/CD ワークフロー (`.github/workflows/`)**: GitHub Actions によるコード・Markdown・Mermaid・型・テストの総合自動検証。
@@ -21,7 +21,7 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 .
 ├── .agent/skills/        # AIエージェント向けスキル定義・標準作業手順書 (Agent-SOP)
 ├── .github/              # GitHub Actions CI ワークフロー、エージェント向け指示定義
-├── book_layout/          # EPUB 生成時の HTML / CSS レイアウトテンプレート
+├── book_layout/          # EPUB 生成時の CSS レイアウトスタイル
 ├── docs/                 # 設計資産・ドキュメント更新ポリシー
 │   ├── adr/              # アーキテクチャ決定記録 (ADR)
 │   ├── designdoc/        # 設計ドキュメント・Mermaid 図面
@@ -66,6 +66,7 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 - 🏛 [アーキテクチャ決定記録 (ADR)](docs/adr/)
   - [ADR-0001: Instagram OAuth ログイン時の再認証制御とログアウト通知の設計](docs/adr/0001-instagram-oauth-login-and-account-switching.md)
   - [ADR-0002: Next.js Route Handler の責務分離と Zod v4 ＋ `zod-openapi` による BFF 契約管理](docs/adr/0002-api-validation-and-openapi-architecture.md)
+  - [ADR-0003: EPUB 各ページタイトルの一括テンプレート設計と TSX 章レンダリングへの移行](docs/adr/0003-chapter-title-template-and-epub-tsx-rendering.md)
 
 ---
 

@@ -9,6 +9,9 @@ import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("epub.builder");
 
+/** EPUB 目次ページの見出しおよび NCX ラベル */
+export const EPUB_TOC_TITLE = "目次";
+
 /**
  * html-to-epub のテンプレートディレクトリを解決します。
  * 実行ディレクトリ（リポジトリルート・webapp・standalone 配下）ごとの候補を順に探索し、
@@ -55,6 +58,7 @@ export async function buildEpub(materials: EpubBuildMaterials, outputDir: string
       publisher: materials.metadata.contact,
       cover: materials.coverPath,
       lang: materials.metadata.language ?? "ja",
+      tocTitle: EPUB_TOC_TITLE,
       appendChapterTitles: false,
       content: materials.chapters,
       css: materials.cssContent,

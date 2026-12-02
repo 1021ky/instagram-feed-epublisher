@@ -20,6 +20,7 @@ export async function POST(request: Request) {
     logger.info("EPUB generation started", {
       filter: payload.filter,
       title: payload.metadata.title,
+      timeZone: payload.timeZone,
     });
 
     const accessToken = await resolveInstagramAccessToken(request);

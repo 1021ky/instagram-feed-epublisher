@@ -12,6 +12,10 @@ export class PostListPage {
   readonly postCards: Locator;
   readonly carouselSelectionGroup: Locator;
   readonly carouselCountLabel: Locator;
+  readonly chapterTitleInput: Locator;
+  readonly chapterTitleError: Locator;
+  readonly chapterTitleWarning: Locator;
+  readonly resetChapterTitleButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -24,6 +28,10 @@ export class PostListPage {
       name: "カルーセル画像の収録選択",
     });
     this.carouselCountLabel = this.section.getByText(/収録する写真を選択/);
+    this.chapterTitleInput = this.section.getByLabel(/各ページのタイトル/);
+    this.chapterTitleError = this.section.getByRole("alert");
+    this.chapterTitleWarning = this.section.getByRole("status");
+    this.resetChapterTitleButton = this.section.getByRole("button", { name: "デフォルトに戻す" });
   }
 
   /**
@@ -61,5 +69,19 @@ export class PostListPage {
    */
   async toggleCarouselChild(indexOneBased: number): Promise<void> {
     await this.getCarouselChildCheckbox(indexOneBased).click();
+  }
+
+  /**
+   * 各ページのタイトルテンプレート入力欄へ指定文字列を入力します。
+   */
+  async fillChapterTitle(template: string): Promise<void> {
+    await this.chapterTitleInput.fill(template);
+  }
+
+  /**
+   * 各ページのタイトルをデフォルト形式へ戻します。
+   */
+  async resetChapterTitle(): Promise<void> {
+    await this.resetChapterTitleButton.click();
   }
 }

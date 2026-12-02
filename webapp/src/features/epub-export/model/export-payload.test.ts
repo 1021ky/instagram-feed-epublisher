@@ -60,6 +60,7 @@ const baseSettings: EpubCustomSettings = {
   author: "@alice",
   coverTheme: "slate",
   sortOrder: "asc",
+  chapterTitleTemplate: "  Day {N}: {YYYY/MM/DD}  ",
   contact: undefined,
   instagramUrl: undefined,
 };
@@ -72,6 +73,7 @@ describe("EPUB 装丁設定とペイロード組み立て (export-payload)", () 
       author: "",
       coverTheme: "navy",
       sortOrder: "asc",
+      chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
       contact: "",
       instagramUrl: "",
     });
@@ -84,6 +86,7 @@ describe("EPUB 装丁設定とペイロード組み立て (export-payload)", () 
       instagramUrl: "https://www.instagram.com/demo_100days/",
       coverTheme: "navy",
       sortOrder: "asc",
+      chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
     });
   });
 
@@ -197,6 +200,7 @@ describe("EPUB 装丁設定とペイロード組み立て (export-payload)", () 
           filter: { ...baseFilter, sortOrder },
           settings: { ...baseSettings, sortOrder },
           selectedPosts: sampleSelectedPosts,
+          timeZone: "Asia/Tokyo",
         });
 
         expect(payload.demoMode).toBe(isDemoMode);
@@ -210,6 +214,8 @@ describe("EPUB 装丁設定とペイロード組み立て (export-payload)", () 
         });
         expect(payload.coverTheme).toBe("slate");
         expect(payload.sortOrder).toBe(sortOrder);
+        expect(payload.chapterTitleTemplate).toBe("Day {N}: {YYYY/MM/DD}");
+        expect(payload.timeZone).toBe("Asia/Tokyo");
         expect(payload.selectedMediaIds).toEqual(["post-new", "post-old"]);
         expect(payload.selectedCarouselChildren).toEqual({
           "post-new": ["c1", "c3"],

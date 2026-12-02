@@ -134,6 +134,8 @@ export interface EpubCustomSettings {
   coverTheme: CoverThemeId;
   /** 投稿の並び順（昇順 / 降順） */
   sortOrder: EpubSortOrder;
+  /** 各ページの章タイトルテンプレート */
+  chapterTitleTemplate: string;
   /** 連絡先（メールアドレス等） */
   contact?: string;
   /** 著者の Instagram プロフィール URL */

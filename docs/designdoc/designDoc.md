@@ -50,6 +50,7 @@
 - ログイン/ログアウト
 - フィルタ入力（直近投稿からのハッシュタグ自動補完 `<datalist>`・クイック選択チップ対応）
 - フィード取得
+- 投稿確認・選択（キーワード検索・一括選択/解除・並び順切替・各ページタイトルの一括テンプレート設定）
 - EPUB生成
 
 ### 4.2 API
@@ -62,6 +63,8 @@
 ### 4.3 出力仕様
 
 - EPUBにタイトル/著者/連絡先/Instagram URLを埋め込み
+- 目次見出しは `'目次'` を使用し、各ページの `<title>` / `<h1>` / 目次項目をテンプレート（既定: `Post {N}: {YYYY/MM/DD}`、ユーザータイムゾーン変換対応）で統一出力
+- カルーセル投稿は 1 ポスト 1 チャプター構成（1 枚目タイトル+画像、2 枚目以降改ページ画像のみ、最終画像後にキャプション+元投稿リンク）で出力
 - 生成後にブラウザでダウンロード
 
 ## 5. 設計
@@ -85,7 +88,8 @@
 - Meta API 共通通信基盤: `webapp/src/lib/instagram/meta-api-client.ts`
 - Graph API メディア取得: `webapp/src/lib/instagram/graph-client.ts`
 - ハッシュタグ抽出・集計: `webapp/src/lib/instagram/hashtag-service.ts`
-- UI: `webapp/app/page.tsx`、`webapp/src/components/feed/FeedFilterStep.tsx`
+- 章タイトル展開・EPUB TSX 描画: `webapp/src/lib/epub/chapter-title.ts`、`webapp/src/lib/epub/template-renderer.tsx`、`webapp/src/lib/epub/epub-builder.ts`
+- UI: `webapp/app/page.tsx`、`webapp/src/features/feed/`、`webapp/src/features/feed-filter/`、`webapp/src/features/epub-export/`
 
 ## 6. 設計の経緯
 
@@ -296,3 +300,4 @@
 
 - [ADR-0001: Instagram OAuth ログイン時の再認証制御とアカウント切り替え導線の設計](../adr/0001-instagram-oauth-login-and-account-switching.md)
 - [ADR-0002: Next.js Route Handler の責務分離と Zod v4 ＋ `zod-openapi` による BFF 契約管理](../adr/0002-api-validation-and-openapi-architecture.md)
+- [ADR-0003: EPUB 各ページタイトルの一括テンプレート設計と TSX 章レンダリングへの移行](../adr/0003-chapter-title-template-and-epub-tsx-rendering.md)

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import type { FeedPostItem } from "@/types/ui";
@@ -108,5 +109,37 @@ describe("投稿確認・選択リストのブラウザ操作 (PostListStep)", (
     expect(onSelectAll).toHaveBeenCalledTimes(1);
     expect(onDeselectAll).toHaveBeenCalledTimes(1);
     expect(onSortOrderChange).toHaveBeenCalledWith("desc");
+  });
+
+  it("ページタイトルテンプレートを変更すると各投稿カードの解決済みタイトルがリアルタイム更新され、検索中でも実際の収録順番号を維持すること", async () => {
+    const twoSelectedPosts: FeedPostItem[] = [
+      { ...samplePosts[0], selected: true },
+      { ...samplePosts[1], selected: true },
+    ];
+
+    function StatefulPostListStep() {
+      const [template, setTemplate] = useState("Post {N}: {YYYY/MM/DD}");
+      return (
+        <PostListStep
+          posts={twoSelectedPosts}
+          chapterTitleTemplate={template}
+          onChapterTitleTemplateChange={setTemplate}
+          timeZone="UTC"
+          onToggleSelect={vi.fn()}
+          onSelectAll={vi.fn()}
+          onDeselectAll={vi.fn()}
+        />
+      );
+    }
+
+    const screen = await render(<StatefulPostListStep />);
+    const titleInput = screen.getByLabelText(/各ページのタイトル/);
+
+    await titleInput.fill("Day {N} - {YYYY/MM/DD}");
+    await expect.element(screen.getByText("Day 1 - 2026/09/18").first()).toBeVisible();
+    await expect.element(screen.getByText("Day 2 - 2026/09/19")).toBeVisible();
+
+    await screen.getByLabelText("キャプション内キーワード検索").fill("朝のランニング");
+    await expect.element(screen.getByText("Day 2 - 2026/09/19")).toBeVisible();
   });
 });
