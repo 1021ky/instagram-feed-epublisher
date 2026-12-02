@@ -1,0 +1,130 @@
+/**
+ * @file Instagram CDN メディア取得境界モジュールの単体テスト。
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  fetchMediaBinaries,
+  fetchMediaBinary,
+  INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
+} from "./media-fetcher";
+
+/** 元の fetch 実装（テスト後に確実に復元する） */
+const originalFetch = globalThis.fetch;
+
+/**
+ * テスト用の非同期遅延ヘルパー。
+ */
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  vi.restoreAllMocks();
+});
+
+describe("Instagram CDN メディア取得 (fetchMediaBinary / fetchMediaBinaries)", () => {
+  it.each([
+    {
+      label: "動画投稿 (VIDEO) の thumbnail_url",
+      item: {
+        id: "v1",
+        media_type: "VIDEO" as const,
+        media_url: "http://example.com/video.mp4",
+        thumbnail_url: "http://example.com/video-thumb.jpg",
+        permalink: "p",
+        timestamp: "t",
+      },
+      expectedFetchUrl: "http://example.com/video-thumb.jpg",
+    },
+    {
+      label: "カルーセル投稿 (CAROUSEL_ALBUM) の先頭画像",
+      item: {
+        id: "c1",
+        media_type: "CAROUSEL_ALBUM" as const,
+        permalink: "p",
+        timestamp: "t",
+        children: {
+          data: [
+            { id: "ch1", media_type: "IMAGE" as const, media_url: "http://example.com/ch1.jpg" },
+            { id: "ch2", media_type: "IMAGE" as const, media_url: "http://example.com/ch2.jpg" },
+          ],
+        },
+      },
+      expectedFetchUrl: "http://example.com/ch1.jpg",
+    },
+  ])("$label を解決してバイナリ取得すること", async ({ item, expectedFetchUrl }) => {
+    const expectedBytes = Buffer.from("img");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () =>
+        expectedBytes.buffer.slice(
+          expectedBytes.byteOffset,
+          expectedBytes.byteOffset + expectedBytes.byteLength,
+        ),
+    } as Response);
+    globalThis.fetch = fetchMock;
+
+    const result = await fetchMediaBinary(item);
+
+    expect(fetchMock).toHaveBeenCalledWith(expectedFetchUrl);
+    expect(result).toEqual(expectedBytes);
+  });
+
+  it("解決できる画像 URL が存在しない場合にエラーを送出する", async () => {
+    await expect(
+      fetchMediaBinary({
+        id: "empty-1",
+        media_type: "VIDEO",
+        permalink: "p",
+        timestamp: "t",
+      }),
+    ).rejects.toThrow("画像のURLが見つかりません: empty-1");
+  });
+
+  it("画像の取得に失敗した場合にエラーを送出する", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 } as Response);
+
+    await expect(
+      fetchMediaBinary({
+        id: "1",
+        media_url: "http://example.com/x.jpg",
+        permalink: "p",
+        timestamp: "t",
+      }),
+    ).rejects.toThrow("画像の取得に失敗しました: 500");
+  });
+
+  it("複数投稿のバイナリ取得を同時実行数上限内で並列実行する", async () => {
+    const items = Array.from({ length: 12 }, (_, index) => ({
+      id: `post-${index + 1}`,
+      media_url: `https://cdn.example.com/post-${index + 1}.jpg`,
+      permalink: `https://instagram.com/p/${index + 1}`,
+      timestamp: new Date(Date.UTC(2026, 8, index + 1)).toISOString(),
+    }));
+
+    let inFlight = 0;
+    let maxInFlight = 0;
+    globalThis.fetch = vi.fn().mockImplementation(async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await delay(15);
+      inFlight -= 1;
+      const bytes = Buffer.from("img");
+      return {
+        ok: true,
+        arrayBuffer: async () =>
+          bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      } as Response;
+    });
+
+    const binaries = await fetchMediaBinaries(items);
+
+    expect(INSTAGRAM_MEDIA_FETCH_CONCURRENCY).toBe(5);
+    expect(maxInFlight).toBe(INSTAGRAM_MEDIA_FETCH_CONCURRENCY);
+    expect(binaries).toHaveLength(12);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(12);
+  });
+});

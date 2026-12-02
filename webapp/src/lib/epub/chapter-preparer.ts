@@ -1,8 +1,7 @@
 /**
  * @file 投稿リストの選定・ソート・カルーセル展開および並列メディア取得を行い、EPUBチャプター材料を準備するモジュール。
  */
-import { mapWithConcurrency } from "@/lib/epub/concurrency";
-import { downloadMedia } from "@/lib/epub/media-downloader";
+import { saveMediaBinary } from "@/lib/epub/media-downloader";
 import { sortItemsByTimestamp } from "@/lib/epub/sort";
 import {
   renderChapterHtml,
@@ -10,17 +9,15 @@ import {
   type loadLayoutTemplate,
 } from "@/lib/epub/template-renderer";
 import type { EpubChapter, EpubSortOrder } from "@/lib/epub/types";
+import {
+  fetchMediaBinaries,
+  INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
+} from "@/lib/instagram/media-fetcher";
 import { resolveMediaImagesForEpub } from "@/lib/instagram/media-resolver";
 import type { InstagramMedia } from "@/lib/instagram/types";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("epub.chapter-preparer");
-
-/**
- * メディアダウンロード時の同時実行数上限。
- * Instagram CDN への過剰な負荷およびサーバーのメモリスパイクを防ぐ。
- */
-export const MEDIA_DOWNLOAD_CONCURRENCY = 5;
 
 /**
  * `loadLayoutTemplate` が返すチャプター用 HTML / CSS テンプレート対。
@@ -64,17 +61,20 @@ export async function prepareChapters(input: ChapterPreparationInput): Promise<E
   logger.debug("Downloading media for chapters", {
     itemCount: preparedItems.length,
     chapterTaskCount: chapterTasks.length,
-    concurrency: MEDIA_DOWNLOAD_CONCURRENCY,
+    concurrency: INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
   });
 
   const downloadStartTime = Date.now();
-  const chapters = await mapWithConcurrency(chapterTasks, MEDIA_DOWNLOAD_CONCURRENCY, (task) =>
-    prepareChapterFromTask(task, input.template, input.outputDir),
+  const binaries = await fetchMediaBinaries(chapterTasks.map((task) => task.downloadItem));
+  const chapters = await Promise.all(
+    chapterTasks.map((task, index) =>
+      prepareChapterFromTask(task, binaries[index], input.template, input.outputDir),
+    ),
   );
 
   logger.info("Media download completed", {
     chapterCount: chapters.length,
-    concurrency: MEDIA_DOWNLOAD_CONCURRENCY,
+    concurrency: INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
     durationMs: Date.now() - downloadStartTime,
   });
 
@@ -182,14 +182,15 @@ function planChapterTasks(
 }
 
 /**
- * チャプタータスク 1 件分の画像を取得し、チャプター HTML を生成します。
+ * チャプタータスク 1 件分の画像を保存し、チャプター HTML を生成します。
  */
 async function prepareChapterFromTask(
   task: ChapterTask,
+  mediaBinary: Buffer,
   template: LayoutTemplate,
   outputDir: string,
 ): Promise<EpubChapter> {
-  const imagePath = await downloadMedia(task.downloadItem, outputDir);
+  const imagePath = await saveMediaBinary(task.downloadItem.id, mediaBinary, outputDir);
   const html = task.renderOptions
     ? renderChapterHtml(template, task.sourceItem, `file://${imagePath}`, task.renderOptions)
     : renderChapterHtml(template, task.sourceItem, `file://${imagePath}`);
