@@ -19,7 +19,7 @@ BFF API の新規作成・改修・リファクタリングに着手する前に
 - **ドメイン公開境界と `internal/` 分離（Next.js v16 / FSD v2.1 ハイブリッド）**:
   - 低レベル実装・外部通信クライアント・EPUB 組版内部モジュール・汎用並列基盤は `internal/` サブディレクトリへ配置する（`src/lib/internal/`、`src/lib/epub/internal/`、`src/lib/instagram/internal/`）。
   - 各ドメインにはクライアント・サーバー共用公開口 **`index.ts`**（Zod スキーマ・型・純粋バリデータ／ユーティリティ。`server-only` や Node/サーバー依存を含めない）と、サーバー専用公開口 **`index.server.ts`**（アプリケーションサービス・Composition Root・サーバーパーサー・`NextResponse` ヘルパー）を明示的な名前付きエクスポートで分離定義すること（`export *` は `architecture/no-wildcard-reexport` で禁止）。
-  - すべてのサーバー専用公開口（`index.server.ts` および `src/lib/logger.ts`）の先頭には Next.js 公式の `import "server-only";` を記述し、Client Component への誤混入を `pnpm build` および Vitest `medium` ブラウザテストで検知すること（Vitest `small` プロジェクトのみ `resolve.conditions: ["react-server"]` を設定する）。
+  - すべてのサーバー専用公開口（`index.server.ts` および `src/lib/logger.ts`）の先頭には Next.js 公式の `import "server-only";` を記述し、Client Component への誤混入を `pnpm build` および Vitest `medium` ブラウザテストで検知すること（Vitest `small` プロジェクトのみ `resolve.conditions: ["react-server"]` と `server-only` の `empty.js` 向け alias を設定し、React 19 の `renderToStaticMarkup` テストと両立させる。`medium` プロジェクトには設定せず、ブラウザ環境での `server-only` 拒否を維持する）。
   - 循環依存とバレル肥大化を避けるため、同一ドメイン内のファイル同士は相対パスで直接 import し、バレル（`index.ts` / `index.server.ts`）を経由しないこと。一方、上位層（`app/api/**`・`app/`・`features/**`・`components/**`・`lib/client/**`・`scripts/openapi/bff-document.ts`）は必ず公開口経由で import すること。
 - **サービス疎結合化（ADR-0004）**: データ取得元やロガー等の差し替え可能な依存を持つサービスは、使う側（Service 側）にポート型を定義し、第 2 引数で依存を受け取る**引数渡し DI（`fn(payload, deps)`）**で実装すること。具象依存の配線は `webapp/src/lib/<domain>/composition.ts`（Composition Root）へ分離し、`index.server.ts` 経由で公開した配線済み関数のみを `route.ts` から呼び出すこと。
 - Oxlint カスタムルール `architecture/no-low-level-io-in-api-route` および `architecture/no-raw-error-json-in-api-route` により静的強制される。
