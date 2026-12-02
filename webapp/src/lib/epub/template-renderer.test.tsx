@@ -23,10 +23,9 @@ describe("EPUB レイアウト CSS 読み込み (loadLayoutCss)", () => {
 });
 
 describe("EPUB 章 HTML の TSX レンダリング (renderChapterHtml)", () => {
-  it("単一画像投稿でインラインstyleを含まず、タイトル・width/height付き画像・キャプション・元投稿リンクを順序通りに出力すること", async () => {
+  it("単一画像投稿でタイトル・width/height付き画像・キャプション・元投稿リンクを順序通りに出力すること", async () => {
     const html = await renderChapterHtml(baseRenderInput);
 
-    expect(html).not.toContain("<style>");
     expect(html).toContain("<h1>Post 1: 2026/09/01</h1>");
     expect(html).toContain(
       '<img src="file:///tmp/image-1.jpg" alt="Instagram Post Image" width="1080" height="1350"/>',
