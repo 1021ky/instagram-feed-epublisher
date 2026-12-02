@@ -1,6 +1,7 @@
 /**
  * @file Logging infrastructure using LogTape + Winston.
  */
+import "server-only";
 import { configure, getLogger as getLogTapeLogger, type LoggerConfig } from "@logtape/logtape";
 import { getWinstonSink } from "@logtape/adaptor-winston";
 import winston from "winston";

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { COVER_THEMES } from "@/lib/epub/themes";
+import { COVER_THEMES } from "@/lib/epub";
 import type { CoverThemeId } from "@/types/ui";
 import { CoverThemeSelector } from "./CoverThemeSelector";
 

@@ -3,8 +3,8 @@
  */
 import type { EpubRequestBody } from "@/lib/client/epub";
 import type { FeedFilter } from "@/lib/client/instagram";
-import { DEFAULT_CHAPTER_TITLE_TEMPLATE } from "@/lib/epub/chapter-title";
-import { detectBrowserTimeZone } from "@/lib/format/date";
+import { DEFAULT_CHAPTER_TITLE_TEMPLATE } from "@/lib/epub";
+import { detectBrowserTimeZone } from "@/lib/format";
 import type { EpubCustomSettings, ExportProgress, FeedPostItem } from "@/types/ui";
 
 /** ユーザー名未設定時に使用する書籍タイトルの既定値 */

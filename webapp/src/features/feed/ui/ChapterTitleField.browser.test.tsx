@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
-import { DEFAULT_CHAPTER_TITLE_TEMPLATE, resolveChapterTitle } from "@/lib/epub/chapter-title";
+import { DEFAULT_CHAPTER_TITLE_TEMPLATE, resolveChapterTitle } from "@/lib/epub";
 import { ChapterTitleField } from "./ChapterTitleField";
 
 /** 実ブラウザ検証でプレビュー計算に用いる固定タイムスタンプ */

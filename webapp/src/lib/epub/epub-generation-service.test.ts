@@ -7,16 +7,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
-import {
-  generateEpub,
-  renderEpubToBuffer,
-  selectMediaItems,
-} from "@/lib/epub/epub-generation-service";
-import {
-  EpubRequestValidationError,
-  type NormalizedEpubRequest,
-} from "@/lib/epub/epub-request.schema";
-import type { InstagramMedia } from "@/lib/instagram/types";
+import type { InstagramMedia } from "@/lib/instagram";
+import { generateEpub, renderEpubToBuffer, selectMediaItems } from "./epub-generation-service";
+import { EpubRequestValidationError, type NormalizedEpubRequest } from "./epub-request.schema";
 
 /** 元の fetch 実装（テスト後に確実に復元する） */
 const originalFetch = globalThis.fetch;

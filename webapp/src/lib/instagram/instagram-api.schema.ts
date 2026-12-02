@@ -2,9 +2,9 @@
  * @file Instagram 関連 BFF API（`/api/instagram/media`, `/api/instagram/hashtags`）向けの Zod v4 スキーマ・クエリパーサー・UI 共有バリデーション。
  */
 import { z } from "zod";
-import { ApiValidationError } from "@/lib/http/errors";
-import { DEFAULT_HASHTAG_LIMIT, MAX_HASHTAG_LIMIT } from "@/lib/instagram/hashtag-service";
-import type { FeedFilter } from "@/lib/instagram/types";
+import { ApiValidationError } from "@/lib/http";
+import { DEFAULT_HASHTAG_LIMIT, MAX_HASHTAG_LIMIT } from "./hashtag-service";
+import type { FeedFilter } from "./types";
 
 /** フィード取得 API のデフォルト最大取得件数 */
 export const DEFAULT_MEDIA_MAX_COUNT = 200;

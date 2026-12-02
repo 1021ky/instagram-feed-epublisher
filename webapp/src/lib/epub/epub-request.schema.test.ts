@@ -7,7 +7,7 @@ import {
   parseEpubRequestPayload,
   validateChapterTitleTemplate,
   validateEpubTitle,
-} from "@/lib/epub/epub-request.schema";
+} from "./epub-request.schema";
 
 /** スキーマ検証テストで共通利用する有効な書籍メタデータフィクスチャ */
 const validMetadata = {
