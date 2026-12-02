@@ -1,73 +1,250 @@
 #!/usr/bin/env node
-import { execFileSync } from "node:child_process";
+/**
+ * @file Mermaid 図面（.mmd）の構文およびレンダリング検証スクリプト。
+ * Chrome / Chromium の検出や Puppeteer 起動に失敗した際は、
+ * インストール方法および PUPPETEER_EXECUTABLE_PATH の設定手順を日本語で案内します。
+ */
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "..");
 const webappDir = join(repoRoot, "webapp");
 
-// Candidate browser executable paths (Linux CI, macOS, custom env)
-const candidatePaths = [
-  process.env.PUPPETEER_EXECUTABLE_PATH,
+/** OS ごとの標準 Chrome / Chromium 実行ファイル候補パス一覧 */
+export const DEFAULT_BROWSER_CANDIDATE_PATHS = [
   "/usr/bin/google-chrome",
   "/usr/bin/chromium-browser",
   "/usr/bin/chromium",
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
 ];
 
-const executablePath = candidatePaths.find((p) => p && existsSync(p));
+/** Puppeteer / Chrome 起動失敗を示すエラー出力パターン一覧 */
+const BROWSER_LAUNCH_ERROR_PATTERNS = [
+  /could not find (?:chrome|chromium|chrome-headless-shell)/i,
+  /browser was not found at the configured executablepath/i,
+  /tried to find the browser at the configured path/i,
+  /failed to launch the browser process/i,
+  /unable to launch browser/i,
+  /an [`'"]?executablepath[`'"]? must be specified/i,
+  /puppeteer browsers install/i,
+  /no usable sandbox/i,
+  /error while loading shared libraries/i,
+  /spawn\b.*\b(?:enoent|eacces)/i,
+];
 
-// Puppeteer config with sandbox args for CI/Docker compatibility
-const tempConfigDir = join(tmpdir(), `mermaid-check-${Date.now()}`);
-mkdirSync(tempConfigDir, { recursive: true });
-const puppeteerConfigPath = join(tempConfigDir, "puppeteer-config.json");
-writeFileSync(
-  puppeteerConfigPath,
-  JSON.stringify({
-    args: ["--no-sandbox", "--disable-setuid-sandbox"],
-    ...(executablePath ? { executablePath } : {}),
-  }),
-);
+/** Mermaid 自体の構文エラーを示す出力パターン */
+const MERMAID_SYNTAX_ERROR_PATTERN = /parse error|syntax error/i;
 
-try {
-  let targetFiles = process.argv.slice(2);
+/**
+ * 現在のモジュールが CLI エントリポイントとして直接実行されたかを判定する。
+ * @returns 直接実行された場合は true
+ */
+function isMainModule() {
+  return process.argv[1] != null && import.meta.url === pathToFileURL(process.argv[1]).href;
+}
+
+/**
+ * 環境変数 PUPPETEER_EXECUTABLE_PATH または OS 標準パスからブラウザ実行ファイルを解決する。
+ * @param options 環境変数・候補パス・存在確認関数の差し替えオプション
+ * @returns 解決された実行ファイルパスと、無効な環境変数パス（該当する場合）
+ */
+export function resolveBrowserExecutablePath({
+  env = process.env,
+  candidatePaths = DEFAULT_BROWSER_CANDIDATE_PATHS,
+  existsSyncRef = existsSync,
+} = {}) {
+  const configuredPath = env.PUPPETEER_EXECUTABLE_PATH?.trim();
+
+  if (configuredPath) {
+    if (existsSyncRef(configuredPath)) {
+      return { executablePath: configuredPath, invalidEnvPath: null };
+    }
+    return { executablePath: null, invalidEnvPath: configuredPath };
+  }
+
+  const detectedPath = candidatePaths.find((path) => Boolean(path) && existsSyncRef(path)) ?? null;
+  return { executablePath: detectedPath, invalidEnvPath: null };
+}
+
+/**
+ * mmdc のエラー出力が Chrome / Chromium 未検出や Puppeteer 起動失敗によるものか判定する。
+ * @param outputText mmdc の標準出力・標準エラー・例外メッセージの結合文字列
+ * @returns ブラウザ未検出・起動失敗に該当する場合は true
+ */
+export function isPuppeteerBrowserLaunchError(outputText) {
+  if (typeof outputText !== "string" || outputText.length === 0) {
+    return false;
+  }
+  return BROWSER_LAUNCH_ERROR_PATTERNS.some((pattern) => pattern.test(outputText));
+}
+
+/**
+ * Chrome / Chromium 未検出・Puppeteer 起動失敗時の日本語エラー案内メッセージを生成する。
+ * @param options 失敗状況の詳細（無効な環境変数パス、検出されたパス）
+ * @returns 対処手順を含む日本語エラーメッセージ
+ */
+export function formatBrowserGuidanceMessage({
+  invalidEnvPath = null,
+  executablePath = null,
+} = {}) {
+  const headerLines = invalidEnvPath
+    ? [
+        "❌ 環境変数 PUPPETEER_EXECUTABLE_PATH に指定された Chrome / Chromium の実行ファイルが見つかりません:",
+        `   ${invalidEnvPath}`,
+        "",
+        "有効なブラウザ実行ファイルパスを指定するか、環境変数を解除してから再実行してください。",
+      ]
+    : [
+        "❌ Mermaid 図面の検証に必要な Chrome / Chromium が見つからないか、Puppeteer のブラウザ起動に失敗しました。",
+        ...(executablePath ? [`   検出されたブラウザパス: ${executablePath}`] : []),
+      ];
+
+  const guidanceLines = [
+    "",
+    "以下のいずれかの方法でブラウザを準備してください:",
+    "  1. OS に Google Chrome または Chromium をインストールする",
+    "     - macOS: brew install --cask google-chrome",
+    "     - Ubuntu / Debian: sudo apt-get update && sudo apt-get install -y chromium（または chromium-browser / Google Chrome）",
+    "  2. Puppeteer 用のブラウザをインストールする",
+    "     - pnpm dlx puppeteer browsers install chrome",
+    "     - （ヘッドレス専用の場合）pnpm dlx puppeteer browsers install chrome-headless-shell",
+    "  3. インストール済みブラウザのパスを環境変数 PUPPETEER_EXECUTABLE_PATH に指定して実行する",
+    "     - Linux 例: PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome pnpm check:mermaid",
+    '     - macOS 例: PUPPETEER_EXECUTABLE_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" pnpm check:mermaid',
+  ];
+
+  return [...headerLines, ...guidanceLines].join("\n");
+}
+
+/**
+ * 対象の Mermaid 図面ファイル群を mmdc で検証し、終了コードを返す。
+ * @param options CLI 引数・環境変数・外部コマンド実行の差し替えオプション
+ * @returns 終了コード（0: 成功、0 以外: 失敗）
+ */
+export function runCheckMermaid({
+  argv = process.argv.slice(2),
+  cwd = process.cwd(),
+  env = process.env,
+  candidatePaths = DEFAULT_BROWSER_CANDIDATE_PATHS,
+  existsSyncRef = existsSync,
+  spawnSyncRef = spawnSync,
+  consoleRef = console,
+  stdoutRef = process.stdout,
+  stderrRef = process.stderr,
+} = {}) {
+  const { executablePath, invalidEnvPath } = resolveBrowserExecutablePath({
+    env,
+    candidatePaths,
+    existsSyncRef,
+  });
+
+  if (invalidEnvPath) {
+    consoleRef.error(formatBrowserGuidanceMessage({ invalidEnvPath }));
+    return 1;
+  }
+
+  let targetFiles = [...argv];
 
   if (targetFiles.length === 0) {
     const designdocDir = join(repoRoot, "docs/designdoc");
-    if (existsSync(designdocDir)) {
+    if (existsSyncRef(designdocDir)) {
       targetFiles = readdirSync(designdocDir)
-        .filter((f) => f.endsWith(".mmd"))
-        .map((f) => join(designdocDir, f));
+        .filter((file) => file.endsWith(".mmd"))
+        .map((file) => join(designdocDir, file));
     }
   }
 
   if (targetFiles.length === 0) {
-    console.log("No .mmd files found to check.");
-    process.exit(0);
+    consoleRef.log("No .mmd files found to check.");
+    return 0;
   }
 
-  console.log(`Checking ${targetFiles.length} Mermaid diagram(s)...`);
+  // Puppeteer config with sandbox args for CI/Docker compatibility
+  const tempConfigDir = join(tmpdir(), `mermaid-check-${Date.now()}-${process.pid}`);
+  mkdirSync(tempConfigDir, { recursive: true });
+  const puppeteerConfigPath = join(tempConfigDir, "puppeteer-config.json");
+  writeFileSync(
+    puppeteerConfigPath,
+    JSON.stringify({
+      args: ["--no-sandbox", "--disable-setuid-sandbox"],
+      ...(executablePath ? { executablePath } : {}),
+    }),
+  );
 
-  for (const file of targetFiles) {
-    const absPath = resolve(process.cwd(), file);
-    const outPath = join(tempConfigDir, "temp-output.svg");
-    console.log(`  Validating: ${file}`);
-    execFileSync(
-      "pnpm",
-      ["--dir", webappDir, "exec", "mmdc", "-p", puppeteerConfigPath, "-i", absPath, "-o", outPath],
-      {
-        cwd: repoRoot,
-        stdio: "inherit",
-      },
-    );
-  }
-
-  console.log("✅ All Mermaid diagram(s) passed validation.");
-} finally {
   try {
-    rmSync(tempConfigDir, { recursive: true, force: true });
-  } catch {}
+    consoleRef.log(`Checking ${targetFiles.length} Mermaid diagram(s)...`);
+
+    for (const file of targetFiles) {
+      const absPath = resolve(cwd, file);
+      const outPath = join(tempConfigDir, "temp-output.svg");
+      consoleRef.log(`  Validating: ${file}`);
+
+      const result = spawnSyncRef(
+        "pnpm",
+        [
+          "--dir",
+          webappDir,
+          "exec",
+          "mmdc",
+          "-p",
+          puppeteerConfigPath,
+          "-i",
+          absPath,
+          "-o",
+          outPath,
+        ],
+        {
+          cwd: repoRoot,
+          env,
+          encoding: "utf8",
+        },
+      );
+
+      if (result.stdout) {
+        stdoutRef.write(result.stdout);
+      }
+      if (result.stderr) {
+        stderrRef.write(result.stderr);
+      }
+
+      if (result.error || result.status !== 0) {
+        const combinedOutput = [
+          result.stdout ?? "",
+          result.stderr ?? "",
+          result.error?.message ?? "",
+        ]
+          .filter(Boolean)
+          .join("\n");
+
+        const shouldShowBrowserGuidance =
+          isPuppeteerBrowserLaunchError(combinedOutput) ||
+          (!executablePath && !MERMAID_SYNTAX_ERROR_PATTERN.test(combinedOutput));
+
+        if (shouldShowBrowserGuidance) {
+          consoleRef.error(`\n${formatBrowserGuidanceMessage({ executablePath })}`);
+        } else {
+          consoleRef.error(`❌ Mermaid 図面の構文検証に失敗しました: ${file}`);
+        }
+
+        return typeof result.status === "number" && result.status !== 0 ? result.status : 1;
+      }
+    }
+
+    consoleRef.log("✅ All Mermaid diagram(s) passed validation.");
+    return 0;
+  } finally {
+    try {
+      rmSync(tempConfigDir, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
+if (isMainModule()) {
+  const exitCode = runCheckMermaid();
+  process.exit(exitCode);
 }

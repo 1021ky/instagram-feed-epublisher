@@ -1,5 +1,12 @@
 # Copilot Instructions
 
+## Verification gate & agent guidelines
+
+Before concluding any code, UI, API, configuration, or documentation change, follow the repository-wide guidelines and mandatory pre-completion verification gate (`pnpm verify`):
+
+- Repository agent guidelines: [`AGENTS.md`](../AGENTS.md)
+- Pre-completion verification gate SOP (`pnpm verify` checklist & Playwright E2E decision criteria): [`.agent/skills/verification-gate/SKILL.md`](../.agent/skills/verification-gate/SKILL.md)
+
 ## Logging policy
 
 We use LogTape + Winston for structured, multi-level logging. Refer to this policy whenever you add or adjust logs:

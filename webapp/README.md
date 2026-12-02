@@ -12,25 +12,26 @@ Next.js (App Router) + TypeScript + Better Auth を採用しています。
 
 すべてのコマンドは `webapp/` ディレクトリ内で実行します（プロジェクトルートからも `pnpm <コマンド>` で直接実行可能です）。
 
-| コマンド             | 説明                                                                         |
-| :------------------- | :--------------------------------------------------------------------------- |
-| `pnpm dev`           | 開発サーバー起動（ローカル HTTPS: `https://localhost:3000`）                 |
-| `pnpm clean`         | Next.js ビルドキャッシュ（`.next`）の削除                                    |
-| `pnpm build`         | Next.js 本番用ビルド                                                         |
-| `pnpm build:clean`   | ビルドキャッシュ削除後のクリーンビルド                                       |
-| `pnpm start`         | ビルド済みアプリケーションの起動                                             |
-| `pnpm lint`          | oxlint による静的解析                                                        |
-| `pnpm format`        | oxfmt によるコードフォーマット                                               |
-| `pnpm format:check`  | oxfmt によるフォーマットチェック                                             |
-| `pnpm test`          | 全テスト実行（Small → Medium → Large）                                       |
-| `pnpm test:small`    | Small テスト（Node / Vitest 単体・API・OpenAPI 契約テスト）                  |
-| `pnpm test:medium`   | Medium テスト（Vitest Browser Mode 実ブラウザ結合テスト）                    |
-| `pnpm test:large`    | Large テスト（Playwright フルスタック E2E テスト）                           |
-| `pnpm doc:apischema` | Zod v4 スキーマから `docs/openapi/` へ OpenAPI JSON / Redocly 静的 HTML 生成 |
-| `pnpm lint:openapi`  | Redocly CLI (`redocly lint`) による全 OpenAPI 3.1 仕様書の妥当性検証         |
-| `pnpm e2etest`       | Playwright によるフルスタック E2E テスト実行（`pnpm test:large` 相当）       |
-| `pnpm e2etest:ui`    | Playwright UI モードでのテスト実行                                           |
-| `pnpm e2etest:debug` | Playwright デバッグモードでのテスト実行                                      |
+| コマンド             | 説明                                                                                            |
+| :------------------- | :---------------------------------------------------------------------------------------------- |
+| `pnpm dev`           | 開発サーバー起動（ローカル HTTPS: `https://localhost:3000`）                                    |
+| `pnpm clean`         | Next.js ビルドキャッシュ（`.next` / `.next-e2e`）の削除                                         |
+| `pnpm build`         | Next.js 本番用ビルド                                                                            |
+| `pnpm build:clean`   | ビルドキャッシュ削除後のクリーンビルド                                                          |
+| `pnpm start`         | ビルド済みアプリケーションの起動                                                                |
+| `pnpm lint`          | oxlint による静的解析（ルートでは `pnpm lint:code` で単独実行、`pnpm lint` で全種別 Lint 実行） |
+| `pnpm typecheck`     | `next typegen && tsc --noEmit` による型チェック                                                 |
+| `pnpm format`        | oxfmt によるコードフォーマット                                                                  |
+| `pnpm format:check`  | oxfmt によるフォーマットチェック                                                                |
+| `pnpm test`          | 全テスト実行（Small → Medium → Large）                                                          |
+| `pnpm test:small`    | Small テスト（Node / Vitest 単体・API・OpenAPI 契約テスト）                                     |
+| `pnpm test:medium`   | Medium テスト（Vitest Browser Mode 実ブラウザ結合テスト）                                       |
+| `pnpm test:large`    | Large テスト（Playwright フルスタック E2E テスト）                                              |
+| `pnpm doc:apischema` | Zod v4 スキーマから `docs/openapi/` へ OpenAPI JSON / Redocly 静的 HTML 生成                    |
+| `pnpm lint:openapi`  | Redocly CLI (`redocly lint`) による全 OpenAPI 3.1 仕様書の妥当性検証                            |
+| `pnpm e2etest`       | Playwright によるフルスタック E2E テスト実行（`pnpm test:large` 相当）                          |
+| `pnpm e2etest:ui`    | Playwright UI モードでのテスト実行                                                              |
+| `pnpm e2etest:debug` | Playwright デバッグモードでのテスト実行                                                         |
 
 ---
 
@@ -85,5 +86,7 @@ webapp/
 - インタラクティブ UI モード: `pnpm e2etest:ui`
 - レポート出力付き実行（サーバーを常駐させず `webapp/playwright-report/` 配下に `index.html`・`summary.md`・`results.json`・動画・スクリーンショットを静的出力して終了）: `pnpm e2etest:report`
 - デフォルトの E2E `baseURL`: `http://localhost:3100`（ローカル開発用の `https://localhost:3000` とポート競合しない独立プロセスで自動起動）
+- ビルド出力先（`distDir`）の分離: E2E 用 `next dev` は `NEXT_DIST_DIR=".next-e2e"` で起動するため、`pnpm dev`（`.next`）を起動したままでも `.next/dev` ロック競合や `stale` キャッシュ汚染なしで E2E を実行できます（`pnpm clean` で `.next` / `.next-e2e` の両方を削除可能）。
 - 外部通信の安全性: `docs/openapi/instagram-graph-api.openapi.yaml` に準拠したローカルモックサーバー（`127.0.0.1:4010`）が自動起動し、本番 Instagram API へ一切アクセスせずに OAuth ログイン〜BFF API〜UI 操作を一気通貫で検証します。
-- コード品質ガード: `webapp/e2e/AGENTS.md` および `scripts/oxlint-plugin-playwright.mjs` により、POM 構造・User-Facing ロケータ・Web-First Assertions が `pnpm lint` で機械的に強制されます。
+- コード品質ガード: `webapp/e2e/AGENTS.md` および `scripts/oxlint-plugin-playwright.mjs` により、POM 構造・User-Facing ロケータ・Web-First Assertions が `pnpm lint:code`（およびルート `pnpm lint` / `pnpm verify`）で機械的に強制されます。
+- 完了前検証ゲート: リポジトリルートの `pnpm verify` および [`.agent/skills/verification-gate/SKILL.md`](../.agent/skills/verification-gate/SKILL.md) により、変更完了前の全検証と E2E 追加・更新判断を標準化しています。
