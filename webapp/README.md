@@ -39,10 +39,11 @@ Next.js (App Router) + TypeScript + Better Auth を採用しています。
 ```text
 webapp/
 ├── app/                  # Next.js App Router
-│   ├── api/              # API Route Handlers
-│   │   ├── auth/         # Better Auth 認証エンドポイント
-│   │   ├── epub/         # EPUB 生成 API
-│   │   └── instagram/    # Instagram Graph API プロキシ
+│   ├── api/              # API エンドポイント（リクエスト受付・検証とレスポンス返却がメインで詳細な処理は src/lib）
+│   │   ├── auth/         # 認証エンドポイント
+│   │   ├── epub/         # EPUB 生成 API (`/api/epub`, `/api/epub/demo`)
+│   │   ├── instagram/    # Instagram フィード・ハッシュタグ候補 API
+│   │   └── user/         # 退会・セッション破棄 API (`/api/user/delete`)
 │   ├── data-deletion/    # Meta 審査向けデータ削除手順ページ
 │   ├── layout.tsx        # ルートレイアウト
 │   ├── privacy/          # Meta 審査向けプライバシーポリシーページ
@@ -54,19 +55,23 @@ webapp/
 │   └── pages/            # Page Object Model クラス群
 ├── scripts/              # 開発サーバー・OpenAPI モック/仕様書生成・Oxlint プラグイン
 └── src/
+    ├── __fixtures__/     # テスト用共通フィクスチャ（EPUB ZIP 検証ヘルパー・サンプル画像）
     ├── components/       # ドメイン非依存の共通 UI コンポーネント (Atomic Design)
-    │   ├── atoms/        # 最小単位 UI 要素 (ActionButton, FilterChip, IconButton, InlineLoadingStatus, InstagramBrandIcon, SelectionCheckbox)
-    │   ├── molecules/    # 単一責務の複合パーツ (AlertBanner, InAppBrowserAlert, ModalDialog, SegmentedControl, StatusBanner, StepCardHeader)
-    │   └── organisms/    # ページ横断のレイアウトブロック (Navbar, StickyActionBar, SiteFooter, LegalPage)
+    │   ├── atoms/        # 最小単位の汎用 UI 要素（例: ActionButton, FormInput, FieldErrorMessage 等）
+    │   ├── molecules/    # 単一責務の複合 UI パーツ（例: AlertBanner, ModalDialog, SegmentedControl 等）
+    │   └── organisms/    # ページ横断のレイアウトブロック（例: Navbar, SiteFooter, LegalPage 等）
     ├── features/         # 機能ドメイン垂直スライス (Feature-First: model/・ui/・index.ts)
     │   ├── auth/         # 認証・デモ遷移・ログアウト通知・退会モーダル
     │   ├── feed-filter/  # Step 1: フィード絞り込み・ハッシュタグ候補・期間プリセット
     │   ├── feed/         # Step 2: 投稿確認・カルーセル個別選択・並び替え
     │   └── epub-export/  # Step 3: EPUB 装丁設定・表紙テーマ・生成実行・書き出しモーダル
-    ├── lib/              # 共通ライブラリ・ロジック
-    │   ├── auth/         # Better Auth 設定・セッションサービス
-    │   ├── epub/         # EPUB ビルダー・レンダラー・Zod v4 スキーマ・生成サービス
-    │   └── instagram/    # Instagram Graph API クライアント
+    ├── lib/              # 共通ライブラリ・ビジネスロジック
+    │   ├── auth/         # 認証セッション管理・退会処理
+    │   ├── client/       # フロントエンド向け API クライアント
+    │   ├── epub/         # EPUB 生成・組版・表紙レンダリング
+    │   ├── http/         # API 共通エラー定義・HTTP エラーレスポンス変換
+    │   ├── instagram/    # Instagram Graph API 連携・投稿絞り込み・ハッシュタグ集計
+    │   └── env.ts        # 環境変数の検証・読み込み
     └── types/            # UI・ドメイン共通型定義 (ui.ts 等)
 ```
 

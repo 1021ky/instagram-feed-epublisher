@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { ChevronUp, Filter, Loader2 } from "lucide-react";
 import { ActionButton } from "@/components/atoms";
 import { AlertBanner, StepCardHeader } from "@/components/molecules";
+import { validateFeedFilter } from "@/lib/instagram/instagram-api.schema";
 import type { FeedFilterOptions, HashtagSuggestion } from "@/types/ui";
 import {
   calculatePresetDates,
@@ -86,6 +87,11 @@ export function FeedFilterStep({
     [filter, activePreset, fetchedCount],
   );
 
+  const filterValidationError = useMemo(
+    () => (isDemoMode ? null : validateFeedFilter(filter)),
+    [filter, isDemoMode],
+  );
+
   const handlePresetSelect = (preset: SelectableDatePreset) => {
     const dates = calculatePresetDates(preset);
     onFilterChange({
@@ -138,7 +144,7 @@ export function FeedFilterStep({
             handleDemoBlocked();
             return;
           }
-          if (!isLoading && !disabled) {
+          if (!isLoading && !disabled && !filterValidationError) {
             void onSubmit();
           }
         }}
@@ -177,6 +183,7 @@ export function FeedFilterStep({
           }
           isDemoMode={isDemoMode}
           onDemoBlocked={handleDemoBlocked}
+          errorMessage={filterValidationError}
         />
 
         {error && <AlertBanner message={error} />}
@@ -186,7 +193,7 @@ export function FeedFilterStep({
           variant="primary"
           fullWidth
           isLoading={isLoading}
-          disabled={!isDemoMode && disabled}
+          disabled={!isDemoMode && (disabled || Boolean(filterValidationError))}
           onClick={isDemoMode ? handleDemoBlocked : undefined}
           className="min-h-[48px] py-3"
         >

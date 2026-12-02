@@ -4,14 +4,26 @@
 import { z } from "zod";
 import { COVER_THEMES, DEFAULT_COVER_THEME_ID } from "@/lib/epub/themes";
 import type { CoverThemeId, EpubMetadata, EpubSortOrder } from "@/lib/epub/types";
+import { ApiValidationError } from "@/lib/http/errors";
+import {
+  InstagramMediaItemSchema,
+  IsoDateStringSchema,
+  MAX_MEDIA_MAX_COUNT,
+  SortOrderSchema as EpubSortOrderSchema,
+} from "@/lib/instagram/instagram-api.schema";
 import type { FeedFilter, InstagramMedia } from "@/lib/instagram/types";
+
+export { EpubSortOrderSchema };
 
 const coverThemeIds = COVER_THEMES.map((theme) => theme.id) as [CoverThemeId, ...CoverThemeId[]];
 
 /**
  * EPUB生成リクエストの入力検証・制約違反を表す境界エラー。
  */
-export class EpubRequestValidationError extends Error {
+export class EpubRequestValidationError extends ApiValidationError {
+  /**
+   * EPUB リクエスト検証エラーのメッセージを指定してインスタンスを生成する。
+   */
   constructor(message: string) {
     super(message);
     this.name = "EpubRequestValidationError";
@@ -31,18 +43,19 @@ export const CoverThemeIdSchema = z
     example: DEFAULT_COVER_THEME_ID,
   });
 
+const EPUB_MAX_COUNT_ERROR = `filter.maxCount は 1 以上 ${MAX_MEDIA_MAX_COUNT} 以下の整数で指定してください`;
+const SELECTED_MEDIA_IDS_ERROR = "selectedMediaIds は文字列配列で指定してください";
+const EXCLUDED_MEDIA_IDS_ERROR = "excludedMediaIds は文字列配列で指定してください";
+
 /**
- * 投稿並び順の Zod スキーマ。
+ * EPUB リクエスト内の日付文字列（未指定・空文字は未設定扱い、非空時は YYYY-MM-DD の実在暦日）を検証するスキーマ。
  */
-export const EpubSortOrderSchema = z
-  .enum(["asc", "desc"], {
-    error: "sortOrder の値が不正です",
+const OptionalEpubDateStringSchema = z
+  .string()
+  .refine((value) => value === "" || IsoDateStringSchema.safeParse(value).success, {
+    message: "日付は YYYY-MM-DD 形式の有効な日付で指定してください",
   })
-  .meta({
-    id: "EpubSortOrder",
-    description: "EPUB内の投稿並び順（asc: 古い順 / desc: 新しい順）",
-    example: "desc",
-  });
+  .optional();
 
 /**
  * フィード絞り込み条件の Zod スキーマ。
@@ -53,23 +66,32 @@ export const EpubFilterSchema = z
       description: "絞り込み対象のハッシュタグ（先頭 # 任意）",
       example: "100日チャレンジ",
     }),
-    startDate: z.string().optional().meta({
+    startDate: OptionalEpubDateStringSchema.meta({
       description: "取得開始日（YYYY-MM-DD）",
       example: "2026-09-01",
     }),
-    endDate: z.string().optional().meta({
+    endDate: OptionalEpubDateStringSchema.meta({
       description: "取得終了日（YYYY-MM-DD）",
       example: "2026-10-20",
     }),
     maxCount: z
-      .number({ error: "filter.maxCount は 1 以上の数値で指定してください" })
-      .finite("filter.maxCount は 1 以上の数値で指定してください")
-      .positive("filter.maxCount は 1 以上の数値で指定してください")
+      .int({ error: EPUB_MAX_COUNT_ERROR })
+      .min(1, EPUB_MAX_COUNT_ERROR)
+      .max(MAX_MEDIA_MAX_COUNT, EPUB_MAX_COUNT_ERROR)
       .meta({
-        description: "収録する最大投稿件数（1以上）",
+        description: `収録する最大投稿件数（1〜${MAX_MEDIA_MAX_COUNT}の整数）`,
         example: 200,
       }),
     sortOrder: EpubSortOrderSchema.optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.startDate && val.endDate && val.startDate > val.endDate) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["startDate"],
+        message: "開始日は終了日以前の日付を指定してください",
+      });
+    }
   })
   .meta({
     id: "EpubFeedFilter",
@@ -133,33 +155,6 @@ export const EpubMetadataSchema = z
     description: "EPUB書籍のメタデータ設定",
   });
 
-const InstagramMediaChildSchema = z.object({
-  id: z.string().min(1),
-  media_type: z.enum(["IMAGE", "VIDEO"]),
-  media_url: z.string().optional(),
-  thumbnail_url: z.string().optional(),
-});
-
-const InstagramMediaItemSchema = z
-  .object({
-    id: z.string().min(1),
-    caption: z.string().optional(),
-    media_type: z.enum(["IMAGE", "VIDEO", "CAROUSEL_ALBUM"]).optional(),
-    media_url: z.string().optional(),
-    thumbnail_url: z.string().optional(),
-    permalink: z.string().min(1),
-    timestamp: z.string().min(1),
-    children: z
-      .object({
-        data: z.array(InstagramMediaChildSchema),
-      })
-      .optional(),
-  })
-  .meta({
-    id: "EpubDemoMediaItem",
-    description: "デモ用EPUB生成リクエストに含まれる投稿データ",
-  });
-
 const BaseEpubRequestFields = {
   filter: EpubFilterSchema,
   metadata: EpubMetadataSchema,
@@ -177,13 +172,13 @@ export const EpubRequestBodySchema = z
   .object({
     ...BaseEpubRequestFields,
     selectedMediaIds: z
-      .array(z.string(), { error: "selectedMediaIds は文字列配列で指定してください" })
+      .array(z.string({ error: SELECTED_MEDIA_IDS_ERROR }), { error: SELECTED_MEDIA_IDS_ERROR })
       .nullish()
       .meta({
         description: "収録対象として明示選択された投稿ID一覧（excludedMediaIds と併用不可）",
       }),
     excludedMediaIds: z
-      .array(z.string(), { error: "excludedMediaIds は文字列配列で指定してください" })
+      .array(z.string({ error: EXCLUDED_MEDIA_IDS_ERROR }), { error: EXCLUDED_MEDIA_IDS_ERROR })
       .nullish()
       .meta({
         description: "除外対象として指定された投稿ID一覧（selectedMediaIds と併用不可）",
@@ -218,23 +213,18 @@ export const EpubDemoRequestBodySchema = z
   });
 
 /**
- * EPUB生成API共通のエラーレスポンス Zod スキーマ。
+ * `POST /api/epub` リクエストボディの入力型。
  */
-export const EpubErrorResponseSchema = z
-  .object({
-    error: z.string().min(1).meta({
-      description: "利用者向けエラーメッセージ",
-      example: "投稿が見つかりません。フィルター条件を確認してください。",
-    }),
-  })
-  .meta({
-    id: "EpubErrorResponse",
-    description: "EPUB生成APIのエラーレスポンス",
-  });
-
 export type EpubRequestBody = z.input<typeof EpubRequestBodySchema>;
+
+/**
+ * `POST /api/epub/demo` リクエストボディの入力型。
+ */
 export type EpubDemoRequestBody = z.input<typeof EpubDemoRequestBodySchema>;
 
+/**
+ * 検証・正規化済みの `POST /api/epub` リクエストデータ型。
+ */
 export type NormalizedEpubRequest = {
   filter: FeedFilter;
   metadata: EpubMetadata;
@@ -245,6 +235,9 @@ export type NormalizedEpubRequest = {
   selectedCarouselChildren?: Record<string, string[]>;
 };
 
+/**
+ * 検証・正規化済みの `POST /api/epub/demo` リクエストデータ型。
+ */
 export type NormalizedEpubDemoRequest = Omit<
   NormalizedEpubRequest,
   "selectedMediaIds" | "excludedMediaIds"
@@ -264,10 +257,16 @@ export function validateEpubTitle(title: string): string | null {
   return result.error.issues[0]?.message ?? "書籍タイトルを入力してください";
 }
 
+/**
+ * 空文字を `undefined` に正規化し、非空文字列のみをそのまま返す。
+ */
 function optionalNonEmptyString(value?: string): string | undefined {
   return value && value.length > 0 ? value : undefined;
 }
 
+/**
+ * 文字列配列を重複排除し、空配列または未指定の場合は `undefined` を返す。
+ */
 function normalizeStringArray(value?: string[] | null): string[] | undefined {
   if (!value || value.length === 0) {
     return undefined;
@@ -276,6 +275,9 @@ function normalizeStringArray(value?: string[] | null): string[] | undefined {
   return deduplicated.length > 0 ? deduplicated : undefined;
 }
 
+/**
+ * カルーセル子メディア選択マップの各配列を重複排除し、空マップ時は `undefined` を返す。
+ */
 function normalizeCarouselSelection(
   value?: Record<string, string[]> | null,
 ): Record<string, string[]> | undefined {
@@ -289,6 +291,9 @@ function normalizeCarouselSelection(
   return Object.keys(record).length > 0 ? record : undefined;
 }
 
+/**
+ * 通常・デモ EPUB リクエスト共通のフィルター・メタデータ・表紙テーマ・並び順を正規化する。
+ */
 function normalizeCommonFields(
   parsed: z.output<typeof EpubRequestBodySchema> | z.output<typeof EpubDemoRequestBodySchema>,
 ) {
@@ -319,6 +324,9 @@ function normalizeCommonFields(
   };
 }
 
+/**
+ * Zod バリデーション失敗時の先頭 issue から利用者向けエラーメッセージを抽出する。
+ */
 function formatZodIssueMessage(error: z.ZodError): string {
   const firstIssue = error.issues[0];
   if (!firstIssue) {

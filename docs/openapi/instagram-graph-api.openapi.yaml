@@ -1,8 +1,8 @@
 openapi: "3.1.0"
 info:
-  title: "Instagram Graph API & BFF Contract Specification"
+  title: "Meta (Instagram) Graph API External Contract Specification"
   version: "1.0.0"
-  description: "Contract specification for Meta (Instagram) OAuth / Graph API endpoints consumed by instagram-feed-epublisher and the internal Next.js BFF hashtag suggestions endpoint."
+  description: "Contract specification for external Meta (Instagram) OAuth and Graph API endpoints consumed by instagram-feed-epublisher and emulated by the local E2E mock server."
 servers:
   - url: "https://graph.instagram.com"
     description: "Production Meta (Instagram) Graph API"
@@ -190,40 +190,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GraphErrorResponse"
-  /api/instagram/hashtags:
-    get:
-      operationId: listHashtagSuggestions
-      summary: "Internal Next.js BFF endpoint returning aggregated hashtag suggestions from recent posts"
-      security:
-        - sessionCookie: []
-      parameters:
-        - name: limit
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 50
-            default: 20
-      responses:
-        "200":
-          description: "Aggregated hashtag suggestions"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/HashtagSuggestionsResponse"
-        "401":
-          description: "Unauthenticated or expired token"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BffErrorResponse"
-        "502":
-          description: "Upstream Graph API error"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BffErrorResponse"
 components:
   securitySchemes:
     instagramAccessToken:
@@ -231,11 +197,6 @@ components:
       in: query
       name: access_token
       description: "Instagram Graph API OAuth access token"
-    sessionCookie:
-      type: apiKey
-      in: cookie
-      name: better-auth.session_token
-      description: "Better Auth session cookie"
   schemas:
     OAuthShortTokenResponse:
       type: object
@@ -401,43 +362,3 @@ components:
       properties:
         error:
           $ref: "#/components/schemas/MetaGraphErrorDetail"
-    HashtagSuggestion:
-      type: object
-      additionalProperties: false
-      required:
-        - tag
-        - count
-        - lastUsedAt
-      properties:
-        tag:
-          type: string
-          minLength: 1
-        count:
-          type: integer
-          minimum: 1
-        lastUsedAt:
-          type: string
-          format: date-time
-    HashtagSuggestionsResponse:
-      type: object
-      additionalProperties: false
-      required:
-        - hashtags
-        - scannedPosts
-      properties:
-        hashtags:
-          type: array
-          items:
-            $ref: "#/components/schemas/HashtagSuggestion"
-        scannedPosts:
-          type: integer
-          minimum: 0
-    BffErrorResponse:
-      type: object
-      additionalProperties: false
-      required:
-        - error
-      properties:
-        error:
-          type: string
-          minLength: 1

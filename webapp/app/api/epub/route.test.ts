@@ -20,8 +20,14 @@ vi.mock("@/lib/instagram/graph-client", async (importOriginal) => {
 });
 
 import { POST } from "./route";
+import { assertValidOpenApiSchema } from "../../../scripts/openapi-contract.mjs";
+import { buildBffOpenApiDocument } from "../../../scripts/openapi/bff-document";
 import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
+import { ApiUnauthorizedError } from "@/lib/http/errors";
 import { fetchGraphMedia, InstagramGraphApiError } from "@/lib/instagram/graph-client";
+
+/** BFF OpenAPI 3.1 契約検証に用いるドキュメント */
+const bffSpec = buildBffOpenApiDocument();
 
 /** 元の fetch 実装（テスト後に確実に復元する） */
 const originalFetch = globalThis.fetch;
@@ -224,7 +230,9 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     );
 
     expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({ error: expectedError });
+    const responseBody = await response.json();
+    assertValidOpenApiSchema(bffSpec, "BffErrorResponse", responseBody);
+    expect(responseBody).toEqual({ error: expectedError });
     expect(fetchGraphMedia).not.toHaveBeenCalled();
   });
 
@@ -240,6 +248,7 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     );
 
     expect(response.status).toBe(400);
+    assertValidOpenApiSchema(bffSpec, "BffErrorResponse", await response.json());
     expect(fetchGraphMedia).not.toHaveBeenCalled();
   });
 
@@ -356,23 +365,39 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     expect(globalThis.fetch).not.toHaveBeenCalledWith("https://cdn.example.com/c2.jpg");
   });
 
-  it("未ログイン時は HTTP 401 を返す", async () => {
-    vi.mocked(resolveInstagramAccessToken).mockRejectedValueOnce(new Error("未ログインです"));
+  it.each([
+    {
+      label: "未ログイン (ApiUnauthorizedError)",
+      error: new ApiUnauthorizedError("未ログインです"),
+      expectedError: "未ログインです",
+    },
+    {
+      label: "アクセストークン欠落 (ApiUnauthorizedError)",
+      error: new ApiUnauthorizedError("Instagram access token not found in session"),
+      expectedError: "Instagram access token not found in session",
+    },
+  ])(
+    "認証エラー ($label) 時は HTTP 401 と BffErrorResponse を返す",
+    async ({ error, expectedError }) => {
+      vi.mocked(resolveInstagramAccessToken).mockRejectedValueOnce(error);
 
-    const response = await POST(
-      new Request("http://localhost/api/epub", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          filter: { maxCount: 10 },
-          metadata: { title: "My Book" },
+      const response = await POST(
+        new Request("http://localhost/api/epub", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filter: { maxCount: 10 },
+            metadata: { title: "My Book" },
+          }),
         }),
-      }),
-    );
+      );
 
-    expect(response.status).toBe(401);
-    await expect(response.json()).resolves.toEqual({ error: "未ログインです" });
-  });
+      expect(response.status).toBe(401);
+      const body = await response.json();
+      assertValidOpenApiSchema(bffSpec, "BffErrorResponse", body);
+      expect(body).toEqual({ error: expectedError });
+    },
+  );
 
   it.each([
     { label: "認証失効 (auth)", kind: "auth" as const, upstreamStatus: 400, expectedStatus: 401 },
@@ -417,11 +442,13 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
       );
 
       expect(response.status).toBe(expectedStatus);
-      await expect(response.json()).resolves.toEqual({ error: `Graph failure: ${kind}` });
+      const body = await response.json();
+      assertValidOpenApiSchema(bffSpec, "BffErrorResponse", body);
+      expect(body).toEqual({ error: `Graph failure: ${kind}` });
     },
   );
 
-  it("画像取得などの予期せぬエラーでは HTTP 500 を返す", async () => {
+  it("画像取得などの予期せぬエラーでは HTTP 500 と BffErrorResponse を返す", async () => {
     globalThis.fetch = vi.fn().mockRejectedValueOnce(new Error("CDN connection reset"));
 
     const response = await POST(
@@ -436,6 +463,8 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     );
 
     expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toEqual({ error: "CDN connection reset" });
+    const body = await response.json();
+    assertValidOpenApiSchema(bffSpec, "BffErrorResponse", body);
+    expect(body).toEqual({ error: "CDN connection reset" });
   });
 });

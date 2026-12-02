@@ -7,9 +7,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
+import { sampleDemoFeedData } from "@/lib/demo/sampleData";
 import {
+  generateDemoEpub,
   generateFeedEpub,
   renderEpubToBuffer,
+  resolveAllowedDemoItems,
   selectMediaItems,
 } from "@/lib/epub/epub-generation-service";
 import { EpubRequestValidationError } from "@/lib/epub/epub-request.schema";
@@ -222,5 +225,88 @@ describe("フィードEPUB生成オーケストレーション (generateFeedEpub
     const entries = readEpubEntries(buffer);
     expect(entries.has("OEBPS/2.xhtml")).toBe(true);
     expect(entries.has("OEBPS/1.xhtml")).toBe(false);
+  });
+});
+
+describe("デモ用EPUB生成サービス (resolveAllowedDemoItems / generateDemoEpub)", () => {
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it("同梱サンプルと一致するデモ投稿のみを正本データとして許可すること", () => {
+    const allowed = resolveAllowedDemoItems(sampleDemoFeedData.posts.slice(0, 2));
+    expect(allowed).toEqual(sampleDemoFeedData.posts.slice(0, 2));
+  });
+
+  it.each([
+    {
+      label: "存在しない ID",
+      item: {
+        ...sampleDemoFeedData.posts[0],
+        id: "unknown-demo-id",
+      },
+    },
+    {
+      label: "media_url の改ざん",
+      item: {
+        ...sampleDemoFeedData.posts[0],
+        media_url: "https://evil.example.com/fake.jpg",
+      },
+    },
+    {
+      label: "caption の改ざん",
+      item: {
+        ...sampleDemoFeedData.posts[0],
+        caption: "改ざんされたキャプション",
+      },
+    },
+  ])("不正なデモデータ ($label) で EpubRequestValidationError を送出すること", ({ item }) => {
+    expect(() => resolveAllowedDemoItems([item])).toThrow(EpubRequestValidationError);
+    expect(() => resolveAllowedDemoItems([item])).toThrow("許可されていないデモデータです。");
+  });
+
+  it("generateDemoEpub が許可済みデモ投稿から有効な EPUB Buffer と収録件数を返すこと", async () => {
+    const { buffer, itemCount } = await generateDemoEpub({
+      filter: { maxCount: 2 },
+      items: sampleDemoFeedData.posts.slice(0, 2),
+      metadata: {
+        title: "Demo Service Book",
+        author: "@demo",
+        contact: "",
+        instagramUrl: "https://instagram.com/demo",
+        coverTheme: "purple",
+      },
+      coverTheme: "purple",
+      sortOrder: "asc",
+    });
+
+    expect(itemCount).toBe(2);
+    const entries = readEpubEntries(buffer);
+    expect(entries.get("mimetype")?.toString("utf8")).toBe("application/epub+zip");
+    expect(entries.has("OEBPS/demo-001.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-002.xhtml")).toBe(true);
+  });
+
+  it("generateDemoEpub が絞り込み結果 0 件時に EpubRequestValidationError を送出すること", async () => {
+    const fetchSpy = vi.fn();
+    globalThis.fetch = fetchSpy;
+
+    await expect(
+      generateDemoEpub({
+        filter: { hashtag: "#nonexistent-demo-tag", maxCount: 10 },
+        metadata: {
+          title: "Demo Book",
+          author: "",
+          contact: "",
+          instagramUrl: "",
+          coverTheme: "navy",
+        },
+        coverTheme: "navy",
+        sortOrder: "desc",
+      }),
+    ).rejects.toThrow(EpubRequestValidationError);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
