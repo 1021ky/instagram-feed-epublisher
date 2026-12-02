@@ -26,7 +26,7 @@ const sensitiveParams = new Set([
 const sanitizeParams = (url: URL) => {
   const result: Record<string, string> = {};
   url.searchParams.forEach((value, key) => {
-    if (sensitiveParams.has(key)) {
+    if (sensitiveParams.has(key.toLowerCase())) {
       result[key] = `***(${value.length})`;
     } else {
       result[key] = value;

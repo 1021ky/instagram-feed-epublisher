@@ -156,6 +156,190 @@ describe("サーバー構造化ロガー (logger)", () => {
       });
     });
 
+    it.each([
+      {
+        label: "フォーマット指定子 (%d / %s / %%)",
+        method: "fatal" as const,
+        expectedSeverity: "CRITICAL",
+        message: "進捗 %d%% / 対象 %s の処理が停止しました",
+      },
+      {
+        label: "パーセントエンコード URL (%c3 / %d0 / %f0)",
+        method: "error" as const,
+        expectedSeverity: "ERROR",
+        message: "画像取得失敗: https://cdn.example.com/tag/%c3%a9/%d0%9f/%f0%9f%93%b7",
+      },
+    ])(
+      "本文に $label を含む場合でもメタデータ欠落や本文改変なく severity・category・メタデータを保持すること",
+      async ({ method, expectedSeverity, message }) => {
+        await withTempLogDir(async (logDir) => {
+          const memoryStdout = createMemoryStdout();
+          const configured = configureServerLogger(
+            { NODE_ENV: "production", LOG_LEVEL: "trace" },
+            { stdout: memoryStdout.stream, logDir },
+          );
+
+          try {
+            const logger = getLogger("instagram.media-fetcher");
+            logger[method](message, { mediaId: "media-42", retryCount: 2 });
+          } finally {
+            await configured.close();
+          }
+
+          const lines = memoryStdout.getLines();
+          expect(lines).toHaveLength(1);
+
+          const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+          expect(parsed.severity).toBe(expectedSeverity);
+          expect(parsed.category).toBe("instagram.media-fetcher");
+          expect(parsed.message).toBe(message);
+          expect(parsed.mediaId).toBe("media-42");
+          expect(parsed.retryCount).toBe(2);
+        });
+      },
+    );
+
+    it("予約キー (message / severity / category / timestamp / level) を含むメタデータでもトップレベル項目を上書きせず退避保持すること", async () => {
+      await withTempLogDir(async (logDir) => {
+        const memoryStdout = createMemoryStdout();
+        const configured = configureServerLogger(
+          { NODE_ENV: "production", LOG_LEVEL: "info" },
+          { stdout: memoryStdout.stream, logDir },
+        );
+
+        try {
+          const logger = getLogger("api.epub");
+          logger.error("EPUB 生成エラー", {
+            message: "caller-message",
+            severity: "DEBUG",
+            category: "fake.category",
+            timestamp: "2000-01-01T00:00:00.000Z",
+            level: "silly",
+            requestId: "req-999",
+          });
+        } finally {
+          await configured.close();
+        }
+
+        const lines = memoryStdout.getLines();
+        expect(lines).toHaveLength(1);
+
+        const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+        expect(parsed.severity).toBe("ERROR");
+        expect(parsed.category).toBe("api.epub");
+        expect(parsed.message).toBe("EPUB 生成エラー");
+        expect(parsed.timestamp).not.toBe("2000-01-01T00:00:00.000Z");
+        expect(Number.isNaN(Date.parse(String(parsed.timestamp)))).toBe(false);
+        expect(parsed.requestId).toBe("req-999");
+        expect(parsed.meta).toEqual({
+          message: "caller-message",
+          severity: "DEBUG",
+          category: "fake.category",
+          timestamp: "2000-01-01T00:00:00.000Z",
+          level: "silly",
+        });
+      });
+    });
+
+    it("Date・URL・RegExp・Set・Map および Error の cause・循環 cause・独自列挙プロパティを JSON へ安全に展開すること", async () => {
+      await withTempLogDir(async (logDir) => {
+        const memoryStdout = createMemoryStdout();
+        const configured = configureServerLogger(
+          { NODE_ENV: "production", LOG_LEVEL: "info" },
+          { stdout: memoryStdout.stream, logDir },
+        );
+
+        /** 独自列挙プロパティを持つカスタム例外を再現するためのヘルパー */
+        class UpstreamApiError extends Error {
+          readonly status: number;
+          readonly code: number;
+          readonly subcode: number;
+          readonly recommendedHttpStatus: number;
+
+          constructor(message: string, options?: { cause?: unknown }) {
+            super(message, options);
+            this.name = "UpstreamApiError";
+            this.status = 429;
+            this.code = 4;
+            this.subcode = 100;
+            this.recommendedHttpStatus = 429;
+          }
+        }
+
+        const rootCause = new Error("socket hang up") as Error & {
+          code?: string;
+          syscall?: string;
+        };
+        rootCause.code = "ECONNRESET";
+        rootCause.syscall = "read";
+        const upstreamError = new UpstreamApiError("rate limit exceeded", { cause: rootCause });
+
+        const circularErrorA = new Error("cycle A") as Error & { cause?: unknown };
+        const circularErrorB = new Error("cycle B", { cause: circularErrorA });
+        circularErrorA.cause = circularErrorB;
+
+        try {
+          const logger = getLogger("instagram.meta-api-client");
+          logger.error("メタデータ展開確認", {
+            validDate: new Date("2026-12-02T12:34:56.789Z"),
+            invalidDate: new Date("invalid-date"),
+            endpoint: new URL("https://graph.instagram.com/v21.0/me/media?limit=20"),
+            pattern: /^#[a-z0-9_]+$/i,
+            tags: new Set(["京都カフェ", "写真集"]),
+            headers: new Map<string, unknown>([
+              ["x-ratelimit-remaining", 0],
+              ["retry-after", 60],
+            ]),
+            upstreamError,
+            circularError: circularErrorA,
+          });
+        } finally {
+          await configured.close();
+        }
+
+        const lines = memoryStdout.getLines();
+        expect(lines).toHaveLength(1);
+
+        const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+        expect(parsed.validDate).toBe("2026-12-02T12:34:56.789Z");
+        expect(parsed.invalidDate).toBeNull();
+        expect(parsed.endpoint).toBe("https://graph.instagram.com/v21.0/me/media?limit=20");
+        expect(parsed.pattern).toBe("/^#[a-z0-9_]+$/i");
+        expect(parsed.tags).toEqual(["京都カフェ", "写真集"]);
+        expect(parsed.headers).toEqual({
+          "x-ratelimit-remaining": 0,
+          "retry-after": 60,
+        });
+        expect(parsed.upstreamError).toEqual(
+          expect.objectContaining({
+            name: "UpstreamApiError",
+            message: "rate limit exceeded",
+            status: 429,
+            code: 4,
+            subcode: 100,
+            recommendedHttpStatus: 429,
+            cause: expect.objectContaining({
+              name: "Error",
+              message: "socket hang up",
+              code: "ECONNRESET",
+              syscall: "read",
+            }),
+          }),
+        );
+        expect(parsed.circularError).toEqual(
+          expect.objectContaining({
+            name: "Error",
+            message: "cycle A",
+            cause: expect.objectContaining({
+              name: "Error",
+              message: "cycle B",
+              cause: "[Circular]",
+            }),
+          }),
+        );
+      });
+    });
+
     it("本番環境で LOG_LEVEL=warning 指定時は info 以下を抑止し warning 以上のみ出力すること", async () => {
       await withTempLogDir(async (logDir) => {
         const memoryStdout = createMemoryStdout();

@@ -7,7 +7,6 @@
 import path from "node:path";
 import type { Writable } from "node:stream";
 import { inspect } from "node:util";
-import { getWinstonSink } from "@logtape/adaptor-winston";
 import {
   configureSync,
   getLogger as getLogTapeLogger,
@@ -41,6 +40,32 @@ export interface ConfiguredServerLogger {
   /** 内部の Winston トランスポート（ファイルストリーム等）をフラッシュして閉じる */
   close: () => Promise<void>;
 }
+
+/**
+ * LogTape レコード由来の権威ある構造化エンベロープ情報。
+ * 呼び出し元メタデータによる予約フィールド上書きを防ぐため内部 Symbol 経由で受け渡す。
+ */
+interface CloudLoggingEnvelope {
+  /** Cloud Logging の重要度 (`severity`) */
+  severity: CloudLoggingSeverity;
+  /** ISO-8601 形式のタイムスタンプ */
+  timestamp: string;
+  /** ドット区切りのロガーカテゴリ */
+  category: string;
+  /** ANSI コードを含まないプレーン本文 */
+  message: string;
+  /** 呼び出し元から渡された構造化プロパティ */
+  properties: Record<string, unknown>;
+}
+
+/** Cloud Logging の予約トップレベルフィールドと衝突させないための内部 Symbol キー */
+const CLOUD_ENVELOPE_KEY = Symbol("cloudLoggingEnvelope");
+
+/** 呼び出し元メタデータで上書きさせてはならない Cloud Logging 予約フィールド名 */
+const RESERVED_CLOUD_FIELDS = new Set(["severity", "timestamp", "category", "message", "level"]);
+
+/** 開発環境ファイル出力で上書きさせてはならない基本フィールド名 */
+const RESERVED_DEV_FIELDS = new Set(["level", "message", "timestamp"]);
 
 /** LogTape レベルから Google Cloud Logging の `severity` への対応表 */
 const CLOUD_LOGGING_SEVERITY_MAP: Record<LogLevel, CloudLoggingSeverity> = {
@@ -93,21 +118,23 @@ function mapWinstonLevelToCloudSeverity(level: string): CloudLoggingSeverity {
 
 /**
  * 構造化メタデータ内の値を JSON シリアライズ可能な形式へ安全に正規化する。
- * `Error` インスタンスの非列挙プロパティ展開、`bigint` の文字列化、循環参照の回避を行う。
+ * 循環参照を回避しつつ、`Error`（`cause`・独自列挙プロパティ含む）・`Date`・`URL`・`RegExp`・`Set`・`Map`・`bigint` を展開する。
  */
 function normalizeLogValue(value: unknown, seen = new WeakSet<object>()): unknown {
-  if (value instanceof Error) {
-    return {
-      name: value.name,
-      message: value.message,
-      ...(value.stack ? { stack: value.stack } : {}),
-    };
-  }
   if (typeof value === "bigint") {
     return value.toString();
   }
   if (value === null || typeof value !== "object") {
     return value;
+  }
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  if (value instanceof URL) {
+    return value.href;
+  }
+  if (value instanceof RegExp) {
+    return value.toString();
   }
   if (seen.has(value)) {
     return "[Circular]";
@@ -115,9 +142,42 @@ function normalizeLogValue(value: unknown, seen = new WeakSet<object>()): unknow
 
   seen.add(value);
   try {
+    if (value instanceof Error) {
+      const normalizedError: Record<string, unknown> = {
+        name: value.name,
+        message: value.message,
+      };
+      if (value.stack) {
+        normalizedError.stack = value.stack;
+      }
+      if (value.cause !== undefined) {
+        normalizedError.cause = normalizeLogValue(value.cause, seen);
+      }
+      for (const [key, entryValue] of Object.entries(value)) {
+        if (entryValue !== undefined && !(key in normalizedError)) {
+          normalizedError[key] = normalizeLogValue(entryValue, seen);
+        }
+      }
+      return normalizedError;
+    }
+
     if (Array.isArray(value)) {
       return value.map((item) => normalizeLogValue(item, seen));
     }
+
+    if (value instanceof Set) {
+      return Array.from(value, (item) => normalizeLogValue(item, seen));
+    }
+
+    if (value instanceof Map) {
+      return Object.fromEntries(
+        Array.from(value.entries(), ([entryKey, entryValue]) => [
+          String(entryKey),
+          normalizeLogValue(entryValue, seen),
+        ]),
+      );
+    }
+
     const normalized: Record<string, unknown> = {};
     for (const [key, entryValue] of Object.entries(value)) {
       if (entryValue !== undefined) {
@@ -131,31 +191,63 @@ function normalizeLogValue(value: unknown, seen = new WeakSet<object>()): unknow
 }
 
 /**
- * Winston の TransformableInfo を Cloud Logging 互換の 1 行 JSON 文字列へ整形する。
+ * 呼び出し元メタデータをトップレベル項目と予約キー衝突分へ分離して格納する。
+ * 予約キーと衝突した項目は欠落させず `meta`（既に `meta` が存在する場合は `reservedMeta`）へ退避する。
  */
-function formatCloudLoggingJson(info: winston.Logform.TransformableInfo): string {
-  const { level, message, timestamp, category, severity, ...rest } = info;
-  const resolvedSeverity =
-    typeof severity === "string"
-      ? severity
-      : mapWinstonLevelToCloudSeverity(String(level ?? "info"));
-  const resolvedTimestamp =
-    typeof timestamp === "string" && timestamp.length > 0 ? timestamp : new Date().toISOString();
-  const resolvedMessage = typeof message === "string" ? message : String(message ?? "");
+function appendSafeMetadata(
+  target: Record<string, unknown>,
+  properties: Record<string, unknown>,
+  reservedKeys: ReadonlySet<string>,
+): void {
+  const collidingFields: Record<string, unknown> = {};
 
-  const payload: Record<string, unknown> = {
-    severity: resolvedSeverity,
-    timestamp: resolvedTimestamp,
-    ...(typeof category === "string" && category.length > 0 ? { category } : {}),
-    message: resolvedMessage,
-  };
-
-  for (const [key, value] of Object.entries(rest)) {
-    if (value !== undefined) {
-      payload[key] = normalizeLogValue(value);
+  for (const [key, value] of Object.entries(properties)) {
+    if (value === undefined) {
+      continue;
+    }
+    const normalized = normalizeLogValue(value);
+    if (reservedKeys.has(key)) {
+      collidingFields[key] = normalized;
+    } else {
+      target[key] = normalized;
     }
   }
 
+  if (Object.keys(collidingFields).length > 0) {
+    const bucketKey = "meta" in target ? "reservedMeta" : "meta";
+    target[bucketKey] = collidingFields;
+  }
+}
+
+/**
+ * Winston の TransformableInfo を Cloud Logging 互換の 1 行 JSON 文字列へ整形する。
+ */
+function formatCloudLoggingJson(info: winston.Logform.TransformableInfo): string {
+  const envelope = info[CLOUD_ENVELOPE_KEY] as CloudLoggingEnvelope | undefined;
+
+  if (envelope) {
+    const payload: Record<string, unknown> = {
+      severity: envelope.severity,
+      timestamp: envelope.timestamp,
+      ...(envelope.category.length > 0 ? { category: envelope.category } : {}),
+      message: envelope.message,
+    };
+    appendSafeMetadata(payload, envelope.properties, RESERVED_CLOUD_FIELDS);
+    return JSON.stringify(payload);
+  }
+
+  const { level, message, timestamp, category, severity, ...rest } = info;
+  const payload: Record<string, unknown> = {
+    severity:
+      typeof severity === "string"
+        ? severity
+        : mapWinstonLevelToCloudSeverity(String(level ?? "info")),
+    timestamp:
+      typeof timestamp === "string" && timestamp.length > 0 ? timestamp : new Date().toISOString(),
+    ...(typeof category === "string" && category.length > 0 ? { category } : {}),
+    message: typeof message === "string" ? message : String(message ?? ""),
+  };
+  appendSafeMetadata(payload, rest, RESERVED_CLOUD_FIELDS);
   return JSON.stringify(payload);
 }
 
@@ -167,41 +259,61 @@ function formatPlainInterpolatedValue(value: unknown): string {
 }
 
 /**
+ * LogTape のメッセージセグメント配列からプレーンテキスト本文を組み立てる。
+ */
+function formatLogTapeMessage(record: LogRecord): string {
+  let message = "";
+  for (let i = 0; i < record.message.length; i += 2) {
+    message += String(record.message[i] ?? "");
+    if (i + 1 < record.message.length) {
+      message += formatPlainInterpolatedValue(record.message[i + 1]);
+    }
+  }
+  return message;
+}
+
+/**
  * Winston ロガーへ LogTape レコードを転送するシンクを生成する。
- * 本番環境では `category`・`severity`・`timestamp` を構造化フィールドとして付与し、
- * メッセージ本文への `[category]` 文字列埋め込みを行わない。
+ * `@logtape/adaptor-winston` の `getWinstonSink` は Winston の 2 引数形式 (`logger[level](message, properties)`)
+ * を呼び出すため、`%s`/`%d`/`%%` やパーセントエンコード URL (`%c3`/`%d0`/`%f0`) を含む本文でメタデータが欠落し、
+ * また `properties.message` が本文を書き換える問題がある。
+ * これを回避するため 1 引数オブジェクト形式 (`winstonLogger.log(entry)`) を直接呼び出す。
  */
 function createLogTapeWinstonSink(
   winstonLogger: winston.Logger,
   options: { isProduction: boolean },
 ): Sink {
-  const baseSink = getWinstonSink(winstonLogger, {
-    category: options.isProduction
-      ? false
-      : {
-          separator: ".",
-          position: "start",
-          decorator: "[]",
-        },
-    valueFormatter: formatPlainInterpolatedValue,
-  });
-
   return (record: LogRecord) => {
-    if (!options.isProduction) {
-      baseSink(record);
+    const level = WINSTON_LEVEL_MAP[record.level];
+    const plainMessage = formatLogTapeMessage(record);
+    const category = record.category.join(".");
+    const timestamp = new Date(record.timestamp).toISOString();
+
+    if (options.isProduction) {
+      const envelope: CloudLoggingEnvelope = {
+        severity: toCloudLoggingSeverity(record.level),
+        timestamp,
+        category,
+        message: plainMessage,
+        properties: record.properties,
+      };
+      winstonLogger.log({
+        level,
+        message: plainMessage,
+        [CLOUD_ENVELOPE_KEY]: envelope,
+      });
       return;
     }
 
-    const enrichedRecord: LogRecord = {
-      ...record,
-      properties: {
-        ...record.properties,
-        category: record.category.join("."),
-        severity: toCloudLoggingSeverity(record.level),
-        timestamp: new Date(record.timestamp).toISOString(),
-      },
-    };
-    baseSink(enrichedRecord);
+    const devMessage = category.length > 0 ? `[${category}] ${plainMessage}` : plainMessage;
+    const devPayload: Record<string, unknown> = {};
+    appendSafeMetadata(devPayload, record.properties, RESERVED_DEV_FIELDS);
+    winstonLogger.log({
+      ...devPayload,
+      level,
+      message: devMessage,
+      timestamp,
+    });
   };
 }
 
@@ -218,12 +330,8 @@ function createWinstonTransports(
 
   const transports: winston.transport[] = [];
   const consoleFormat = env.isProduction
-    ? winston.format.combine(
-        winston.format.timestamp(),
-        winston.format.printf((info) => formatCloudLoggingJson(info)),
-      )
+    ? winston.format.printf((info) => formatCloudLoggingJson(info))
     : winston.format.combine(
-        winston.format.timestamp(),
         winston.format.colorize(),
         winston.format.printf(({ timestamp, level, message }) => {
           return `${timestamp} ${level}: ${message}`;
@@ -253,7 +361,7 @@ function createWinstonTransports(
     transports.push(
       new winston.transports.File({
         filename: logFilePath,
-        format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
+        format: winston.format.json(),
       }),
     );
   }

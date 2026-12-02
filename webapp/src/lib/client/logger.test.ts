@@ -219,5 +219,25 @@ describe("クライアント構造化ロガー (client/logger)", () => {
         reason: "timeout",
       });
     });
+
+    it("制限付き WebView 等でコンソールメソッドが欠落していても例外を送出しないこと", () => {
+      const errorMock = vi.fn();
+      const emptySinkLogger = getClientLogger("features.auth", { level: "debug", sink: {} });
+      const partialSinkLogger = getClientLogger("features.auth", {
+        level: "debug",
+        sink: { error: errorMock },
+      });
+
+      expect(() => {
+        emptySinkLogger.debug("debug");
+        emptySinkLogger.info("info");
+        emptySinkLogger.warn("warn");
+        emptySinkLogger.error("error", { reason: "unavailable" });
+        partialSinkLogger.warn("warn skipped");
+        partialSinkLogger.error("error emitted", { code: 500 });
+      }).not.toThrow();
+
+      expect(errorMock).toHaveBeenCalledWith("[features.auth] error emitted", { code: 500 });
+    });
   });
 });

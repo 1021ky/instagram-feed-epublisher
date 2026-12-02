@@ -105,7 +105,7 @@ describe("環境変数 Zod v4 バリデーション (env)", () => {
       expected: {
         isTest: true,
         isProduction: false,
-        isDevelopment: true,
+        isDevelopment: false,
         isSilent: true,
         logLevel: "silent",
       },

@@ -133,7 +133,7 @@ export function getLoggerEnv(source: Record<string, string | undefined> = proces
   const parsed = LoggerEnvSchema.parse(source);
   const isTest = parsed.NODE_ENV === "test";
   const isProduction = parsed.NODE_ENV === "production";
-  const isDevelopment = !isProduction;
+  const isDevelopment = !isProduction && !isTest;
   const logLevel: EnvLogLevel = parsed.LOG_LEVEL ?? (isTest ? "silent" : "info");
   const isSilent = isTest || logLevel === "silent";
   return {

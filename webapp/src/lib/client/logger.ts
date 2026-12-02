@@ -36,7 +36,7 @@ export interface ClientLoggerOptions {
   /** 最小出力レベルの明示指定（未指定時は `getPublicEnv().logLevel` を参照） */
   level?: ClientLogLevel;
   /** 出力先コンソール実装（未指定時はグローバル `console` を使用） */
-  sink?: ClientConsoleSink;
+  sink?: Partial<ClientConsoleSink>;
 }
 
 /**
@@ -114,12 +114,18 @@ export function getClientLogger(
       return;
     }
 
-    const sink = options.sink ?? console;
+    const sink =
+      options.sink ?? (typeof globalThis.console !== "undefined" ? globalThis.console : undefined);
+    const logFn = sink?.[method];
+    if (typeof logFn !== "function") {
+      return;
+    }
+
     const formattedMessage = formatClientLogMessage(normalizedCategory, message);
     if (meta !== undefined) {
-      sink[method](formattedMessage, meta);
+      logFn.call(sink, formattedMessage, meta);
     } else {
-      sink[method](formattedMessage);
+      logFn.call(sink, formattedMessage);
     }
   }
 

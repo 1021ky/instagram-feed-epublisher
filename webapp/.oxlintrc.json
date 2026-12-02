@@ -30,7 +30,10 @@
       }
     },
     {
-      "files": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx"],
+      "files": [
+        "app/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
       "rules": {
         "eslint/no-console": "error"
       }
@@ -39,10 +42,8 @@
       "files": [
         "src/lib/logger.ts",
         "src/lib/client/logger.ts",
-        "**/*.test.ts",
-        "**/*.test.tsx",
-        "**/*.browser.test.ts",
-        "**/*.browser.test.tsx"
+        "**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.browser.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
       ],
       "rules": {
         "eslint/no-console": "off"

@@ -58,7 +58,7 @@ describe("認証ルートハンドラ (/api/auth/[...all])", () => {
       mockHandlers.GET.mockResolvedValue(new Response("ok"));
 
       const request = new Request(
-        "https://localhost/api/auth/callback/instagram?code=secret12345&state=mystate&other=public",
+        "https://localhost/api/auth/callback/instagram?code=secret12345&state=mystate&Access_Token=tok999&other=public",
         {
           method: "GET",
           headers: {
@@ -81,6 +81,7 @@ describe("認証ルートハンドラ (/api/auth/[...all])", () => {
             params: {
               code: "***(11)",
               state: "***(7)",
+              Access_Token: "***(6)",
               other: "public",
             },
             host: "localhost",
