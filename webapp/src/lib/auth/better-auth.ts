@@ -8,8 +8,8 @@ import {
   DEFAULT_INSTAGRAM_OAUTH_AUTHORIZE_URL,
   DEFAULT_INSTAGRAM_OAUTH_TOKEN_URL,
   getAuthEnv,
+  getMetaApiEnv,
 } from "@/lib/env";
-import { resolveMetaGraphApiBaseUrl } from "@/lib/instagram/meta-api-client";
 
 export { DEFAULT_INSTAGRAM_OAUTH_AUTHORIZE_URL, DEFAULT_INSTAGRAM_OAUTH_TOKEN_URL };
 
@@ -78,12 +78,13 @@ export async function exchangeInstagramToken({
   }
 
   // 長期トークン交換とユーザー情報 (/me) の取得
-  const longUrl = new URL(`${resolveMetaGraphApiBaseUrl()}/access_token`);
+  const metaApiBaseUrl = getMetaApiEnv().baseUrl;
+  const longUrl = new URL(`${metaApiBaseUrl}/access_token`);
   longUrl.searchParams.set("grant_type", "ig_exchange_token");
   longUrl.searchParams.set("client_secret", instagramClientSecret);
   longUrl.searchParams.set("access_token", shortAccessToken);
 
-  const userUrl = new URL(`${resolveMetaGraphApiBaseUrl()}/me`);
+  const userUrl = new URL(`${metaApiBaseUrl}/me`);
   userUrl.searchParams.set("fields", "id,username");
   userUrl.searchParams.set("access_token", shortAccessToken);
 
@@ -164,7 +165,7 @@ export async function getInstagramUserInfo(tokens: { accessToken?: string; raw?:
     throw new Error("Instagram access token missing for user info");
   }
 
-  const url = new URL(`${resolveMetaGraphApiBaseUrl()}/me`);
+  const url = new URL(`${getMetaApiEnv().baseUrl}/me`);
   url.searchParams.set("fields", "id,username");
   url.searchParams.set("access_token", tokens.accessToken);
 

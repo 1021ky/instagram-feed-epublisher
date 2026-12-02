@@ -1,11 +1,13 @@
 /**
  * @file EPUB生成API。
  */
-import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
-import { generateFeedEpub } from "@/lib/epub/composition";
-import { parseEpubRequestPayload } from "@/lib/epub/epub-request.schema";
-import { createEpubDownloadResponse } from "@/lib/epub/http-response";
-import { toApiErrorResponse } from "@/lib/http/error-response";
+import { resolveInstagramAccessToken } from "@/lib/auth/index.server";
+import {
+  createEpubDownloadResponse,
+  generateFeedEpub,
+  parseEpubRequestPayload,
+} from "@/lib/epub/index.server";
+import { toApiErrorResponse } from "@/lib/http/index.server";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("api.epub");

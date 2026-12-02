@@ -1,6 +1,11 @@
-import { defineConfig } from "vitest/config";
-import react from "@vitejs/plugin-react";
+import { createRequire } from "node:module";
 import path from "path";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+
+const require = createRequire(import.meta.url);
+const serverOnlyPackageDir = path.dirname(require.resolve("server-only"));
+const serverOnlyReactServerEntry = path.join(serverOnlyPackageDir, "empty.js");
 
 const commonAlias = {
   "@": path.resolve(__dirname, "./src"),
@@ -11,7 +16,14 @@ export default defineConfig({
     projects: [
       {
         resolve: {
-          alias: commonAlias,
+          alias: {
+            ...commonAlias,
+            // small プロジェクトでは Route Handler / サーバー層テストと Client Component の renderToStaticMarkup テストが同居する。
+            // React 19 は ssr.resolve.conditions に react-server を渡すと useState 等が無効化されるため、
+            // server-only パッケージのみ react-server エントリ（empty.js）へ解決する（medium プロジェクトには適用しない）。
+            "server-only": serverOnlyReactServerEntry,
+          },
+          conditions: ["react-server"],
         },
         esbuild: {
           jsx: "automatic",
@@ -30,6 +42,9 @@ export default defineConfig({
       },
       {
         plugins: [react()],
+        optimizeDeps: {
+          include: ["server-only"],
+        },
         resolve: {
           alias: {
             ...commonAlias,

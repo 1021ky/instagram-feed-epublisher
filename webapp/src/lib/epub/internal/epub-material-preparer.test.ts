@@ -6,9 +6,9 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { prepareEpubMaterials } from "@/lib/epub/epub-material-preparer";
-import type { CoverThemeId } from "@/lib/epub/types";
-import type { InstagramMedia } from "@/lib/instagram/types";
+import type { InstagramMedia } from "@/lib/instagram";
+import type { CoverThemeId } from "../types";
+import { prepareEpubMaterials } from "./epub-material-preparer";
 
 /** 元の fetch 実装（テスト後に確実に復元する） */
 const originalFetch = globalThis.fetch;

@@ -2,7 +2,7 @@
  * @file BFF API クライアント共通のエラーレスポンス解析および Zod ランタイムレスポンス検証ヘルパー。
  */
 import type { z } from "zod";
-import { ApiErrorResponseSchema } from "@/lib/http/api-response.schema";
+import { ApiErrorResponseSchema } from "@/lib/http";
 
 /**
  * エラー応答から利用者向けエラー詳細を抽出する。

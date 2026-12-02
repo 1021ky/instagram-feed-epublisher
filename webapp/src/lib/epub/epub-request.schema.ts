@@ -2,20 +2,17 @@
  * @file EPUB生成API向け Zod v4 スキーマ定義および入力正規化パーサー。
  */
 import { z } from "zod";
+import { DEFAULT_TIME_ZONE, isValidTimeZone } from "@/lib/format";
+import { ApiValidationError } from "@/lib/http";
 import {
-  CHAPTER_TITLE_TEMPLATE_MAX_LENGTH,
-  DEFAULT_CHAPTER_TITLE_TEMPLATE,
-} from "@/lib/epub/chapter-title";
-import { COVER_THEMES, DEFAULT_COVER_THEME_ID } from "@/lib/epub/themes";
-import type { CoverThemeId, EpubMetadata, EpubSortOrder } from "@/lib/epub/types";
-import { DEFAULT_TIME_ZONE, isValidTimeZone } from "@/lib/format/date";
-import { ApiValidationError } from "@/lib/http/errors";
-import {
+  type FeedFilter,
   IsoDateStringSchema,
   MAX_MEDIA_MAX_COUNT,
   SortOrderSchema as EpubSortOrderSchema,
-} from "@/lib/instagram/instagram-api.schema";
-import type { FeedFilter } from "@/lib/instagram/types";
+} from "@/lib/instagram";
+import { CHAPTER_TITLE_TEMPLATE_MAX_LENGTH, DEFAULT_CHAPTER_TITLE_TEMPLATE } from "./chapter-title";
+import { COVER_THEMES, DEFAULT_COVER_THEME_ID } from "./themes";
+import type { CoverThemeId, EpubMetadata, EpubSortOrder } from "./types";
 
 export { EpubSortOrderSchema };
 

@@ -2,7 +2,7 @@
  * @file Integration tests for GET /api/instagram/media (Test Pyramid - Integration Layer with mocked Meta API boundary).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { InstagramMedia } from "@/lib/instagram/types";
+import { type InstagramMedia, InstagramMediaResponseSchema } from "@/lib/instagram";
 
 vi.mock("@/lib/auth/session-service", () => ({
   resolveInstagramAccessToken: vi.fn(),
@@ -12,8 +12,7 @@ import { GET } from "./route";
 import { assertValidOpenApiSchema } from "../../../../scripts/openapi-contract.mjs";
 import { buildBffOpenApiDocument } from "../../../../scripts/openapi/bff-document";
 import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
-import { ApiUnauthorizedError } from "@/lib/http/errors";
-import { InstagramMediaResponseSchema } from "@/lib/instagram/instagram-api.schema";
+import { ApiUnauthorizedError } from "@/lib/http";
 
 /** BFF OpenAPI 3.1 契約検証に用いるドキュメント */
 const bffSpec = buildBffOpenApiDocument();

@@ -1,9 +1,8 @@
 /**
  * @file EPUB 各ページの章タイトルテンプレート定数、プレースホルダー展開、収録順採番ロジックを提供する。
  */
-import { formatDateYYYYMMDD } from "@/lib/format/date";
-import { resolveMediaImagesForEpub } from "@/lib/instagram/media-resolver";
-import type { InstagramMedia } from "@/lib/instagram/types";
+import { formatDateYYYYMMDD } from "@/lib/format";
+import { type InstagramMedia, resolveMediaImagesForEpub } from "@/lib/instagram";
 
 /** ページタイトルテンプレートの既定値 */
 export const DEFAULT_CHAPTER_TITLE_TEMPLATE = "Post {N}: {YYYY/MM/DD}";

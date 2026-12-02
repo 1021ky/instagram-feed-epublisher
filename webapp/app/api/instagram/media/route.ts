@@ -2,10 +2,12 @@
  * @file Instagram 投稿一覧取得 API ルート (`GET /api/instagram/media`)。
  */
 import { NextResponse } from "next/server";
-import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
-import { toApiErrorResponse } from "@/lib/http/error-response";
-import { parseInstagramMediaQuery } from "@/lib/instagram/instagram-api.schema";
-import { fetchFilteredInstagramMedia } from "@/lib/instagram/media-feed-service";
+import { resolveInstagramAccessToken } from "@/lib/auth/index.server";
+import { toApiErrorResponse } from "@/lib/http/index.server";
+import {
+  fetchFilteredInstagramMedia,
+  parseInstagramMediaQuery,
+} from "@/lib/instagram/index.server";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("api.instagram.media");

@@ -7,7 +7,7 @@ import type * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestEpub } from "@/lib/client/epub";
 import type { FeedFilter } from "@/lib/client/instagram";
-import { validateChapterTitleTemplate, validateEpubTitle } from "@/lib/epub/epub-request.schema";
+import { validateChapterTitleTemplate, validateEpubTitle } from "@/lib/epub";
 import type { EpubCustomSettings, EpubSortOrder, ExportProgress, FeedPostItem } from "@/types/ui";
 import {
   applyUsernameDefaultsToSettings,

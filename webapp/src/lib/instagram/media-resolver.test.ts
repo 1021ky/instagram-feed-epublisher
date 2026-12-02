@@ -2,7 +2,7 @@
  * @file メディア画像・カルーセル解決ヘルパーの単体テスト
  */
 import { describe, expect, it } from "vitest";
-import type { InstagramMedia } from "@/lib/instagram/types";
+import type { InstagramMedia } from "./types";
 import {
   listCarouselMediaEntries,
   resolveMediaDisplayUrl,

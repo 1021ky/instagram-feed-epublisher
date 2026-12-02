@@ -1,10 +1,12 @@
 /**
  * @file デモ用EPUB生成API。
  */
-import { generateDemoEpub } from "@/lib/epub/composition";
-import { parseEpubRequestPayload } from "@/lib/epub/epub-request.schema";
-import { createEpubDownloadResponse } from "@/lib/epub/http-response";
-import { toApiErrorResponse } from "@/lib/http/error-response";
+import {
+  createEpubDownloadResponse,
+  generateDemoEpub,
+  parseEpubRequestPayload,
+} from "@/lib/epub/index.server";
+import { toApiErrorResponse } from "@/lib/http/index.server";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("api.epub.demo");

@@ -20,8 +20,8 @@ import {
   buildChapterTitleMap,
   DEFAULT_CHAPTER_TITLE_TEMPLATE,
   resolveChapterTitle,
-} from "@/lib/epub/chapter-title";
-import { detectBrowserTimeZone } from "@/lib/format/date";
+} from "@/lib/epub";
+import { detectBrowserTimeZone } from "@/lib/format";
 import type { EpubSortOrder, FeedPostItem } from "@/types/ui";
 import { toPostCardViewModel } from "../model/post-presenter";
 import {

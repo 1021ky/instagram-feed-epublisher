@@ -5,20 +5,20 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
-import type { NormalizedEpubRequest } from "@/lib/epub/epub-request.schema";
-import { EpubRequestValidationError } from "@/lib/epub/epub-request.schema";
-import type { InstagramMedia } from "@/lib/instagram/types";
+import type { InstagramMedia } from "@/lib/instagram";
+import type { NormalizedEpubRequest } from "./epub-request.schema";
+import { EpubRequestValidationError } from "./epub-request.schema";
 
-vi.mock("@/lib/instagram/graph-client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/instagram/graph-client")>();
+vi.mock("@/lib/instagram/internal/graph-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/instagram/internal/graph-client")>();
   return {
     ...actual,
     fetchGraphMedia: vi.fn(),
   };
 });
 
-import { generateDemoEpub, generateFeedEpub } from "@/lib/epub/composition";
-import { fetchGraphMedia, InstagramGraphApiError } from "@/lib/instagram/graph-client";
+import { fetchGraphMedia, InstagramGraphApiError } from "@/lib/instagram/internal/graph-client";
+import { generateDemoEpub, generateFeedEpub } from "./composition";
 
 /** 元の fetch 実装（テスト後に確実に復元する） */
 const originalFetch = globalThis.fetch;

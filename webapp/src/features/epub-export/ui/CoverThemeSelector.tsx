@@ -4,7 +4,7 @@
 "use client";
 
 import type * as React from "react";
-import { COVER_THEMES } from "@/lib/epub/themes";
+import { COVER_THEMES } from "@/lib/epub";
 import type { CoverThemeId } from "@/types/ui";
 
 /**

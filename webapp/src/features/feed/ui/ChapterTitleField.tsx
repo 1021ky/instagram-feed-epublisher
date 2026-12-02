@@ -11,8 +11,8 @@ import {
   CHAPTER_TITLE_TEMPLATE_MAX_LENGTH,
   DEFAULT_CHAPTER_TITLE_TEMPLATE,
   hasChapterTitlePlaceholder,
-} from "@/lib/epub/chapter-title";
-import { validateChapterTitleTemplate } from "@/lib/epub/epub-request.schema";
+  validateChapterTitleTemplate,
+} from "@/lib/epub";
 
 /**
  * ページタイトル一括設定フィールドコンポーネントの Props。

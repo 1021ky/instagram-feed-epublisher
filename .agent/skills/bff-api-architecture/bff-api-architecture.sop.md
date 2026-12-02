@@ -12,18 +12,20 @@
 - 不正入力は `ApiValidationError`（HTTP `400`）で厳格に拒否すること（MUST）。
 - UI フォームと共通のバリデーションルールは同一 Zod スキーマから検証ヘルパーを公開して共有すること（MUST）。
 
-### 2. アプリケーションサービスの分離と薄層 Route Handler 実装
+### 2. アプリケーションサービスの分離・公開境界と薄層 Route Handler 実装
 
-- `webapp/app/api/**/route.ts`（`/api/auth/[...all]` 除く）は HTTP 境界アダプターのみに限定すること（MUST）。
+- `webapp/app/api/**/route.ts`（`/api/auth/[...all]` 除く）は HTTP 境界アダプターのみに限定し、`@/lib/<domain>/index.server` 経由のみでドメインを呼び出すこと（MUST）。
+- 低レベル実装・外部通信クライアント・EPUB 組版内部モジュール・汎用並列基盤は `internal/` サブディレクトリ（`src/lib/internal/`, `src/lib/*/internal/`）へ分離し、各ドメインにクライアント共用 `index.ts` とサーバー専用 `index.server.ts`（先頭に `import "server-only";`）を明示的名前付きエクスポートで定義すること（MUST）。
+- 同一ドメイン内部ファイル同士は相対パスで直接 import し、バレルを経由しないこと（MUST）。
 - 差し替え可能な依存を持つサービスは引数渡し DI（`fn(payload, deps)`）とし、具象依存の配線は `src/lib/<domain>/composition.ts` へ分離すること（MUST — ADR-0004）。
-- `node:fs` / `node:os` / `node:path` および低レベルインフラモジュール（`epub-builder`, `epub-material-preparer`, `chapter-preparer`, `concurrency`, `meta-api-client`）の直接 import を禁止する（MUST NOT）。
-- 例外処理は必ず `@/lib/http/error-response` の `toApiErrorResponse` へ委譲すること（MUST）。
+- `node:fs` / `node:os` / `node:path` および `internal/` 配下モジュールの Route Handler からの直接 import を禁止する（MUST NOT）。
+- 例外処理は必ず `@/lib/http/index.server` の `toApiErrorResponse` へ委譲すること（MUST）。
 - 実装ファイル内の全関数・型・クラス・コンストラクタに `export` の有無を問わず日本語 TSDoc を記載すること（MUST — `architecture/require-jsdoc`）。
 - 単体・結合テストは `vitest-test-authoring` の古典派モック方針に従い、システム境界以外はモックせず実物を検証すること（MUST）。
 
 ### 3. OpenAPI 3.1 登録と外部仕様との棲み分け
 
-- 全 BFF エンドポイント（`/api/auth/[...all]` 除く）を `webapp/scripts/openapi/bff-document.ts` に登録すること（MUST）。
+- 全 BFF エンドポイント（`/api/auth/[...all]` 除く）を `webapp/scripts/openapi/bff-document.ts` に登録し、スキーマはクライアント共用公開口（`@/lib/<domain>`）のみから import すること（MUST）。
 - `/api/openapi.json` 等の仕様書配信エンドポイントは公開しないこと（MUST NOT）。
 - `docs/openapi/instagram-graph-api.openapi.yaml` は外部 Meta API 専用に保つこと（MUST）。
 

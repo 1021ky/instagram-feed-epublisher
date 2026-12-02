@@ -51,7 +51,7 @@ export function ensureTsLoaderHooks() {
       ) {
         const parentDir = path.dirname(fileURLToPath(context.parentURL));
         const resolved = path.resolve(parentDir, specifier);
-        if (!path.extname(resolved)) {
+        if (!/\.(?:[cm]?[jt]sx?|json)$/.test(resolved)) {
           candidatePath = resolved;
         }
       }
