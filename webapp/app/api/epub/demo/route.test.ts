@@ -38,6 +38,8 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
           },
           coverTheme: "purple",
           sortOrder: "asc",
+          chapterTitleTemplate: "Day {N}: {YYYY/MM/DD}",
+          timeZone: "Asia/Tokyo",
         }),
       }),
     );
@@ -48,6 +50,8 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     const opf = entries.get("OEBPS/content.opf")?.toString("utf8") ?? "";
     expect(opf).toContain("Demo Book");
     expect(opf.indexOf("demo-001.xhtml")).toBeLessThan(opf.indexOf("demo-002.xhtml"));
+    const toc = entries.get("OEBPS/toc.xhtml")?.toString("utf8") ?? "";
+    expect(toc).toContain("Day 1:");
   });
 
   it("トップレベル未指定時は metadata.coverTheme および filter.sortOrder からフォールバックする", async () => {

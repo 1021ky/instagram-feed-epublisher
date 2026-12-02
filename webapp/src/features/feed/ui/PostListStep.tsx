@@ -1,8 +1,9 @@
 /**
- * @file Step 2 の投稿確認・選択リストとして、選択件数表示・キャプション検索・一括選択/解除・並び順切替・未取得/空状態およびカード一覧を描画する。
+ * @file Step 2 の投稿確認・選択リストとして、選択件数表示・キャプション検索・一括選択/解除・並び順切替・各ページタイトル一括設定・未取得/空状態およびカード一覧を描画する。
  */
 "use client";
 
+import type * as React from "react";
 import { useId, useMemo, useState } from "react";
 import {
   ArrowUpDown,
@@ -15,6 +16,12 @@ import {
 } from "lucide-react";
 import { IconButton } from "@/components/atoms";
 import { SegmentedControl, StepCardHeader } from "@/components/molecules";
+import {
+  buildChapterTitleMap,
+  DEFAULT_CHAPTER_TITLE_TEMPLATE,
+  resolveChapterTitle,
+} from "@/lib/epub/chapter-title";
+import { detectBrowserTimeZone } from "@/lib/format/date";
 import type { EpubSortOrder, FeedPostItem } from "@/types/ui";
 import { toPostCardViewModel } from "../model/post-presenter";
 import {
@@ -22,7 +29,10 @@ import {
   FEED_SORT_ORDER_OPTIONS,
   filterPostsByCaptionQuery,
 } from "../model/selection";
+import { ChapterTitleField } from "./ChapterTitleField";
 import { PostCard } from "./PostCard";
+
+const SAMPLE_PREVIEW_TIMESTAMP = "2026-09-01T00:00:00.000Z";
 
 /**
  * Step 2 投稿確認・選択リストコンポーネントの Props。
@@ -42,6 +52,14 @@ export interface PostListStepProps {
   sortOrder?: EpubSortOrder;
   /** 並び順変更コールバック */
   onSortOrderChange?: (sortOrder: EpubSortOrder) => void;
+  /** 各ページの章タイトルテンプレート（デフォルト: `Post {N}: {YYYY/MM/DD}`） */
+  chapterTitleTemplate?: string;
+  /** 章タイトルテンプレート変更コールバック */
+  onChapterTitleTemplateChange?: (template: string) => void;
+  /** 章タイトル入力欄へフォーカス誘導するための Ref */
+  chapterTitleInputRef?: React.RefObject<HTMLInputElement | null>;
+  /** タイトルプレビュー・カード表示に用いるタイムゾーン（未指定時はブラウザ環境から取得） */
+  timeZone?: string;
   /** タイトルまたは説明文（オプショナル） */
   title?: string;
   /** サブタイトル（オプショナル） */
@@ -51,7 +69,7 @@ export interface PostListStepProps {
 }
 
 /**
- * Step 2: 投稿確認・選択リスト（キーワード検索・一括選択・並び順切替・カード一覧）を描画するコンポーネント。
+ * Step 2: 投稿確認・選択リスト（キーワード検索・一括選択・並び順切替・各ページタイトル一括設定・カード一覧）を描画するコンポーネント。
  */
 export function PostListStep({
   posts,
@@ -61,6 +79,10 @@ export function PostListStep({
   onDeselectAll,
   sortOrder = "asc",
   onSortOrderChange,
+  chapterTitleTemplate = DEFAULT_CHAPTER_TITLE_TEMPLATE,
+  onChapterTitleTemplateChange,
+  chapterTitleInputRef,
+  timeZone,
   title = "Step 2: 投稿の確認・選択",
   subtitle = "書籍に収録したい投稿を選択してください（除外したい投稿はタップしてチェックを外せます）",
   isFetched = true,
@@ -68,11 +90,36 @@ export function PostListStep({
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputId = useId();
 
+  const resolvedTimeZone = useMemo(() => timeZone ?? detectBrowserTimeZone(), [timeZone]);
   const selectedCount = useMemo(() => countSelectedPosts(posts), [posts]);
 
+  const chapterTitleMap = useMemo(() => {
+    const selectedPosts = posts.filter((post) => post.selected !== false);
+    return buildChapterTitleMap(selectedPosts, {
+      template: chapterTitleTemplate,
+      timeZone: resolvedTimeZone,
+      getSelectedChildIds: (post) => post.selectedChildIds,
+    });
+  }, [posts, chapterTitleTemplate, resolvedTimeZone]);
+
+  const previewTitle = useMemo(() => {
+    const firstResolved = chapterTitleMap.values().next().value;
+    if (firstResolved) {
+      return firstResolved.title;
+    }
+    const fallbackTimestamp = posts[0]?.timestamp ?? SAMPLE_PREVIEW_TIMESTAMP;
+    return resolveChapterTitle(chapterTitleTemplate, {
+      index: 1,
+      timestamp: fallbackTimestamp,
+      timeZone: resolvedTimeZone,
+    });
+  }, [chapterTitleMap, chapterTitleTemplate, posts, resolvedTimeZone]);
+
   const filteredPostViewModels = useMemo(() => {
-    return filterPostsByCaptionQuery(posts, searchQuery).map(toPostCardViewModel);
-  }, [posts, searchQuery]);
+    return filterPostsByCaptionQuery(posts, searchQuery).map((post) =>
+      toPostCardViewModel(post, chapterTitleMap.get(post.id)?.title),
+    );
+  }, [posts, searchQuery, chapterTitleMap]);
 
   if (!isFetched && posts.length === 0) {
     return (
@@ -201,6 +248,13 @@ export function PostListStep({
             </div>
           </div>
         </div>
+
+        <ChapterTitleField
+          value={chapterTitleTemplate}
+          onChange={(nextTemplate) => onChapterTitleTemplateChange?.(nextTemplate)}
+          previewTitle={previewTitle}
+          inputRef={chapterTitleInputRef}
+        />
       </div>
 
       {filteredPostViewModels.length > 0 ? (

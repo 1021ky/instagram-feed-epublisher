@@ -54,6 +54,7 @@ export default function Page() {
     customSettings,
     setCustomSettings,
     setSortOrder,
+    setChapterTitleTemplate,
     recommendedTitle,
     exportProgress,
     isGenerating: isGeneratingEpub,
@@ -62,6 +63,7 @@ export default function Page() {
     closeModal: closeExportModal,
     showValidationErrors: showCustomizeErrors,
     titleInputRef,
+    chapterTitleInputRef,
     applyDemoSettings,
     resetExportState,
     generateEpub,
@@ -221,6 +223,9 @@ export default function Page() {
                   posts={sortedFeed}
                   sortOrder={customSettings.sortOrder}
                   onSortOrderChange={setSortOrder}
+                  chapterTitleTemplate={customSettings.chapterTitleTemplate}
+                  onChapterTitleTemplateChange={setChapterTitleTemplate}
+                  chapterTitleInputRef={chapterTitleInputRef}
                   isFetched={hasFetched || feed.length > 0}
                   onToggleSelect={toggleSelect}
                   onToggleChildSelect={toggleChildSelect}

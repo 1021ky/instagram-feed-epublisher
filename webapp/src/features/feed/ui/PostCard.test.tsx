@@ -53,6 +53,21 @@ describe("投稿カード (PostCard)", () => {
     },
   );
 
+  it("解決済み章タイトルがある場合はカード内に表示し、未設定の場合は表示しないこと", () => {
+    const htmlWithTitle = renderToStaticMarkup(
+      <PostCard
+        post={{ ...sampleViewModel, chapterTitle: "Post 1: 2026/09/20" }}
+        onToggleSelect={vi.fn()}
+      />,
+    );
+    const htmlWithoutTitle = renderToStaticMarkup(
+      <PostCard post={sampleViewModel} onToggleSelect={vi.fn()} />,
+    );
+
+    expect(htmlWithTitle).toContain("Post 1: 2026/09/20");
+    expect(htmlWithoutTitle).not.toContain("Post 1: 2026/09/20");
+  });
+
   it("カルーセル写真を持つ ViewModel のときに枚数バッジと横スクロール選択を描画すること", () => {
     const html = renderToStaticMarkup(
       <PostCard

@@ -1,14 +1,12 @@
 /**
  * @file 投稿リストの選定・ソート・カルーセル展開および並列メディア取得を行い、EPUBチャプター材料を準備するモジュール。
  */
+import { DEFAULT_CHAPTER_TITLE_TEMPLATE, resolveChapterTitle } from "@/lib/epub/chapter-title";
 import { saveMediaBinary } from "@/lib/epub/media-downloader";
 import { sortItemsByTimestamp } from "@/lib/epub/sort";
-import {
-  renderChapterHtml,
-  type ChapterRenderOptions,
-  type loadLayoutTemplate,
-} from "@/lib/epub/template-renderer";
+import { type ChapterImage, renderChapterHtml } from "@/lib/epub/template-renderer";
 import type { EpubChapter, EpubSortOrder } from "@/lib/epub/types";
+import { DEFAULT_TIME_ZONE } from "@/lib/format/date";
 import {
   fetchMediaBinaries,
   INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
@@ -20,65 +18,113 @@ import { getLogger } from "@/lib/logger";
 const logger = getLogger("epub.chapter-preparer");
 
 /**
- * `loadLayoutTemplate` が返すチャプター用 HTML / CSS テンプレート対。
- */
-export type LayoutTemplate = Awaited<ReturnType<typeof loadLayoutTemplate>>;
-
-/**
  * チャプター材料準備に必要な入力。
  */
 export type ChapterPreparationInput = {
   items: InstagramMedia[];
   selectedMediaIds?: string[];
   sortOrder?: EpubSortOrder;
+  chapterTitleTemplate?: string;
+  timeZone?: string;
   selectedCarouselChildren?: Record<string, string[]>;
-  template: LayoutTemplate;
   outputDir: string;
 };
 
 /**
- * 1 チャプター（1 ページ 1 画像）分の準備内容。
- * `sourceItem` は HTML 描画に使う元投稿、`downloadItem` は画像取得に使う投稿
- * （カルーセル展開時は子画像の ID・URL に差し替え済み）。
+ * 1 チャプター（1 投稿 = 1 チャプター）分の構成計画。
  */
-type ChapterTask = {
+type ChapterPlan = {
   sourceItem: InstagramMedia;
-  downloadItem: InstagramMedia;
   title: string;
   filename: string;
-  renderOptions?: ChapterRenderOptions;
+  downloadItems: InstagramMedia[];
+};
+
+/**
+ * 並列ダウンロード用の単一画像取得タスク。
+ */
+type ImageDownloadTask = {
+  chapterPlanIndex: number;
+  downloadItem: InstagramMedia;
 };
 
 /**
  * 投稿リストからチャプター HTML 配列を同時実行数制限付きで並列準備します。
- * カルーセル展開を含めて事前にフラットなタスク列へ展開するため、
+ * カルーセル内の複数画像も含めてフラットなダウンロードタスク列へ展開するため、
  * 完了順が前後しても投稿順・スライド順が決定的に維持されます。
  */
 export async function prepareChapters(input: ChapterPreparationInput): Promise<EpubChapter[]> {
   const preparedItems = prepareItems(input.items, input.selectedMediaIds, input.sortOrder);
-  const chapterTasks = planChapterTasks(preparedItems, input.selectedCarouselChildren);
+  const chapterPlans = planChapters(
+    preparedItems,
+    input.chapterTitleTemplate ?? DEFAULT_CHAPTER_TITLE_TEMPLATE,
+    input.timeZone ?? DEFAULT_TIME_ZONE,
+    input.selectedCarouselChildren,
+  );
+  const downloadTasks = flattenDownloadTasks(chapterPlans);
 
   logger.debug("Downloading media for chapters", {
     itemCount: preparedItems.length,
-    chapterTaskCount: chapterTasks.length,
+    chapterCount: chapterPlans.length,
+    downloadTaskCount: downloadTasks.length,
     concurrency: INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
   });
 
   const downloadStartTime = Date.now();
-  const binaries = await fetchMediaBinaries(chapterTasks.map((task) => task.downloadItem));
-  const chapters = await Promise.all(
-    chapterTasks.map((task, index) =>
-      prepareChapterFromTask(task, binaries[index], input.template, input.outputDir),
-    ),
+  const binaries = await fetchMediaBinaries(downloadTasks.map((task) => task.downloadItem));
+  const savedResults = await Promise.all(
+    downloadTasks.map(async (task, index) => {
+      const saved = await saveMediaBinary(task.downloadItem.id, binaries[index], input.outputDir);
+      return {
+        chapterPlanIndex: task.chapterPlanIndex,
+        image: {
+          src: `file://${saved.filePath}`,
+          width: saved.width,
+          height: saved.height,
+        } satisfies ChapterImage,
+        isOptimized: saved.width !== undefined && saved.height !== undefined,
+      };
+    }),
   );
 
+  let optimizedImageCount = 0;
+  let fallbackImageCount = 0;
+  const imagesByChapter = new Map<number, ChapterImage[]>();
+  for (const result of savedResults) {
+    if (result.isOptimized) {
+      optimizedImageCount += 1;
+    } else {
+      fallbackImageCount += 1;
+    }
+    const images = imagesByChapter.get(result.chapterPlanIndex) ?? [];
+    images.push(result.image);
+    imagesByChapter.set(result.chapterPlanIndex, images);
+  }
+
   logger.info("Media download completed", {
-    chapterCount: chapters.length,
+    chapterCount: chapterPlans.length,
     concurrency: INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
     durationMs: Date.now() - downloadStartTime,
+    optimizedImageCount,
+    fallbackImageCount,
   });
 
-  return chapters;
+  return Promise.all(
+    chapterPlans.map(async (plan, index) => {
+      const html = await renderChapterHtml({
+        title: plan.title,
+        images: imagesByChapter.get(index) ?? [],
+        caption: plan.sourceItem.caption,
+        postUrl: plan.sourceItem.permalink,
+      });
+
+      return {
+        title: plan.title,
+        data: html,
+        filename: plan.filename,
+      };
+    }),
+  );
 }
 
 /**
@@ -106,19 +152,18 @@ function prepareItems(
 }
 
 /**
- * カルーセル投稿を 1 ページ 1 画像のチャプタータスクへ展開します。
- *
- * @param item - 展開対象のカルーセル投稿
- * @param selectedChildIds - 収録対象に選ばれた子要素 ID。未指定時は全画像を対象にする
- * @returns 展開したタスク列。選択が 0 枚でスキップする場合は空配列、
- *   画像を解決できず単体投稿として扱うべき場合は `null`
+ * 1投稿に含まれるダウンロード対象画像リストを解決します。
+ * カルーセル投稿で子画像が 0 枚選択された場合は `null` を返し、章の収録をスキップします。
  */
-function expandCarouselTasks(
+function resolveDownloadItemsForPost(
   item: InstagramMedia,
   selectedChildIds?: string[],
-): ChapterTask[] | null {
-  const resolvedImages = resolveMediaImagesForEpub(item, selectedChildIds);
+): InstagramMedia[] | null {
+  if (item.media_type !== "CAROUSEL_ALBUM") {
+    return [item];
+  }
 
+  const resolvedImages = resolveMediaImagesForEpub(item, selectedChildIds);
   if (
     resolvedImages.length === 0 &&
     selectedChildIds !== undefined &&
@@ -127,77 +172,67 @@ function expandCarouselTasks(
     logger.info("カルーセル投稿で選択された画像が0枚のためスキップします", {
       itemId: item.id,
     });
-    return [];
-  }
-
-  if (resolvedImages.length === 0) {
     return null;
   }
 
-  const totalPages = resolvedImages.length;
-  const baseTitle = item.caption?.slice(0, 32) || "Instagram Post";
+  if (resolvedImages.length === 0) {
+    return [item];
+  }
 
   return resolvedImages.map((entry, pageIndex) => ({
-    sourceItem: item,
-    downloadItem: {
-      ...item,
-      id: totalPages > 1 ? `${item.id}_${pageIndex + 1}` : item.id,
-      media_type: "IMAGE",
-      media_url: entry.url,
-    },
-    title: totalPages > 1 ? `${baseTitle} (${pageIndex + 1}/${totalPages})` : baseTitle,
-    filename: totalPages > 1 ? `${item.id}_${pageIndex + 1}.xhtml` : `${item.id}.xhtml`,
-    renderOptions: { pageIndex, totalPages },
+    ...item,
+    id: resolvedImages.length > 1 ? `${item.id}_${pageIndex + 1}` : item.id,
+    media_type: "IMAGE",
+    media_url: entry.url,
   }));
 }
 
 /**
- * 投稿リストを、投稿順・スライド順を保ったままフラットなチャプタータスク列へ展開します。
- * 単体投稿は 1 タスク、カルーセル投稿は選択された画像ごとに 1 タスクになります。
+ * 収録対象投稿から 1 ポスト 1 チャプターの構成計画配列を構築します。
+ * 0 枚選択でスキップされた投稿は欠番とせず、後続の掲載順番号 `{N}` を詰めて採番します。
  */
-function planChapterTasks(
+function planChapters(
   items: InstagramMedia[],
+  chapterTitleTemplate: string,
+  timeZone: string,
   selectedCarouselChildren?: Record<string, string[]>,
-): ChapterTask[] {
-  const tasks: ChapterTask[] = [];
+): ChapterPlan[] {
+  const plans: ChapterPlan[] = [];
+  let chapterIndex = 0;
 
   for (const item of items) {
-    if (item.media_type === "CAROUSEL_ALBUM") {
-      const carouselTasks = expandCarouselTasks(item, selectedCarouselChildren?.[item.id]);
-      if (carouselTasks !== null) {
-        tasks.push(...carouselTasks);
-        continue;
-      }
+    const downloadItems = resolveDownloadItemsForPost(item, selectedCarouselChildren?.[item.id]);
+    if (!downloadItems) {
+      continue;
     }
 
-    tasks.push({
+    chapterIndex += 1;
+    const title = resolveChapterTitle(chapterTitleTemplate, {
+      index: chapterIndex,
+      timestamp: item.timestamp,
+      timeZone,
+    });
+
+    plans.push({
       sourceItem: item,
-      downloadItem: item,
-      title: item.caption?.slice(0, 32) || "Instagram Post",
+      title,
       filename: `${item.id}.xhtml`,
+      downloadItems,
     });
   }
 
-  return tasks;
+  return plans;
 }
 
 /**
- * チャプタータスク 1 件分の画像を保存し、チャプター HTML を生成します。
+ * チャプター構成計画から並列ダウンロード用のフラットな画像タスク列を生成します。
  */
-async function prepareChapterFromTask(
-  task: ChapterTask,
-  mediaBinary: Buffer,
-  template: LayoutTemplate,
-  outputDir: string,
-): Promise<EpubChapter> {
-  const imagePath = await saveMediaBinary(task.downloadItem.id, mediaBinary, outputDir);
-  const html = task.renderOptions
-    ? renderChapterHtml(template, task.sourceItem, `file://${imagePath}`, task.renderOptions)
-    : renderChapterHtml(template, task.sourceItem, `file://${imagePath}`);
-
-  return {
-    title: task.title,
-    data: html,
-    filename: task.filename,
-  };
+function flattenDownloadTasks(plans: ChapterPlan[]): ImageDownloadTask[] {
+  const tasks: ImageDownloadTask[] = [];
+  for (const [chapterPlanIndex, plan] of plans.entries()) {
+    for (const downloadItem of plan.downloadItems) {
+      tasks.push({ chapterPlanIndex, downloadItem });
+    }
+  }
+  return tasks;
 }

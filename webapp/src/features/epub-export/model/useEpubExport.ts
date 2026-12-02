@@ -6,7 +6,7 @@
 import type * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestEpub, type FeedFilter } from "@/lib/client/instagram";
-import { validateEpubTitle } from "@/lib/epub/epub-request.schema";
+import { validateChapterTitleTemplate, validateEpubTitle } from "@/lib/epub/epub-request.schema";
 import type { EpubCustomSettings, EpubSortOrder, ExportProgress, FeedPostItem } from "@/types/ui";
 import {
   applyUsernameDefaultsToSettings,
@@ -52,6 +52,8 @@ export interface UseEpubExportResult {
   setCustomSettings: React.Dispatch<React.SetStateAction<EpubCustomSettings>>;
   /** 投稿の並び順のみを更新するハンドラ */
   setSortOrder: (sortOrder: EpubSortOrder) => void;
+  /** 各ページの章タイトルテンプレートのみを更新するハンドラ */
+  setChapterTitleTemplate: (chapterTitleTemplate: string) => void;
   /** 現在のユーザー名に応じた推奨書籍タイトル */
   recommendedTitle: string;
   /** EPUB 生成・書き出しの進行状態 */
@@ -66,8 +68,10 @@ export interface UseEpubExportResult {
   closeModal: () => void;
   /** 装丁フォームのバリデーションエラー表示フラグ */
   showValidationErrors: boolean;
-  /** タイトル入力欄へフォーカス誘導するための Ref */
+  /** 書籍タイトル入力欄へフォーカス誘導するための Ref */
   titleInputRef: React.RefObject<HTMLInputElement | null>;
+  /** 章タイトルテンプレート入力欄へフォーカス誘導するための Ref */
+  chapterTitleInputRef: React.RefObject<HTMLInputElement | null>;
   /** デモ体験モード用の装丁設定を適用するハンドラ */
   applyDemoSettings: (demoUsername: string) => void;
   /** 装丁設定・バリデーション状態・生成済みリソースを初期化するハンドラ */
@@ -106,6 +110,7 @@ export function useEpubExport({
   const [showValidationErrors, setShowValidationErrors] = useState(false);
   const downloadUrlRef = useRef<string | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const chapterTitleInputRef = useRef<HTMLInputElement | null>(null);
 
   const recommendedTitle = resolveRecommendedBookTitle(username);
   const isGenerating = exportProgress.status === "generating";
@@ -131,6 +136,10 @@ export function useEpubExport({
 
   const setSortOrder = useCallback((sortOrder: EpubSortOrder) => {
     setCustomSettings((prev) => ({ ...prev, sortOrder }));
+  }, []);
+
+  const setChapterTitleTemplate = useCallback((chapterTitleTemplate: string) => {
+    setCustomSettings((prev) => ({ ...prev, chapterTitleTemplate }));
   }, []);
 
   const openModal = useCallback(() => {
@@ -168,6 +177,14 @@ export function useEpubExport({
       }
       if (selectedPosts.length === 0) {
         onError("収録する投稿が1件も選択されていません。投稿を選択してください。");
+        return;
+      }
+      const chapterTitleError = validateChapterTitleTemplate(customSettings.chapterTitleTemplate);
+      if (chapterTitleError) {
+        setShowValidationErrors(true);
+        onError(chapterTitleError);
+        chapterTitleInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        chapterTitleInputRef.current?.focus();
         return;
       }
       const titleError = validateEpubTitle(customSettings.title);
@@ -235,6 +252,7 @@ export function useEpubExport({
     customSettings,
     setCustomSettings,
     setSortOrder,
+    setChapterTitleTemplate,
     recommendedTitle,
     exportProgress,
     isGenerating,
@@ -243,6 +261,7 @@ export function useEpubExport({
     closeModal,
     showValidationErrors,
     titleInputRef,
+    chapterTitleInputRef,
     applyDemoSettings,
     resetExportState,
     generateEpub,

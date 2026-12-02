@@ -6,6 +6,7 @@ import {
   EpubRequestValidationError,
   parseEpubDemoRequestPayload,
   parseEpubRequestPayload,
+  validateChapterTitleTemplate,
   validateEpubTitle,
 } from "@/lib/epub/epub-request.schema";
 
@@ -29,6 +30,40 @@ describe("EPUB書籍タイトルの入力検証 (validateEpubTitle)", () => {
     },
   ])("タイトルが $label の場合に期待通りの検証結果を返すこと", ({ title, expected }) => {
     expect(validateEpubTitle(title)).toBe(expected);
+  });
+});
+
+describe("EPUBページタイトルテンプレートの入力検証 (validateChapterTitleTemplate)", () => {
+  it.each([
+    { label: "デフォルト形式", template: "Post {N}: {YYYY/MM/DD}", expected: null },
+    { label: "1文字の最小有効値", template: "A", expected: null },
+    { label: "50文字の上限ちょうど", template: "あ".repeat(50), expected: null },
+    { label: "前後空白込みでトリム後50文字", template: `  ${"a".repeat(50)}  `, expected: null },
+    { label: "定義外プレースホルダー含む任意文字列", template: "記録 {foo}", expected: null },
+    { label: "空文字", template: "", expected: "ページタイトルを入力してください" },
+    { label: "半角スペースのみ", template: "   ", expected: "ページタイトルを入力してください" },
+    {
+      label: "全角スペース・タブ・改行のみ",
+      template: "　\t\n",
+      expected: "ページタイトルを入力してください",
+    },
+    {
+      label: "51文字の上限超過",
+      template: "あ".repeat(51),
+      expected: "ページタイトルは50文字以内で入力してください",
+    },
+    {
+      label: "途中に改行を含む",
+      template: "Post {N}\n{YYYY/MM/DD}",
+      expected: "ページタイトルに改行や制御文字は使用できません",
+    },
+    {
+      label: "NUL制御文字を含む",
+      template: "Post\u0000{N}",
+      expected: "ページタイトルに改行や制御文字は使用できません",
+    },
+  ])("テンプレートが $label の場合に期待通りの検証結果を返すこと", ({ template, expected }) => {
+    expect(validateChapterTitleTemplate(template)).toBe(expected);
   });
 });
 
@@ -62,6 +97,8 @@ describe("EPUB生成リクエストの正規化パーサー (parseEpubRequestPay
       },
       coverTheme: "navy",
       sortOrder: "desc",
+      chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
+      timeZone: "UTC",
       selectedMediaIds: ["1", "2"],
       excludedMediaIds: undefined,
       selectedCarouselChildren: {
@@ -201,6 +238,25 @@ describe("EPUB生成リクエストの正規化パーサー (parseEpubRequestPay
         excludedMediaIds: ["2"],
       },
       expectedMessage: "selectedMediaIds と excludedMediaIds を同時に指定することはできません",
+    },
+    {
+      label: "chapterTitleTemplate が空文字",
+      raw: { filter: { maxCount: 10 }, metadata: validMetadata, chapterTitleTemplate: "" },
+      expectedMessage: "ページタイトルを入力してください",
+    },
+    {
+      label: "chapterTitleTemplate が51文字超過",
+      raw: {
+        filter: { maxCount: 10 },
+        metadata: validMetadata,
+        chapterTitleTemplate: "a".repeat(51),
+      },
+      expectedMessage: "ページタイトルは50文字以内で入力してください",
+    },
+    {
+      label: "不正な timeZone",
+      raw: { filter: { maxCount: 10 }, metadata: validMetadata, timeZone: "Invalid/Zone" },
+      expectedMessage: "timeZone の値が不正です",
     },
   ])(
     "不正入力 ($label) で EpubRequestValidationError を送出すること",

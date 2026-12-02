@@ -194,6 +194,8 @@ describe("フィードEPUB生成オーケストレーション (generateFeedEpub
           },
           coverTheme: "navy",
           sortOrder: "desc",
+          chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
+          timeZone: "UTC",
         },
       }),
     ).rejects.toThrow(EpubRequestValidationError);
@@ -217,6 +219,8 @@ describe("フィードEPUB生成オーケストレーション (generateFeedEpub
         },
         coverTheme: "ivory",
         sortOrder: "asc",
+        chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
+        timeZone: "UTC",
         selectedMediaIds: ["2"],
       },
     });
@@ -279,6 +283,8 @@ describe("デモ用EPUB生成サービス (resolveAllowedDemoItems / generateDem
       },
       coverTheme: "purple",
       sortOrder: "asc",
+      chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
+      timeZone: "UTC",
     });
 
     expect(itemCount).toBe(2);
@@ -304,6 +310,8 @@ describe("デモ用EPUB生成サービス (resolveAllowedDemoItems / generateDem
         },
         coverTheme: "navy",
         sortOrder: "desc",
+        chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
+        timeZone: "UTC",
       }),
     ).rejects.toThrow(EpubRequestValidationError);
 

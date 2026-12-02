@@ -1,14 +1,13 @@
 /**
- * @file EPUB チャプター材料準備（並列メディア取得・順序保証・カルーセル展開）の単体テスト。
+ * @file EPUB チャプター材料準備（並列メディア取得・順序保証・カルーセル統合・章タイトル展開）の単体テスト。
  */
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { prepareChapters, type LayoutTemplate } from "@/lib/epub/chapter-preparer";
+import { prepareChapters } from "@/lib/epub/chapter-preparer";
 import { INSTAGRAM_MEDIA_FETCH_CONCURRENCY } from "@/lib/instagram/media-fetcher";
-import { loadLayoutTemplate } from "@/lib/epub/template-renderer";
 import type { InstagramMedia } from "@/lib/instagram/types";
 
 /** 元の fetch 実装（テスト後に確実に復元する） */
@@ -46,12 +45,10 @@ function createImageResponse(imageBytes: Buffer): Response {
 
 describe("EPUB チャプター材料準備 (prepareChapters)", () => {
   let tempDir: string;
-  let template: LayoutTemplate;
   let sampleImageBytes: Buffer;
 
   beforeEach(async () => {
     tempDir = await mkdtemp(path.join(os.tmpdir(), "chapter-preparer-test-"));
-    template = await loadLayoutTemplate();
     sampleImageBytes = await readFile(sampleImagePath);
     globalThis.fetch = vi
       .fn()
@@ -93,19 +90,25 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
       items: sortableItems,
       selectedMediaIds: ["middle", "oldest"],
       sortOrder: "asc",
-      template,
+      chapterTitleTemplate: "Day {N} ({YYYY/MM/DD})",
+      timeZone: "UTC",
       outputDir: tempDir,
     });
 
     expect(chapters.map((chapter) => chapter.filename)).toEqual(["oldest.xhtml", "middle.xhtml"]);
-    expect(chapters.map((chapter) => chapter.title)).toEqual(["Oldest", "Middle"]);
+    expect(chapters.map((chapter) => chapter.title)).toEqual([
+      "Day 1 (2026/09/01)",
+      "Day 2 (2026/09/02)",
+    ]);
     expect(existsSync(path.join(tempDir, "oldest.jpg"))).toBe(true);
     expect(existsSync(path.join(tempDir, "middle.jpg"))).toBe(true);
     expect(existsSync(path.join(tempDir, "newest.jpg"))).toBe(false);
-    expect(chapters[0]?.data).toContain(`file://${path.join(tempDir, "oldest.jpg")}`);
+    expect(chapters[0]?.data).toContain(
+      `<img src="file://${path.join(tempDir, "oldest.jpg")}" alt="Instagram Post Image" width="602" height="603"/>`,
+    );
   });
 
-  it("不正なtimestampを持つ投稿は末尾に元順のまま配置する", async () => {
+  it("不正なtimestampを持つ投稿は末尾に元順のまま配置し、日付部分へ元文字列を出力する", async () => {
     const mixedTimestampItems: InstagramMedia[] = [
       {
         id: "invalid-1",
@@ -140,7 +143,7 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
     const chapters = await prepareChapters({
       items: mixedTimestampItems,
       sortOrder: "asc",
-      template,
+      timeZone: "UTC",
       outputDir: tempDir,
     });
 
@@ -150,10 +153,16 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
       "invalid-1.xhtml",
       "invalid-2.xhtml",
     ]);
+    expect(chapters.map((chapter) => chapter.title)).toEqual([
+      "Post 1: 2026/09/01",
+      "Post 2: 2026/09/02",
+      "Post 3: not-a-date",
+      "Post 4: still-not-a-date",
+    ]);
   });
 
-  it("カルーセル投稿は選択された複数枚を1ページ1画像として連番ページに展開する", async () => {
-    const carouselItem: InstagramMedia = {
+  it("カルーセル投稿は選択された複数画像を1ポスト1チャプターにまとめ、0枚選択投稿はスキップして後続番号を詰める", async () => {
+    const carouselIncluded: InstagramMedia = {
       id: "carousel-1",
       caption: "旅の思い出アルバム",
       media_type: "CAROUSEL_ALBUM",
@@ -168,67 +177,55 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
         ],
       },
     };
+    const carouselSkipped: InstagramMedia = {
+      id: "carousel-2",
+      caption: "空カルーセル",
+      media_type: "CAROUSEL_ALBUM",
+      media_url: "https://cdn.example.com/e1.jpg",
+      permalink: "https://instagram.com/p/empty",
+      timestamp: "2026-09-02T00:00:00.000Z",
+      children: {
+        data: [{ id: "e-1", media_type: "IMAGE", media_url: "https://cdn.example.com/e1.jpg" }],
+      },
+    };
+    const singleAfter: InstagramMedia = {
+      id: "keep-post",
+      caption: "残す投稿",
+      media_type: "IMAGE",
+      media_url: "https://cdn.example.com/keep.jpg",
+      permalink: "https://instagram.com/p/keep",
+      timestamp: "2026-09-03T00:00:00.000Z",
+    };
 
     const chapters = await prepareChapters({
-      items: [carouselItem],
+      items: [carouselIncluded, carouselSkipped, singleAfter],
+      sortOrder: "asc",
+      timeZone: "UTC",
       selectedCarouselChildren: {
         "carousel-1": ["child-1", "child-3"],
+        "carousel-2": [],
       },
-      template,
       outputDir: tempDir,
     });
 
     expect(chapters.map((chapter) => chapter.filename)).toEqual([
-      "carousel-1_1.xhtml",
-      "carousel-1_2.xhtml",
+      "carousel-1.xhtml",
+      "keep-post.xhtml",
     ]);
     expect(chapters.map((chapter) => chapter.title)).toEqual([
-      "旅の思い出アルバム (1/2)",
-      "旅の思い出アルバム (2/2)",
+      "Post 1: 2026/09/01",
+      "Post 2: 2026/09/03",
     ]);
+    expect(chapters[0]?.data).toContain(`file://${path.join(tempDir, "carousel-1_1.jpg")}`);
+    expect(chapters[0]?.data).toContain(`file://${path.join(tempDir, "carousel-1_2.jpg")}`);
+    expect(chapters[0]?.data).toContain('<div class="carousel-page">');
     expect(chapters[0]?.data).toContain('<p class="caption">旅の思い出アルバム</p>');
-    expect(chapters[1]?.data).toContain('<p class="caption"></p>');
+    expect(globalThis.fetch).toHaveBeenCalledTimes(3);
     expect(globalThis.fetch).toHaveBeenCalledWith("https://cdn.example.com/c1.jpg");
     expect(globalThis.fetch).toHaveBeenCalledWith("https://cdn.example.com/c3.jpg");
-    expect(globalThis.fetch).not.toHaveBeenCalledWith("https://cdn.example.com/c2.jpg");
-  });
-
-  it("選択画像が0枚のカルーセル投稿はスキップして残りの投稿のみ処理する", async () => {
-    const mixedItems: InstagramMedia[] = [
-      {
-        id: "empty-carousel",
-        caption: "空カルーセル",
-        media_type: "CAROUSEL_ALBUM",
-        media_url: "https://cdn.example.com/e1.jpg",
-        permalink: "https://instagram.com/p/empty",
-        timestamp: "2026-09-01T00:00:00.000Z",
-        children: {
-          data: [{ id: "e-1", media_type: "IMAGE", media_url: "https://cdn.example.com/e1.jpg" }],
-        },
-      },
-      {
-        id: "keep-post",
-        caption: "残す投稿",
-        media_type: "IMAGE",
-        media_url: "https://cdn.example.com/keep.jpg",
-        permalink: "https://instagram.com/p/keep",
-        timestamp: "2026-09-02T00:00:00.000Z",
-      },
-    ];
-
-    const chapters = await prepareChapters({
-      items: mixedItems,
-      sortOrder: "asc",
-      selectedCarouselChildren: {
-        "empty-carousel": [],
-      },
-      template,
-      outputDir: tempDir,
-    });
-
-    expect(chapters.map((chapter) => chapter.filename)).toEqual(["keep-post.xhtml"]);
-    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
     expect(globalThis.fetch).toHaveBeenCalledWith("https://cdn.example.com/keep.jpg");
+    expect(globalThis.fetch).not.toHaveBeenCalledWith("https://cdn.example.com/c2.jpg");
+    expect(globalThis.fetch).not.toHaveBeenCalledWith("https://cdn.example.com/e1.jpg");
   });
 
   it("複数投稿のメディア取得を同時実行数上限内で並列実行する", async () => {
@@ -254,7 +251,6 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
     const chapters = await prepareChapters({
       items: manyItems,
       sortOrder: "asc",
-      template,
       outputDir: tempDir,
     });
 
@@ -313,7 +309,7 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
     const chapters = await prepareChapters({
       items: orderedItems,
       sortOrder: "asc",
-      template,
+      timeZone: "UTC",
       outputDir: tempDir,
     });
 
@@ -330,14 +326,14 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
       "post-4.xhtml",
     ]);
     expect(chapters.map((chapter) => chapter.title)).toEqual([
-      "First",
-      "Second",
-      "Third",
-      "Fourth",
+      "Post 1: 2026/09/01",
+      "Post 2: 2026/09/02",
+      "Post 3: 2026/09/03",
+      "Post 4: 2026/09/04",
     ]);
   });
 
-  it("カルーセル展開時のダウンロード完了順が前後してもスライド順と連番を厳密に維持する", async () => {
+  it("カルーセル展開時のダウンロード完了順が前後してもスライド順を厳密に維持する", async () => {
     const carouselAndSingleItems: InstagramMedia[] = [
       {
         id: "carousel-a",
@@ -381,7 +377,7 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
     const chapters = await prepareChapters({
       items: carouselAndSingleItems,
       sortOrder: "asc",
-      template,
+      timeZone: "UTC",
       outputDir: tempDir,
     });
 
@@ -392,17 +388,20 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
       "https://cdn.example.com/b.jpg",
     ]);
     expect(chapters.map((chapter) => chapter.filename)).toEqual([
-      "carousel-a_1.xhtml",
-      "carousel-a_2.xhtml",
-      "carousel-a_3.xhtml",
+      "carousel-a.xhtml",
       "single-b.xhtml",
     ]);
     expect(chapters.map((chapter) => chapter.title)).toEqual([
-      "アルバムA (1/3)",
-      "アルバムA (2/3)",
-      "アルバムA (3/3)",
-      "単体B",
+      "Post 1: 2026/09/01",
+      "Post 2: 2026/09/02",
     ]);
+    const carouselHtml = chapters[0]?.data ?? "";
+    const pos1 = carouselHtml.indexOf("carousel-a_1.jpg");
+    const pos2 = carouselHtml.indexOf("carousel-a_2.jpg");
+    const pos3 = carouselHtml.indexOf("carousel-a_3.jpg");
+    expect(pos1).toBeGreaterThan(-1);
+    expect(pos1).toBeLessThan(pos2);
+    expect(pos2).toBeLessThan(pos3);
   });
 
   it("並列ダウンロードの途中でHTTPエラーが発生した場合は未着手タスクを起動せず例外を送出する", async () => {
@@ -430,11 +429,37 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
       prepareChapters({
         items: manyItems,
         sortOrder: "asc",
-        template,
         outputDir: tempDir,
       }),
     ).rejects.toThrow("画像の取得に失敗しました: 500");
 
     expect(startedUrls.length).toBeLessThanOrEqual(INSTAGRAM_MEDIA_FETCH_CONCURRENCY);
+  });
+
+  it("画像最適化がフォールバックした場合でも width/height 省略でチャプター生成を継続する", async () => {
+    const invalidBytes = Buffer.from("not-an-image-buffer");
+    globalThis.fetch = vi.fn().mockResolvedValue(createImageResponse(invalidBytes));
+
+    const chapters = await prepareChapters({
+      items: [
+        {
+          id: "fallback-post",
+          caption: "フォールバック投稿",
+          media_url: "https://cdn.example.com/fallback.jpg",
+          permalink: "https://instagram.com/p/fallback",
+          timestamp: "2026-09-01T00:00:00.000Z",
+        },
+      ],
+      sortOrder: "asc",
+      timeZone: "UTC",
+      outputDir: tempDir,
+    });
+
+    expect(chapters).toHaveLength(1);
+    expect(chapters[0]?.data).toContain(
+      `<img src="file://${path.join(tempDir, "fallback-post.jpg")}" alt="Instagram Post Image"/>`,
+    );
+    expect(chapters[0]?.data).not.toContain("width=");
+    expect(chapters[0]?.data).not.toContain("height=");
   });
 });

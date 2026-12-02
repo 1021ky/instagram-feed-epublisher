@@ -116,7 +116,6 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     expect(response.headers.get("Content-Disposition")).toBe(
       "attachment; filename=instagram-feed.epub",
     );
-
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
     expect(entries.has("OEBPS/2.xhtml")).toBe(true);
     expect(entries.has("OEBPS/1.xhtml")).toBe(false);
@@ -357,9 +356,9 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
 
     expect(response.status).toBe(200);
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
-    expect(entries.has("OEBPS/1_1.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/1_2.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/1_3.xhtml")).toBe(false);
+    expect(entries.has("OEBPS/1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1_1.xhtml")).toBe(false);
+    expect(entries.has("OEBPS/1_2.xhtml")).toBe(false);
     expect(globalThis.fetch).toHaveBeenCalledWith("https://cdn.example.com/c1.jpg");
     expect(globalThis.fetch).toHaveBeenCalledWith("https://cdn.example.com/c3.jpg");
     expect(globalThis.fetch).not.toHaveBeenCalledWith("https://cdn.example.com/c2.jpg");

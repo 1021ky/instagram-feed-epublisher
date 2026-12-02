@@ -10,6 +10,7 @@ const baseSettings: EpubCustomSettings = {
   author: "@demo_user",
   coverTheme: "navy",
   sortOrder: "asc",
+  chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
   contact: "demo@example.com",
   instagramUrl: "https://instagram.com/demo_user",
 };
@@ -72,10 +73,10 @@ describe("EPUB装丁設定ステップ (EpubCustomizeStep)", () => {
       expectRestoreButton: true,
     },
     {
-      label: "空文字でも初期表示（未操作・未送信）ではエラーを表示しない",
+      label: "空文字の場合は未送信状態でも即座にインラインエラーと推奨タイトル入力補助を表示する",
       title: "",
       showValidationErrors: false,
-      expectError: false,
+      expectError: true,
       expectRestoreButton: true,
     },
   ])(
@@ -90,6 +91,7 @@ describe("EPUB装丁設定ステップ (EpubCustomizeStep)", () => {
             author: "@demo_user",
             coverTheme: "navy",
             sortOrder: "asc",
+            chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
           }}
           onChange={() => undefined}
         />,
