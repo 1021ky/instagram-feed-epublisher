@@ -30,6 +30,25 @@
       }
     },
     {
+      "files": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx"],
+      "rules": {
+        "eslint/no-console": "error"
+      }
+    },
+    {
+      "files": [
+        "src/lib/logger.ts",
+        "src/lib/client/logger.ts",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.browser.test.ts",
+        "**/*.browser.test.tsx"
+      ],
+      "rules": {
+        "eslint/no-console": "off"
+      }
+    },
+    {
       "files": ["e2e/**/*.ts"],
       "jsPlugins": ["./scripts/oxlint-plugin-playwright.mjs"],
       "plugins": ["eslint", "typescript", "unicorn", "oxc", "vitest"],

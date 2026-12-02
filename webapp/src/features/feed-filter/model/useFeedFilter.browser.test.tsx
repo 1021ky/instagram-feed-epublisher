@@ -93,8 +93,9 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
     await expect.element(screen.getByTestId("loading-hashtags")).toHaveTextContent("false");
   });
 
-  it("ハッシュタグ候補取得 API が失敗しても警告のみで空配列へフォールバックすること", async () => {
+  it("ハッシュタグ候補取得 API が失敗してもエラー通知せず空配列へフォールバックし、テスト環境では警告ログを抑止すること", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onError = vi.fn();
     globalThis.fetch = vi.fn().mockResolvedValue(createJsonResponse({ error: "API error" }, 500));
 
     const screen = await render(
@@ -103,14 +104,15 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
         isDemoMode={false}
         canUseApp={true}
         sortOrder="asc"
-        onError={vi.fn()}
+        onError={onError}
         onFeedFetched={vi.fn()}
       />,
     );
 
     await expect.element(screen.getByTestId("loading-hashtags")).toHaveTextContent("false");
     await expect.element(screen.getByTestId("suggestions")).toHaveTextContent("");
-    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 
   it("未ログイン状態で取得実行するとエラー通知のみ行い API を呼ばないこと", async () => {

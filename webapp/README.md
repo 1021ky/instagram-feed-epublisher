@@ -68,12 +68,13 @@ webapp/
     │   └── epub-export/  # Step 3: EPUB 装丁設定・表紙テーマ・生成実行・書き出しモーダル
     ├── lib/              # 共通ライブラリ・ビジネスロジック
     │   ├── auth/         # 認証セッション管理・退会処理
-    │   ├── client/       # フロントエンド向け API クライアント（`instagram.ts`, `epub.ts`, `user.ts`）
+    │   ├── client/       # フロントエンド向け API クライアント（`instagram.ts`, `epub.ts`, `user.ts`）・ブラウザ向けロガー（`logger.ts`）
     │   ├── epub/         # EPUB 生成サービス（DI）・Composition Root（`composition.ts`）・組版・章タイトル展開・表紙レンダリング
     │   ├── format/       # 日時・タイムゾーン変換フォーマットユーティリティ
     │   ├── http/         # API 共通エラー定義・HTTP エラーレスポンス変換
     │   ├── instagram/    # Instagram Graph API 連携・投稿絞り込み・ハッシュタグ集計
-    │   └── env.ts        # 環境変数の検証・読み込み
+    │   ├── env.ts        # 環境変数の検証・読み込み
+    │   └── logger.ts     # サーバー側構造化ロガー（本番 Cloud Logging 1 行 JSON / テスト・E2E 抑止対応）
     └── types/            # UI・ドメイン共通型定義 (ui.ts 等)
 ```
 
@@ -86,7 +87,7 @@ webapp/
 - インタラクティブ UI モード: `pnpm e2etest:ui`
 - レポート出力付き実行（サーバーを常駐させず `webapp/playwright-report/` 配下に `index.html`・`summary.md`・`results.json`・動画・スクリーンショットを静的出力して終了）: `pnpm e2etest:report`
 - デフォルトの E2E `baseURL`: `http://localhost:3100`（ローカル開発用の `https://localhost:3000` とポート競合しない独立プロセスで自動起動）
-- ビルド出力先（`distDir`）の分離: E2E 用 `next dev` は `NEXT_DIST_DIR=".next-e2e"` で起動するため、`pnpm dev`（`.next`）を起動したままでも `.next/dev` ロック競合や `stale` キャッシュ汚染なしで E2E を実行できます（`pnpm clean` で `.next` / `.next-e2e` の両方を削除可能）。
+- ビルド出力先（`distDir`）の分離とログ抑止: E2E 用 `next dev` は `NEXT_DIST_DIR=".next-e2e"`・`LOG_LEVEL="silent"`・`NEXT_PUBLIC_LOG_LEVEL="silent"` で起動するため、`pnpm dev`（`.next`）を起動したままでも `.next/dev` ロック競合や `stale` キャッシュ汚染・異常系テスト時の警告スタックトレースノイズなしで E2E を実行できます（`pnpm clean` で `.next` / `.next-e2e` の両方を削除可能）。
 - 外部通信の安全性: `docs/openapi/instagram-graph-api.openapi.yaml` に準拠したローカルモックサーバー（`127.0.0.1:4010`）が自動起動し、本番 Instagram API へ一切アクセスせずに OAuth ログイン〜BFF API〜UI 操作を一気通貫で検証します。
 - コード品質ガード: `webapp/e2e/AGENTS.md` および `scripts/oxlint-plugin-playwright.mjs` により、POM 構造・User-Facing ロケータ・Web-First Assertions が `pnpm lint:code`（およびルート `pnpm lint` / `pnpm verify`）で機械的に強制されます。
 - 完了前検証ゲート: リポジトリルートの `pnpm verify` および [`.agent/skills/verification-gate/SKILL.md`](../.agent/skills/verification-gate/SKILL.md) により、変更完了前の全検証と E2E 追加・更新判断を標準化しています。

@@ -10,12 +10,15 @@ import {
   fetchInstagramFeed,
   type FeedFilter,
 } from "@/lib/client/instagram";
+import { getClientLogger } from "@/lib/client/logger";
 import { sampleDemoFeedData } from "@/lib/demo/sampleData";
 import { applyFeedFilter } from "@/lib/instagram/filter-service";
 import { extractHashtagsFromPosts } from "@/lib/instagram/hashtag-service";
 import { validateFeedFilter } from "@/lib/instagram/instagram-api.schema";
 import type { EpubSortOrder, FeedFilterOptions, FeedPostItem, HashtagSuggestion } from "@/types/ui";
 import { createInitialFeedFilter, DEFAULT_FEED_MAX_COUNT, toFeedFetchFilter } from "./date-preset";
+
+const logger = getClientLogger("features.feed-filter");
 
 /**
  * フィード絞り込み・取得管理フックが受け取る外部状態および連携コールバック。
@@ -112,7 +115,7 @@ export function useFeedFilter({
         }
       })
       .catch((err) => {
-        console.warn("ハッシュタグ候補の自動取得をスキップしました:", err);
+        logger.warn("ハッシュタグ候補の自動取得をスキップしました", { error: err });
         if (!cancelled) {
           setFetchedHashtags([]);
         }
@@ -202,7 +205,7 @@ export function useFeedFilter({
         onFetchSuccess?.();
       }
     } catch (e) {
-      console.error(e);
+      logger.error("フィード取得に失敗しました", { error: e });
       onError(e instanceof Error ? e.message : "フィード取得に失敗しました");
     } finally {
       setLoadingFeed(false);

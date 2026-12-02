@@ -100,35 +100,116 @@ describe("環境変数 Zod v4 バリデーション (env)", () => {
 
   it.each([
     {
-      label: "テスト環境かつ未指定 -> fatal",
+      label: "テスト環境かつ未指定 -> silent かつ抑止有効",
       env: { NODE_ENV: "test" },
-      expected: { isTest: true, isDevelopment: true, logLevel: "fatal" },
+      expected: {
+        isTest: true,
+        isProduction: false,
+        isDevelopment: true,
+        isSilent: true,
+        logLevel: "silent",
+      },
     },
     {
       label: "本番環境かつ未指定 -> info",
       env: { NODE_ENV: "production" },
-      expected: { isTest: false, isDevelopment: false, logLevel: "info" },
+      expected: {
+        isTest: false,
+        isProduction: true,
+        isDevelopment: false,
+        isSilent: false,
+        logLevel: "info",
+      },
     },
     {
       label: "開発環境かつ debug 明示",
       env: { NODE_ENV: "development", LOG_LEVEL: "debug" },
-      expected: { isTest: false, isDevelopment: true, logLevel: "debug" },
+      expected: {
+        isTest: false,
+        isProduction: false,
+        isDevelopment: true,
+        isSilent: false,
+        logLevel: "debug",
+      },
+    },
+    {
+      label: "開発環境かつ LOG_LEVEL=silent -> E2E 等での完全抑止",
+      env: { NODE_ENV: "development", LOG_LEVEL: "  SILENT  " },
+      expected: {
+        isTest: false,
+        isProduction: false,
+        isDevelopment: true,
+        isSilent: true,
+        logLevel: "silent",
+      },
+    },
+    {
+      label: "本番環境かつ LOG_LEVEL=silent -> 抑止有効",
+      env: { NODE_ENV: "production", LOG_LEVEL: "silent" },
+      expected: {
+        isTest: false,
+        isProduction: true,
+        isDevelopment: false,
+        isSilent: true,
+        logLevel: "silent",
+      },
     },
   ])("ロガー環境変数の解決: $label", ({ env, expected }) => {
     expect(getLoggerEnv(env)).toEqual(expected);
   });
 
-  it("不正な LOG_LEVEL が指定された場合に検証エラーを送出すること", () => {
-    expect(() => getLoggerEnv({ LOG_LEVEL: "verbose" })).toThrow();
+  it.each([
+    { label: "サーバー LOG_LEVEL の未対応値", run: () => getLoggerEnv({ LOG_LEVEL: "verbose" }) },
+    {
+      label: "クライアント NEXT_PUBLIC_LOG_LEVEL の未対応値",
+      run: () => getPublicEnv({ NEXT_PUBLIC_LOG_LEVEL: "warning" }),
+    },
+  ])("不正なログレベル ($label) が指定された場合に検証エラーを送出すること", ({ run }) => {
+    expect(run).toThrow();
   });
 
-  it("公開環境変数のフォールバックとカスタム URL 指定を解決できること", () => {
-    expect(getPublicEnv({})).toEqual({ contactFormUrl: DEFAULT_CONTACT_FORM_URL });
-    expect(
-      getPublicEnv({ NEXT_PUBLIC_CONTACT_FORM_URL: "https://forms.example.com/contact/" }),
-    ).toEqual({
-      contactFormUrl: "https://forms.example.com/contact",
-    });
+  it.each([
+    {
+      label: "未設定環境 -> デフォルト URL と debug",
+      env: {},
+      expected: { contactFormUrl: DEFAULT_CONTACT_FORM_URL, logLevel: "debug" },
+    },
+    {
+      label: "本番環境かつ未指定 -> デフォルト warn",
+      env: { NODE_ENV: "production" },
+      expected: { contactFormUrl: DEFAULT_CONTACT_FORM_URL, logLevel: "warn" },
+    },
+    {
+      label: "開発環境かつ未指定 -> デフォルト debug",
+      env: { NODE_ENV: "development" },
+      expected: { contactFormUrl: DEFAULT_CONTACT_FORM_URL, logLevel: "debug" },
+    },
+    {
+      label: "テスト環境かつ未指定 -> デフォルト silent",
+      env: { NODE_ENV: "test" },
+      expected: { contactFormUrl: DEFAULT_CONTACT_FORM_URL, logLevel: "silent" },
+    },
+    {
+      label: "本番環境かつ NEXT_PUBLIC_LOG_LEVEL=info 明示上書き",
+      env: { NODE_ENV: "production", NEXT_PUBLIC_LOG_LEVEL: "  INFO " },
+      expected: { contactFormUrl: DEFAULT_CONTACT_FORM_URL, logLevel: "info" },
+    },
+    {
+      label: "開発環境かつ NEXT_PUBLIC_LOG_LEVEL=silent 明示上書き (E2E 抑止)",
+      env: { NODE_ENV: "development", NEXT_PUBLIC_LOG_LEVEL: "silent" },
+      expected: { contactFormUrl: DEFAULT_CONTACT_FORM_URL, logLevel: "silent" },
+    },
+    {
+      label: "カスタム問い合わせ URL の末尾スラッシュ正規化と error レベル指定",
+      env: {
+        NODE_ENV: "production",
+        NEXT_PUBLIC_CONTACT_FORM_URL: "https://forms.example.com/contact/",
+        NEXT_PUBLIC_LOG_LEVEL: "error",
+      },
+      expected: { contactFormUrl: "https://forms.example.com/contact", logLevel: "error" },
+    },
+  ])("公開環境変数の解決: $label", ({ env, expected }) => {
+    expect(getPublicEnv(env)).toEqual(expected);
   });
 
   it("本番必須環境変数検証 (validateProductionEnv) が正常値を通し欠落値を拒否すること", () => {

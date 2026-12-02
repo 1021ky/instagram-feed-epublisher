@@ -1,5 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { configureSync, type LogRecord } from "@logtape/logtape";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { configureServerLogger } from "@/lib/logger";
 
+/** Better Auth の GET / POST ハンドラを差し替えるためのテスト用モック */
 const { mockHandlers } = vi.hoisted(() => ({
   mockHandlers: {
     GET: vi.fn(),
@@ -22,6 +25,10 @@ describe("認証ルートハンドラ (/api/auth/[...all])", () => {
     vi.clearAllMocks();
   });
 
+  afterEach(() => {
+    configureServerLogger();
+  });
+
   describe("GET ハンドラ", () => {
     it("handlers.GET を呼び出してそのレスポンスを返すこと", async () => {
       const expectedResponse = new Response("ok", { status: 200 });
@@ -34,8 +41,20 @@ describe("認証ルートハンドラ (/api/auth/[...all])", () => {
       expect(response).toBe(expectedResponse);
     });
 
-    it("サインインまたはコールバック URL のセンシティブパラメータをマスクしてログ出力すること", async () => {
-      const consoleInfoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    it("サインインまたはコールバック URL のセンシティブパラメータをマスクして構造化ログ出力すること", async () => {
+      const records: LogRecord[] = [];
+      configureSync({
+        reset: true,
+        sinks: {
+          capture: (record) => {
+            records.push(record);
+          },
+        },
+        loggers: [
+          { category: [], lowestLevel: "debug", sinks: ["capture"] },
+          { category: ["logtape", "meta"], lowestLevel: null, sinks: [] },
+        ],
+      });
       mockHandlers.GET.mockResolvedValue(new Response("ok"));
 
       const request = new Request(
@@ -51,22 +70,24 @@ describe("認証ルートハンドラ (/api/auth/[...all])", () => {
 
       await GET(request);
 
-      expect(consoleInfoSpy).toHaveBeenCalledWith(
-        "[auth] request",
+      expect(records).toEqual([
         expect.objectContaining({
-          method: "GET",
-          pathname: "/api/auth/callback/instagram",
-          params: {
-            code: "***(11)",
-            state: "***(7)",
-            other: "public",
-          },
-          host: "localhost",
-          proto: "https",
+          category: ["api.auth"],
+          level: "info",
+          rawMessage: "Auth request",
+          properties: expect.objectContaining({
+            method: "GET",
+            pathname: "/api/auth/callback/instagram",
+            params: {
+              code: "***(11)",
+              state: "***(7)",
+              other: "public",
+            },
+            host: "localhost",
+            proto: "https",
+          }),
         }),
-      );
-
-      consoleInfoSpy.mockRestore();
+      ]);
     });
   });
 
