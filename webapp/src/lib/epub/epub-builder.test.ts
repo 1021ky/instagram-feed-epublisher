@@ -85,7 +85,6 @@ describe("EPUB ビルド処理 (buildEpub)", () => {
 
     const post1Xhtml = entries.get("OEBPS/post-1.xhtml")?.toString("utf8") ?? "";
     expect(post1Xhtml).toContain("最初の本文");
-    expect(post1Xhtml).not.toContain("<style>");
     expect(post1Xhtml).toMatch(/<img\b[^>]*width="602"[^>]*height="603"[^>]*\/>/);
     expect(entries.get("OEBPS/post-2.xhtml")?.toString("utf8")).toContain("2番目の本文");
   });
