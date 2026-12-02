@@ -2,7 +2,7 @@
  * @file EPUB 生成ユースケースの Composition Root（通常・デモ別の具象依存を配線する）。
  */
 import { sampleDemoFeedData } from "@/lib/demo";
-import { fetchGraphMedia } from "@/lib/instagram/internal/graph-client";
+import { fetchFilteredInstagramMedia } from "@/lib/instagram/index.server";
 import { type EpubGenerationResult, generateEpub } from "./epub-generation-service";
 import type { NormalizedEpubRequest } from "./epub-request.schema";
 
@@ -18,7 +18,8 @@ export function generateFeedEpub(
   payload: NormalizedEpubRequest,
 ): Promise<EpubGenerationResult> {
   return generateEpub(payload, {
-    fetchItems: (filter) => fetchGraphMedia(accessToken, { filter }),
+    fetchItems: async (filter) =>
+      (await fetchFilteredInstagramMedia({ accessToken, filter })).items,
     tempPrefix: "epub-",
   });
 }

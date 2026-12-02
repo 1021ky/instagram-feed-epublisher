@@ -1,10 +1,10 @@
 /**
- * @file 共有 EPUB 並び順ユーティリティ
+ * @file タイムスタンプによる投稿並び替えユーティリティ。
  */
 import type { EpubSortOrder } from "@/types/ui";
 
 /**
- * タイムスタンプを持つ項目を、指定された EPUB の読書順に並び替える。
+ * タイムスタンプを持つ項目を、指定された並び順（昇順・降順）に並び替える。
  * 不正な timestamp（NaN）を持つ項目は末尾に元の順序のまま配置する。
  */
 export function sortItemsByTimestamp<T extends { timestamp: string }>(

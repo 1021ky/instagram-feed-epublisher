@@ -19,8 +19,10 @@ export default defineConfig({
           alias: {
             ...commonAlias,
             // small プロジェクトでは Route Handler / サーバー層テストと Client Component の renderToStaticMarkup テストが同居する。
-            // React 19 は ssr.resolve.conditions に react-server を渡すと useState 等が無効化されるため、
-            // server-only パッケージのみ react-server エントリ（empty.js）へ解決する（medium プロジェクトには適用しない）。
+            // Node 環境の Vitest 3.2 では外部依存の server-only が Vite の resolve.conditions を経由せず Node 側で解決される一方、
+            // ssr.resolve.conditions へ react-server を設定すると React 19 のクライアントフック（useState 等）が無効化されるため、
+            // resolve.conditions: ["react-server"] とあわせて server-only のみ react-server エントリ（empty.js）へ明示解決する。
+            // medium ブラウザプロジェクトには設定しないことで Client Component への誤混入検知を維持する。
             "server-only": serverOnlyReactServerEntry,
           },
           conditions: ["react-server"],
@@ -44,6 +46,23 @@ export default defineConfig({
         plugins: [react()],
         optimizeDeps: {
           include: ["server-only"],
+          // server-only 境界テストで index.server.ts / logger.ts の拒否を検証する際、
+          // サーバー専用依存の遅延プリバンドルによるテスト途中リロードを防ぐ
+          exclude: [
+            "@lesjoursfr/html-to-epub",
+            "@logtape/adaptor-winston",
+            "@logtape/logtape",
+            "better-auth",
+            "better-auth/next-js",
+            "better-auth/plugins",
+            "linkedom",
+            "next/server",
+            "p-retry",
+            "react-dom/server",
+            "satori",
+            "sharp",
+            "winston",
+          ],
         },
         resolve: {
           alias: {
