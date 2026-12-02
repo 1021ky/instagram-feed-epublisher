@@ -19,7 +19,7 @@ description: >-
 
 ### 1. `pnpm verify` の実行と結果確認
 
-作業を完了・報告する前に、リポジトリルートで `pnpm verify` を実行し、すべての項目がエラー 0 件・警告 0 件で通過することを確認します。
+作業を完了・報告する前に、リポジトリルートで `pnpm verify` を実行し、全ステップがエラー 0 件で完了すること、および変更対象ファイルにおいて新規の lint 警告が 0 件であること（`lint:md` / `lint:openapi` は警告・エラー 0 件）を確認します。
 
 ```bash
 pnpm verify
@@ -36,7 +36,7 @@ pnpm verify
 
 #### 実行チェックリスト
 
-- [ ] `pnpm verify` をリポジトリルートから実行し、全ステップがエラー 0 件・警告 0 件で完了したか？
+- [ ] `pnpm verify` をリポジトリルートから実行し、全ステップがエラー 0 件で完了し、変更対象ファイルにおいて新規の lint 警告が 0 件であること（`lint:md` / `lint:openapi` は警告・エラー 0 件）を確認したか？
 - [ ] Playwright E2E（`pnpm test:large`）で実ブラウザ上の描画・操作・コンソール／ランタイムエラー（Hydration mismatch、モジュール解決エラー、`stale` キャッシュ等）が発生していないか？
 - [ ] ルールを無効化するコメント（`oxlint-disable` 等）やテストのスキップ（`test.skip` / `test.only`）で検証を回避していないか？
 - [ ] `pnpm verify` 実行後の `git status` / `git diff` に意図しない生成物や差分が残っていないか？
@@ -86,7 +86,7 @@ E2E テストを追加・更新すると判断した場合は、以下の SOP �
 ```markdown
 ### Verification Gate Result
 
-- [x] `pnpm verify` 通過（`lint` / `check` / `build` / `test:small` / `test:medium` / `test:large` すべて 0 errors / 0 warnings）
+- [x] `pnpm verify` 通過（`lint` / `check` / `build` / `test:small` / `test:medium` / `test:large` 全ステップ 0 errors、変更対象ファイルで新規 lint 警告 0 件、`lint:md` / `lint:openapi` 0 warnings）
 - [x] E2E テスト追加・更新判断: <追加・更新した理由と対象 spec / または既存 E2E で網羅済みと判断した根拠>
 - [x] `git status` クリーン（意図しない生成物・差分なし）
 ```

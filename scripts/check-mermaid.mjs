@@ -5,7 +5,7 @@
  * インストール方法および PUPPETEER_EXECUTABLE_PATH の設定手順を日本語で案内します。
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -26,6 +26,8 @@ export const DEFAULT_BROWSER_CANDIDATE_PATHS = [
 /** Puppeteer / Chrome 起動失敗を示すエラー出力パターン一覧 */
 const BROWSER_LAUNCH_ERROR_PATTERNS = [
   /could not find (?:chrome|chromium|chrome-headless-shell)/i,
+  /cannot find (?:browser|chrome|chromium)/i,
+  /chromium revision is not downloaded/i,
   /browser was not found at the configured executablepath/i,
   /tried to find the browser at the configured path/i,
   /failed to launch the browser process/i,
@@ -34,11 +36,8 @@ const BROWSER_LAUNCH_ERROR_PATTERNS = [
   /puppeteer browsers install/i,
   /no usable sandbox/i,
   /error while loading shared libraries/i,
-  /spawn\b.*\b(?:enoent|eacces)/i,
+  /spawn\b.*(?:chrome|chromium)\b.*\b(?:enoent|eacces)/i,
 ];
-
-/** Mermaid 自体の構文エラーを示す出力パターン */
-const MERMAID_SYNTAX_ERROR_PATTERN = /parse error|syntax error/i;
 
 /**
  * 現在のモジュールが CLI エントリポイントとして直接実行されたかを判定する。
@@ -73,7 +72,7 @@ export function resolveBrowserExecutablePath({
 
 /**
  * mmdc のエラー出力が Chrome / Chromium 未検出や Puppeteer 起動失敗によるものか判定する。
- * @param outputText mmdc の標準出力・標準エラー・例外メッセージの結合文字列
+ * @param outputText mmdc の標準出力・標準エラーの結合文字列
  * @returns ブラウザ未検出・起動失敗に該当する場合は true
  */
 export function isPuppeteerBrowserLaunchError(outputText) {
@@ -165,18 +164,18 @@ export function runCheckMermaid({
   }
 
   // Puppeteer config with sandbox args for CI/Docker compatibility
-  const tempConfigDir = join(tmpdir(), `mermaid-check-${Date.now()}-${process.pid}`);
-  mkdirSync(tempConfigDir, { recursive: true });
+  const tempConfigDir = mkdtempSync(join(tmpdir(), "mermaid-check-"));
   const puppeteerConfigPath = join(tempConfigDir, "puppeteer-config.json");
-  writeFileSync(
-    puppeteerConfigPath,
-    JSON.stringify({
-      args: ["--no-sandbox", "--disable-setuid-sandbox"],
-      ...(executablePath ? { executablePath } : {}),
-    }),
-  );
 
   try {
+    writeFileSync(
+      puppeteerConfigPath,
+      JSON.stringify({
+        args: ["--no-sandbox", "--disable-setuid-sandbox"],
+        ...(executablePath ? { executablePath } : {}),
+      }),
+    );
+
     consoleRef.log(`Checking ${targetFiles.length} Mermaid diagram(s)...`);
 
     for (const file of targetFiles) {
@@ -212,23 +211,26 @@ export function runCheckMermaid({
         stderrRef.write(result.stderr);
       }
 
-      if (result.error || result.status !== 0) {
-        const combinedOutput = [
-          result.stdout ?? "",
-          result.stderr ?? "",
-          result.error?.message ?? "",
-        ]
+      if (result.error) {
+        consoleRef.error(
+          `❌ Mermaid 検証コマンド（pnpm / mmdc）の起動に失敗しました: ${result.error.message}`,
+        );
+        return 1;
+      }
+
+      if (result.status !== 0) {
+        const combinedOutput = [result.stdout ?? "", result.stderr ?? ""]
           .filter(Boolean)
           .join("\n");
 
         const shouldShowBrowserGuidance =
           isPuppeteerBrowserLaunchError(combinedOutput) ||
-          (!executablePath && !MERMAID_SYNTAX_ERROR_PATTERN.test(combinedOutput));
+          (!executablePath && combinedOutput.trim().length === 0);
 
         if (shouldShowBrowserGuidance) {
           consoleRef.error(`\n${formatBrowserGuidanceMessage({ executablePath })}`);
         } else {
-          consoleRef.error(`❌ Mermaid 図面の構文検証に失敗しました: ${file}`);
+          consoleRef.error(`❌ Mermaid 図面の検証に失敗しました: ${file}`);
         }
 
         return typeof result.status === "number" && result.status !== 0 ? result.status : 1;

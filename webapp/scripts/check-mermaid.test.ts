@@ -82,6 +82,16 @@ describe("Puppeteer ブラウザ起動失敗判定 (isPuppeteerBrowserLaunchErro
       expected: true,
     },
     {
+      label: "ブラウザ未検出エラー (Cannot find browser)",
+      output: "Error: Cannot find browser binary on system",
+      expected: true,
+    },
+    {
+      label: "Chromium 未ダウンロードエラー (Chromium revision is not downloaded)",
+      output: "Error: Chromium revision is not downloaded. Run npm install",
+      expected: true,
+    },
+    {
       label: "設定パス未検出エラー (Browser was not found)",
       output: "Error: Browser was not found at the configured executablePath (/bad/chrome)",
       expected: true,
@@ -92,8 +102,33 @@ describe("Puppeteer ブラウザ起動失敗判定 (isPuppeteerBrowserLaunchErro
       expected: true,
     },
     {
+      label: "Chrome バイナリの spawn ENOENT",
+      output: "Error: spawn /usr/bin/google-chrome ENOENT",
+      expected: true,
+    },
+    {
+      label: "pnpm バイナリの spawn ENOENT",
+      output: "Error: spawn pnpm ENOENT",
+      expected: false,
+    },
+    {
       label: "Mermaid の構文エラー出力 (Parse error)",
       output: "Error: Parse error on line 3: Syntax error in text",
+      expected: false,
+    },
+    {
+      label: "Mermaid の図種未検出エラー (No diagram type detected)",
+      output: "Error: No diagram type detected matching given configuration",
+      expected: false,
+    },
+    {
+      label: "Mermaid の字句解析エラー (Lexical error)",
+      output: "Error: Lexical error on line 1. Unrecognized text.",
+      expected: false,
+    },
+    {
+      label: "入力ファイル未存在エラー",
+      output: 'Error: Input file "docs/designdoc/missing.mmd" doesn\'t exist',
       expected: false,
     },
     {
@@ -107,6 +142,32 @@ describe("Puppeteer ブラウザ起動失敗判定 (isPuppeteerBrowserLaunchErro
 });
 
 describe("Mermaid 検証エラー案内と実行結果 (runCheckMermaid / formatBrowserGuidanceMessage)", () => {
+  it("全図面の検証に成功した場合は終了コード 0 を返す", () => {
+    const { consoleRef, stdoutRef, stderrRef, stdoutChunks } = createIoStubs();
+    const spawnSyncRef = vi.fn().mockReturnValue({
+      status: 0,
+      stdout: "Generating single mermaid chart\n",
+      stderr: "",
+      error: undefined,
+    });
+
+    const exitCode = runCheckMermaid({
+      argv: ["docs/designdoc/erDiagram.mmd"],
+      env: {},
+      existsSyncRef: (targetPath) => String(targetPath) === "/usr/bin/google-chrome",
+      spawnSyncRef,
+      consoleRef,
+      stdoutRef,
+      stderrRef,
+    });
+
+    expect(exitCode).toBe(0);
+    expect(spawnSyncRef).toHaveBeenCalledTimes(1);
+    expect(stdoutChunks.join("")).toContain("Generating single mermaid chart");
+    expect(consoleRef.error).not.toHaveBeenCalled();
+    expect(consoleRef.log).toHaveBeenCalledWith("✅ All Mermaid diagram(s) passed validation.");
+  });
+
   it("無効な PUPPETEER_EXECUTABLE_PATH が指定された場合は mmdc を起動せず日本語案内を出して終了コード 1 を返す", () => {
     const { consoleRef, stdoutRef, stderrRef } = createIoStubs();
     const spawnSyncRef = vi.fn();
@@ -157,19 +218,19 @@ describe("Mermaid 検証エラー案内と実行結果 (runCheckMermaid / format
     expect(errorMessage).toContain("PUPPETEER_EXECUTABLE_PATH");
   });
 
-  it("ブラウザが正常起動し Mermaid 構文エラーのみで失敗した場合はブラウザ案内ではなく構文エラーを出力する", () => {
+  it("ブラウザ未検出かつ mmdc が無出力で異常終了した場合はブラウザ案内を出力する", () => {
     const { consoleRef, stdoutRef, stderrRef } = createIoStubs();
     const spawnSyncRef = vi.fn().mockReturnValue({
       status: 1,
       stdout: "",
-      stderr: "Error: Parse error on line 2: Syntax error in text",
+      stderr: "   ",
       error: undefined,
     });
 
     const exitCode = runCheckMermaid({
       argv: ["docs/designdoc/erDiagram.mmd"],
       env: {},
-      existsSyncRef: (targetPath) => String(targetPath) === "/usr/bin/google-chrome",
+      existsSyncRef: () => false,
       spawnSyncRef,
       consoleRef,
       stdoutRef,
@@ -178,7 +239,77 @@ describe("Mermaid 検証エラー案内と実行結果 (runCheckMermaid / format
 
     expect(exitCode).toBe(1);
     const errorMessage = String(consoleRef.error.mock.calls[0]?.[0] ?? "");
-    expect(errorMessage).toContain("構文検証に失敗しました");
+    expect(errorMessage).toContain("PUPPETEER_EXECUTABLE_PATH");
+  });
+
+  it.each([
+    {
+      label: "図種未検出エラー (No diagram type detected)",
+      stderr: "Error: No diagram type detected matching given configuration",
+    },
+    {
+      label: "字句解析エラー (Lexical error)",
+      stderr: "Error: Lexical error on line 1. Unrecognized text.",
+    },
+    {
+      label: "入力ファイル未存在エラー",
+      stderr: 'Error: Input file "docs/designdoc/missing.mmd" doesn\'t exist',
+    },
+    {
+      label: "構文エラー (Parse error)",
+      stderr: "Error: Parse error on line 2: Syntax error in text",
+    },
+  ])(
+    "OS ブラウザ未検出環境でも $label の場合はブラウザ案内を出さず Mermaid 検証失敗メッセージを出力する",
+    ({ stderr }) => {
+      const { consoleRef, stdoutRef, stderrRef } = createIoStubs();
+      const spawnSyncRef = vi.fn().mockReturnValue({
+        status: 1,
+        stdout: "",
+        stderr,
+        error: undefined,
+      });
+
+      const exitCode = runCheckMermaid({
+        argv: ["docs/designdoc/erDiagram.mmd"],
+        env: {},
+        existsSyncRef: () => false,
+        spawnSyncRef,
+        consoleRef,
+        stdoutRef,
+        stderrRef,
+      });
+
+      expect(exitCode).toBe(1);
+      const errorMessage = String(consoleRef.error.mock.calls[0]?.[0] ?? "");
+      expect(errorMessage).toContain("Mermaid 図面の検証に失敗しました");
+      expect(errorMessage).not.toContain("PUPPETEER_EXECUTABLE_PATH");
+    },
+  );
+
+  it("pnpm 実行自体の spawn ENOENT 時は Chrome 導入案内ではなくコマンド起動失敗メッセージを出力する", () => {
+    const { consoleRef, stdoutRef, stderrRef } = createIoStubs();
+    const spawnSyncRef = vi.fn().mockReturnValue({
+      status: null,
+      stdout: "",
+      stderr: "",
+      error: new Error("spawn pnpm ENOENT"),
+    });
+
+    const exitCode = runCheckMermaid({
+      argv: ["docs/designdoc/erDiagram.mmd"],
+      env: {},
+      existsSyncRef: () => false,
+      spawnSyncRef,
+      consoleRef,
+      stdoutRef,
+      stderrRef,
+    });
+
+    expect(exitCode).toBe(1);
+    const errorMessage = String(consoleRef.error.mock.calls[0]?.[0] ?? "");
+    expect(errorMessage).toContain("pnpm / mmdc");
+    expect(errorMessage).toContain("spawn pnpm ENOENT");
     expect(errorMessage).not.toContain("PUPPETEER_EXECUTABLE_PATH");
   });
 
