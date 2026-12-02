@@ -13,6 +13,7 @@ import {
 import { sampleDemoFeedData } from "@/lib/demo/sampleData";
 import { applyFeedFilter } from "@/lib/instagram/filter-service";
 import { extractHashtagsFromPosts } from "@/lib/instagram/hashtag-service";
+import { validateFeedFilter } from "@/lib/instagram/instagram-api.schema";
 import type { EpubSortOrder, FeedFilterOptions, FeedPostItem, HashtagSuggestion } from "@/types/ui";
 import { createInitialFeedFilter, DEFAULT_FEED_MAX_COUNT, toFeedFetchFilter } from "./date-preset";
 
@@ -166,6 +167,14 @@ export function useFeedFilter({
     if (!canUseApp) {
       onError("先にログインしてください");
       return;
+    }
+
+    if (!isDemoMode) {
+      const validationError = validateFeedFilter(fetchFilter);
+      if (validationError) {
+        onError(validationError);
+        return;
+      }
     }
 
     setLoadingFeed(true);

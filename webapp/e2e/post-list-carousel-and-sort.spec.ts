@@ -61,4 +61,25 @@ test.describe("Step 2: 並び順変更とカルーセル画像選択", () => {
     await postListPage.selectNewestFirst();
     await expect(postListPage.firstPostCard).toContainText("お気に入りの抹茶ラテ");
   });
+
+  test("デモ体験モードで各ページのタイトルを編集するとカードへ即時反映され、変数なし警告や空欄エラーも表示されること", async ({
+    topLoginPage,
+    postListPage,
+  }) => {
+    await topLoginPage.goto();
+    await topLoginPage.startDemoMode();
+
+    await expect(postListPage.chapterTitleInput).toHaveValue("Post {N}: {YYYY/MM/DD}");
+    await expect(postListPage.firstPostCard).toContainText(/Post 1: \d{4}\/\d{2}\/\d{2}/);
+
+    await postListPage.fillChapterTitle("思い出の記録");
+    await expect(postListPage.chapterTitleWarning).toContainText("全ページ同じタイトルになります");
+    await expect(postListPage.firstPostCard).toContainText("思い出の記録");
+
+    await postListPage.fillChapterTitle("");
+    await expect(postListPage.chapterTitleError).toContainText("ページタイトルを入力してください");
+
+    await postListPage.resetChapterTitle();
+    await expect(postListPage.chapterTitleInput).toHaveValue("Post {N}: {YYYY/MM/DD}");
+  });
 });

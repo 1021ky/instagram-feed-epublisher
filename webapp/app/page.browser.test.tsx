@@ -229,6 +229,39 @@ describe("トップページ全体の結合振る舞い", () => {
   });
 
   describe("EPUB 装丁設定と書き出しフロー", () => {
+    it("章タイトルテンプレートが空欄で生成を実行すると Step 2 の入力欄へフォーカス誘導され、変更後はリクエストへ反映されること", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(new Blob(["mock-epub-binary"], { type: "application/epub+zip" }), {
+          status: 200,
+        }),
+      );
+      globalThis.fetch = fetchMock;
+
+      const { screen } = await renderDemoPage();
+      const chapterTitleInput = screen.getByLabelText(/各ページのタイトル/);
+
+      await chapterTitleInput.fill("");
+      await screen.getByRole("button", { name: /EPUBを生成してダウンロード/ }).click();
+
+      await expect.element(chapterTitleInput).toHaveAttribute("aria-invalid", "true");
+      await expect.element(chapterTitleInput).toHaveFocus();
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      await chapterTitleInput.fill("Day {N}: {YYYY/MM/DD}");
+      await screen.getByRole("button", { name: /EPUBを生成してダウンロード/ }).click();
+      await expect.element(screen.getByRole("dialog")).toBeVisible();
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [, requestInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+      const sentBody = JSON.parse(String(requestInit.body)) as {
+        chapterTitleTemplate: string;
+        timeZone: string;
+      };
+      expect(sentBody.chapterTitleTemplate).toBe("Day {N}: {YYYY/MM/DD}");
+      expect(typeof sentBody.timeZone).toBe("string");
+      expect(sentBody.timeZone.length).toBeGreaterThan(0);
+    });
+
     it("タイトル空欄で生成を実行するとエラー表示と入力欄フォーカスが行われ、推奨タイトル入力で解消されること", async () => {
       const { screen } = await renderDemoPage();
       const titleInput = screen.getByLabelText(/書籍タイトル/);

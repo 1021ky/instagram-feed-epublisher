@@ -5,9 +5,20 @@ body {
 
 img {
   max-width: 100%;
+  max-height: 90vh;
+  width: auto;
   height: auto;
   display: block;
   margin: 0 auto;
+  object-fit: contain;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.carousel-page {
+  page-break-before: always;
+  break-before: page;
+  text-align: center;
 }
 
 p.caption {

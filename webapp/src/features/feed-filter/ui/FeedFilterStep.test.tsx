@@ -176,4 +176,24 @@ describe("フィード絞り込みステップ描画 (FeedFilterStep)", () => {
       expect(html).not.toContain("よく使うタグから選択:");
     }
   });
+
+  it("開始日が終了日より後の場合に共通バリデーションエラーを表示し送信ボタンを無効化すること", () => {
+    const html = renderToStaticMarkup(
+      <FeedFilterStep
+        filter={{
+          hashtag: "",
+          startDate: "2026-10-21",
+          endDate: "2026-10-20",
+          maxCount: 200,
+        }}
+        onFilterChange={vi.fn()}
+        onSubmit={vi.fn()}
+        isCollapsed={false}
+      />,
+    );
+
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("開始日は終了日以前の日付を指定してください");
+    expect(html).toContain('disabled=""');
+  });
 });

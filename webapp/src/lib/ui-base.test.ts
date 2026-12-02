@@ -76,6 +76,7 @@ describe("共通UI型定義", () => {
       author: "クリエイター",
       coverTheme: themeId,
       sortOrder,
+      chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
     };
 
     const theme: CoverTheme = {

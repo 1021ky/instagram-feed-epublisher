@@ -37,6 +37,8 @@ export interface PostCardViewModel {
   permalink?: string;
   /** いいね数（存在する場合） */
   likeCount?: number;
+  /** EPUB 出力時の解決済み章タイトル（収録対象外の投稿は undefined） */
+  chapterTitle?: string;
   /** カルーセル個別写真一覧（2 枚以上の場合のみ格納） */
   carouselPhotos: CarouselPhotoViewModel[];
 }
@@ -44,7 +46,7 @@ export interface PostCardViewModel {
 /**
  * API 寄りの投稿データを投稿カード表示用の ViewModel へ変換します。
  */
-export function toPostCardViewModel(post: FeedPostItem): PostCardViewModel {
+export function toPostCardViewModel(post: FeedPostItem, chapterTitle?: string): PostCardViewModel {
   const isSelected = post.selected !== false;
   const carouselEntries = listCarouselMediaEntries(post);
   const selectedChildSet =
@@ -71,6 +73,7 @@ export function toPostCardViewModel(post: FeedPostItem): PostCardViewModel {
     caption: post.caption?.trim() || "(キャプションなし)",
     permalink: post.permalink,
     likeCount: typeof post.like_count === "number" ? post.like_count : undefined,
+    ...(chapterTitle !== undefined ? { chapterTitle } : {}),
     carouselPhotos,
   };
 }

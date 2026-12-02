@@ -35,6 +35,9 @@ export type DownloadedMedia = {
   height?: number;
 };
 
+/**
+ * 画像最適化処理の結果（最適化失敗時は元画像バッファのみ返却）。
+ */
 type OptimizedImageResult = {
   buffer: Buffer;
   width?: number;
