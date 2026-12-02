@@ -1,5 +1,5 @@
 /**
- * @file Feature-First × Atomic Design のレイヤー依存方向・Public API・純粋モデル分離・@file ヘッダおよび TSDoc/JSDoc 規約を強制するカスタム Oxlint JS プラグイン。
+ * @file Feature-First × Atomic Design のレイヤー依存方向・Public API・純粋モデル分離・@file ヘッダ・TSDoc/JSDoc および BFF Route Handler 規約を強制するカスタム Oxlint JS プラグイン。
  */
 import path from "node:path";
 
@@ -13,6 +13,54 @@ const PURE_MODEL_FILE_PATTERN = /\/src\/features\/[^/]+\/model\/([^/]+)\.ts$/;
 const ATOM_FILE_PATTERN = /\/src\/components\/atoms\/[^/]+\.tsx?$/;
 const LEADING_JSDOC_PATTERN = /^\/\*\*([\s\S]*?)\*\//;
 const FILE_TAG_PATTERN = /@file[ \t]+\S/;
+const BFF_API_ROUTE_PATTERN = /\/app\/api\/.+\/route\.ts$/;
+const AUTH_API_ROUTE_PATTERN = /\/app\/api\/auth\//;
+
+const FORBIDDEN_ROUTE_NODE_MODULES = new Set([
+  "node:fs",
+  "node:fs/promises",
+  "node:os",
+  "node:path",
+  "fs",
+  "fs/promises",
+  "os",
+  "path",
+]);
+
+const FORBIDDEN_ROUTE_INFRA_MODULES = [
+  "@/lib/epub/epub-builder",
+  "@/lib/epub/epub-material-preparer",
+  "@/lib/epub/chapter-preparer",
+  "@/lib/epub/concurrency",
+  "@/lib/instagram/meta-api-client",
+];
+
+/**
+ * ファイルが Better Auth 管理下を除く BFF Route Handler 実装ファイルかどうかを判定する。
+ */
+function isBffApiRouteFile(filename) {
+  return (
+    !isTestOrDeclarationFile(filename) &&
+    BFF_API_ROUTE_PATTERN.test(filename) &&
+    !AUTH_API_ROUTE_PATTERN.test(filename)
+  );
+}
+
+/**
+ * オブジェクトリテラルに `error` プロパティが含まれるかを判定する。
+ */
+function hasErrorProperty(node) {
+  if (!node || node.type !== "ObjectExpression") {
+    return false;
+  }
+  return node.properties.some(
+    (prop) =>
+      prop.type === "Property" &&
+      !prop.computed &&
+      ((prop.key.type === "Identifier" && prop.key.name === "error") ||
+        (prop.key.type === "Literal" && prop.key.value === "error")),
+  );
+}
 
 /**
  * ファイルパス区切り文字を POSIX 形式（`/`）へ正規化する。
@@ -469,6 +517,100 @@ export const rules = {
         ExportDefaultDeclaration(node) {
           if (isFunctionInitializer(node.declaration)) {
             checkDeclaration(node, "Function", "<default>", node);
+          }
+        },
+      };
+    },
+  },
+
+  "no-low-level-io-in-api-route": {
+    meta: {
+      type: "problem",
+      docs: {
+        description:
+          "Disallow importing low-level filesystem/OS I/O or infrastructure builders directly inside BFF Route Handlers (`app/api/**/route.ts`). Move resource and business logic to `src/lib/` services.",
+      },
+    },
+    create(context) {
+      const filename = normalizePath(context.filename);
+      if (!isBffApiRouteFile(filename)) {
+        return {};
+      }
+
+      return createModuleSourceVisitor((node, source) => {
+        if (FORBIDDEN_ROUTE_NODE_MODULES.has(source)) {
+          context.report({
+            node: node.source,
+            message: `BFF Route Handler must not import low-level I/O module "${source}" directly. Extract resource management and business logic into \`src/lib/\` services.`,
+          });
+          return;
+        }
+
+        const resolvedRelative = resolveRelativeImport(filename, source);
+        const hitsForbiddenInfra = FORBIDDEN_ROUTE_INFRA_MODULES.some((target) => {
+          if (source === target) {
+            return true;
+          }
+          if (!resolvedRelative) {
+            return false;
+          }
+          const suffix = target.replace(/^@\//, "/src/");
+          return resolvedRelative.endsWith(suffix);
+        });
+
+        if (hitsForbiddenInfra) {
+          context.report({
+            node: node.source,
+            message: `BFF Route Handler must not import low-level infrastructure module "${source}" directly. Call an application service in \`src/lib/\` instead.`,
+          });
+        }
+      });
+    },
+  },
+
+  "no-raw-error-json-in-api-route": {
+    meta: {
+      type: "problem",
+      docs: {
+        description:
+          "Disallow hand-written `NextResponse.json({ error: ... })` inside `catch` blocks of BFF Route Handlers. Use `toApiErrorResponse` from `@/lib/http/error-response` instead.",
+      },
+    },
+    create(context) {
+      const filename = normalizePath(context.filename);
+      if (!isBffApiRouteFile(filename)) {
+        return {};
+      }
+
+      let catchDepth = 0;
+
+      return {
+        CatchClause() {
+          catchDepth += 1;
+        },
+        "CatchClause:exit"() {
+          catchDepth -= 1;
+        },
+        CallExpression(node) {
+          if (catchDepth <= 0) {
+            return;
+          }
+          const callee = node.callee;
+          const isNextResponseJson =
+            callee &&
+            callee.type === "MemberExpression" &&
+            !callee.computed &&
+            callee.object.type === "Identifier" &&
+            callee.object.name === "NextResponse" &&
+            callee.property.type === "Identifier" &&
+            callee.property.name === "json";
+
+          if (isNextResponseJson && hasErrorProperty(node.arguments[0])) {
+            context.report({
+              node,
+              message:
+                "BFF Route Handler must not hand-write `NextResponse.json({ error: ... })` inside `catch`. Delegate error logging and status mapping to `toApiErrorResponse` from `@/lib/http/error-response`.",
+            });
           }
         },
       };

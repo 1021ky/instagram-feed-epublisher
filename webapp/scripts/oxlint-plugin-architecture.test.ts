@@ -468,4 +468,129 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
       ],
     },
   );
+
+  ruleTester.run(
+    "BFF Route Handler の低レベル I/O 直接 import 禁止ルール (no-low-level-io-in-api-route)",
+    rules["no-low-level-io-in-api-route"],
+    {
+      valid: [
+        {
+          name: "BFF Route Handler がアプリケーションサービスと共通 HTTP ヘルパーのみを import することを許可する",
+          filename: "/repo/webapp/app/api/instagram/media/route.ts",
+          code: 'import { NextResponse } from "next/server"; import { toApiErrorResponse } from "@/lib/http/error-response"; import { fetchFilteredInstagramMedia } from "@/lib/instagram/media-feed-service";',
+        },
+        {
+          name: "src/lib 配下のサービス層では node:fs/promises の import を許可する",
+          filename: "/repo/webapp/src/lib/epub/epub-generation-service.ts",
+          code: 'import { mkdtemp } from "node:fs/promises";',
+        },
+        {
+          name: "Route Handler のテストファイルでは node:fs/promises の import を許可する",
+          filename: "/repo/webapp/app/api/epub/route.test.ts",
+          code: 'import { readFile } from "node:fs/promises";',
+        },
+      ],
+      invalid: [
+        {
+          name: "BFF Route Handler から node:fs/promises を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { mkdtemp } from "node:fs/promises";',
+          errors: [{ message: /must not import low-level I\/O module "node:fs\/promises"/ }],
+        },
+        {
+          name: "BFF Route Handler から node:os を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/demo/route.ts",
+          code: 'import os from "node:os";',
+          errors: [{ message: /must not import low-level I\/O module "node:os"/ }],
+        },
+        {
+          name: "BFF Route Handler から epub-builder を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { buildEpub } from "@/lib/epub/epub-builder";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "@\/lib\/epub\/epub-builder"/,
+            },
+          ],
+        },
+        {
+          name: "BFF Route Handler から epub-material-preparer を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { prepareEpubMaterials } from "@/lib/epub/epub-material-preparer";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "@\/lib\/epub\/epub-material-preparer"/,
+            },
+          ],
+        },
+        {
+          name: "BFF Route Handler から chapter-preparer を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/demo/route.ts",
+          code: 'import { prepareChapters } from "@/lib/epub/chapter-preparer";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "@\/lib\/epub\/chapter-preparer"/,
+            },
+          ],
+        },
+        {
+          name: "BFF Route Handler から concurrency を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { mapWithConcurrency } from "@/lib/epub/concurrency";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "@\/lib\/epub\/concurrency"/,
+            },
+          ],
+        },
+        {
+          name: "BFF Route Handler から meta-api-client を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/instagram/media/route.ts",
+          code: 'import { requestMetaGraphApi } from "@/lib/instagram/meta-api-client";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "@\/lib\/instagram\/meta-api-client"/,
+            },
+          ],
+        },
+      ],
+    },
+  );
+
+  ruleTester.run(
+    "BFF Route Handler の catch 内生エラー JSON 禁止ルール (no-raw-error-json-in-api-route)",
+    rules["no-raw-error-json-in-api-route"],
+    {
+      valid: [
+        {
+          name: "catch ブロックで共通 toApiErrorResponse へ委譲することを許可する",
+          filename: "/repo/webapp/app/api/instagram/media/route.ts",
+          code: 'export async function GET() { try { return NextResponse.json({ items: [] }); } catch (error) { return toApiErrorResponse(error, logger, "failed"); } }',
+        },
+        {
+          name: "try ブロック内の正常 JSON レスポンスを許可する",
+          filename: "/repo/webapp/app/api/user/delete/route.ts",
+          code: 'export async function POST() { try { return NextResponse.json({ ok: true }); } catch (error) { return toApiErrorResponse(error, logger, "failed"); } }',
+        },
+        {
+          name: "src/lib/http/error-response.ts 自体での NextResponse.json({ error }) は対象外とする",
+          filename: "/repo/webapp/src/lib/http/error-response.ts",
+          code: 'export function handle() { try { return null; } catch { return NextResponse.json({ error: "x" }, { status: 500 }); } }',
+        },
+      ],
+      invalid: [
+        {
+          name: "BFF Route Handler の catch 内で NextResponse.json({ error: ... }) を手書きすることを禁止する",
+          filename: "/repo/webapp/app/api/instagram/hashtags/route.ts",
+          code: 'export async function GET() { try { return NextResponse.json({ hashtags: [] }); } catch (error) { return NextResponse.json({ error: "failed" }, { status: 401 }); } }',
+          errors: [{ message: /must not hand-write `NextResponse\.json\(\{ error: \.\.\. \}\)`/ }],
+        },
+      ],
+    },
+  );
 });

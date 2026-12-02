@@ -9,7 +9,14 @@ vi.mock("@/lib/auth/session-service", () => ({
 }));
 
 import { GET } from "./route";
+import { assertValidOpenApiSchema } from "../../../../scripts/openapi-contract.mjs";
+import { buildBffOpenApiDocument } from "../../../../scripts/openapi/bff-document";
 import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
+import { ApiUnauthorizedError } from "@/lib/http/errors";
+import { InstagramMediaResponseSchema } from "@/lib/instagram/instagram-api.schema";
+
+/** BFF OpenAPI 3.1 契約検証に用いるドキュメント */
+const bffSpec = buildBffOpenApiDocument();
 
 const originalFetch = globalThis.fetch;
 
@@ -279,6 +286,89 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
 
     expect(response.status).toBe(200);
     const body = (await response.json()) as { items: InstagramMedia[] };
+    expect(InstagramMediaResponseSchema.safeParse(body).success).toBe(true);
+    assertValidOpenApiSchema(bffSpec, "InstagramMediaResponse", body);
     expect(body.items.map((item) => item.id)).toEqual(["order-3", "order-2", "order-1"]);
   });
+
+  it.each([
+    {
+      label: "maxCount が 0",
+      query: "?maxCount=0",
+      expectedError: "maxCount は 1 以上 500 以下の整数で指定してください",
+    },
+    {
+      label: "maxCount が上限超過 (501)",
+      query: "?maxCount=501",
+      expectedError: "maxCount は 1 以上 500 以下の整数で指定してください",
+    },
+    {
+      label: "maxCount が非数",
+      query: "?maxCount=invalid",
+      expectedError: "maxCount は 1 以上 500 以下の整数で指定してください",
+    },
+    {
+      label: "sortOrder が不正",
+      query: "?sortOrder=random",
+      expectedError: "sortOrder の値が不正です",
+    },
+    {
+      label: "startDate の形式不正",
+      query: "?startDate=2026/09/01",
+      expectedError: "日付は YYYY-MM-DD 形式の有効な日付で指定してください",
+    },
+    {
+      label: "startDate が endDate より後",
+      query: "?startDate=2026-10-21&endDate=2026-10-20",
+      expectedError: "開始日は終了日以前の日付を指定してください",
+    },
+  ])("不正クエリパラメータ ($label) の場合は HTTP 400 を返す", async ({ query, expectedError }) => {
+    const fetchMock = vi.fn();
+    globalThis.fetch = fetchMock;
+
+    const response = await GET(new Request(`http://localhost/api/instagram/media${query}`));
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    assertValidOpenApiSchema(bffSpec, "BffErrorResponse", body);
+    expect(body).toEqual({ error: expectedError });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      label: "未ログイン (ApiUnauthorizedError)",
+      error: new ApiUnauthorizedError("未ログインです"),
+      expectedStatus: 401,
+      expectedError: "未ログインです",
+    },
+    {
+      label: "トークン欠落 (ApiUnauthorizedError)",
+      error: new ApiUnauthorizedError("Instagram access token not found in session"),
+      expectedStatus: 401,
+      expectedError: "Instagram access token not found in session",
+    },
+    {
+      label: "予期せぬ内部エラー",
+      error: new Error("Internal failure"),
+      expectedStatus: 500,
+      expectedError: "Internal failure",
+    },
+    {
+      label: "Error インスタンス以外の例外値",
+      error: "unexpected-string",
+      expectedStatus: 500,
+      expectedError: "不明なエラー",
+    },
+  ])(
+    "認証・予期せぬ例外 ($label) で HTTP $expectedStatus を返す",
+    async ({ error, expectedStatus, expectedError }) => {
+      vi.mocked(resolveInstagramAccessToken).mockRejectedValueOnce(error);
+
+      const response = await GET(new Request("http://localhost/api/instagram/media"));
+
+      expect(response.status).toBe(expectedStatus);
+      await expect(response.json()).resolves.toEqual({ error: expectedError });
+    },
+  );
 });

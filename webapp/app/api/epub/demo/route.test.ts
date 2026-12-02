@@ -4,7 +4,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import { sampleDemoFeedData } from "@/lib/demo/sampleData";
+import { assertValidOpenApiSchema } from "../../../../scripts/openapi-contract.mjs";
+import { buildBffOpenApiDocument } from "../../../../scripts/openapi/bff-document";
 import { POST } from "./route";
+
+/** BFF OpenAPI 3.1 契約検証に用いるドキュメント */
+const bffSpec = buildBffOpenApiDocument();
 
 /** 元の fetch 実装（テスト後に確実に復元する） */
 const originalFetch = globalThis.fetch;
@@ -146,10 +151,12 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     );
 
     expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({ error: "許可されていないデモデータです。" });
+    const badRequestBody = await response.json();
+    assertValidOpenApiSchema(bffSpec, "BffErrorResponse", badRequestBody);
+    expect(badRequestBody).toEqual({ error: "許可されていないデモデータです。" });
   });
 
-  it("画像取得などの予期せぬエラーでは HTTP 500 を返す", async () => {
+  it("画像取得などの予期せぬエラーでは HTTP 500 と BffErrorResponse を返す", async () => {
     globalThis.fetch = vi.fn().mockRejectedValueOnce(new Error("Demo fetch failed"));
 
     const response = await POST(
@@ -167,6 +174,8 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     );
 
     expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toEqual({ error: "Demo fetch failed" });
+    const errorBody = await response.json();
+    assertValidOpenApiSchema(bffSpec, "BffErrorResponse", errorBody);
+    expect(errorBody).toEqual({ error: "Demo fetch failed" });
   });
 });

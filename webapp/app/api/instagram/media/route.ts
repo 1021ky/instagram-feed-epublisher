@@ -1,54 +1,35 @@
 /**
- * @file Instagram media API route.
+ * @file Instagram 投稿一覧取得 API ルート (`GET /api/instagram/media`)。
  */
 import { NextResponse } from "next/server";
-import { getLogger } from "@/lib/logger";
-import {
-  DEFAULT_MAX_COUNT,
-  fetchGraphMedia,
-  InstagramGraphApiError,
-} from "@/lib/instagram/graph-client";
-import { applyFeedFilter } from "@/lib/instagram/filter-service";
 import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
-import type { FeedFilter } from "@/lib/instagram/types";
+import { toApiErrorResponse } from "@/lib/http/error-response";
+import { parseInstagramMediaQuery } from "@/lib/instagram/instagram-api.schema";
+import { fetchFilteredInstagramMedia } from "@/lib/instagram/media-feed-service";
+import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("api.instagram.media");
 
 /**
- * Fetches media for the logged-in user.
+ * ログイン中ユーザーの Instagram 投稿一覧を条件で絞り込んで返却する。
  */
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const rawMaxCount = url.searchParams.get("maxCount");
-    const maxCountParam = rawMaxCount !== null ? Number(rawMaxCount) : DEFAULT_MAX_COUNT;
-    const rawSortOrder = url.searchParams.get("sortOrder");
-    const sortOrder = rawSortOrder === "asc" || rawSortOrder === "desc" ? rawSortOrder : undefined;
-    const filter: FeedFilter = {
-      hashtag: url.searchParams.get("hashtag") || undefined,
-      startDate: url.searchParams.get("startDate") || undefined,
-      endDate: url.searchParams.get("endDate") || undefined,
-      maxCount:
-        Number.isFinite(maxCountParam) && maxCountParam > 0 ? maxCountParam : DEFAULT_MAX_COUNT,
-      ...(sortOrder ? { sortOrder } : {}),
-    };
+    const filter = parseInstagramMediaQuery(url.searchParams);
 
     logger.info("Feed request received", { filter });
 
     const accessToken = await resolveInstagramAccessToken(request);
-    const items = await fetchGraphMedia(accessToken, { filter });
-    const filtered = applyFeedFilter(items, filter);
+    const { items, totalCount } = await fetchFilteredInstagramMedia({ accessToken, filter });
 
     logger.info("Feed response sent", {
-      total: items.length,
-      filtered: filtered.length,
+      total: totalCount,
+      filtered: items.length,
     });
 
-    return NextResponse.json({ items: filtered });
+    return NextResponse.json({ items });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "不明なエラー";
-    const status = error instanceof InstagramGraphApiError ? error.recommendedHttpStatus : 401;
-    logger.error("Feed request failed", { error: message, status });
-    return NextResponse.json({ error: message }, { status });
+    return toApiErrorResponse(error, logger, "Feed request failed");
   }
 }

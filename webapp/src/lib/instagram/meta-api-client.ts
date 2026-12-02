@@ -6,22 +6,19 @@
  * `/me/media` に限らず、今後追加される他の Meta Graph API エンドポイントからも共通利用できます。
  */
 import pRetry, { AbortError } from "p-retry";
+import { DEFAULT_META_GRAPH_API_BASE_URL, getMetaApiEnv } from "@/lib/env";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("instagram.meta-api-client");
 
-export const META_GRAPH_API_BASE_URL = "https://graph.instagram.com";
+export const META_GRAPH_API_BASE_URL = DEFAULT_META_GRAPH_API_BASE_URL;
 
 /**
  * 実行時の Meta Graph API ベース URL を解決します。
  * E2E テストや契約テスト時に `META_GRAPH_API_BASE_URL` 環境変数でモックサーバーへ切り替え可能です。
  */
 export function resolveMetaGraphApiBaseUrl(): string {
-  const configured = process.env.META_GRAPH_API_BASE_URL?.trim().replace(/\/+$/, "");
-  if (configured) {
-    return configured;
-  }
-  return META_GRAPH_API_BASE_URL;
+  return getMetaApiEnv().baseUrl;
 }
 
 /** 1リクエストあたりのデフォルトタイムアウト（10秒） */
@@ -81,6 +78,9 @@ export class InstagramGraphApiError extends Error {
   readonly kind: GraphErrorKind;
   readonly retryAfterMs?: number;
 
+  /**
+   * Meta Graph API 応答の分類情報・ステータス・診断メタデータを保持する例外を生成する。
+   */
   constructor(params: {
     message: string;
     status: number;

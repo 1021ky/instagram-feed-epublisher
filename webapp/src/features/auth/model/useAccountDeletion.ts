@@ -5,6 +5,7 @@
 
 import { useCallback, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { requestAccountDeletion } from "@/lib/client/user";
 
 /**
  * 退会モーダルの表示ステップ。
@@ -75,14 +76,7 @@ export function useAccountDeletion({
     setError(null);
 
     try {
-      const response = await fetch("/api/user/delete", {
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(payload?.error ?? "退会処理に失敗しました");
-      }
+      await requestAccountDeletion();
 
       // サーバー側で Cookie 破棄済みのため、クライアント側 signOut の例外は完了遷移を妨げない
       try {

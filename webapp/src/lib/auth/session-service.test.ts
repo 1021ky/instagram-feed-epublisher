@@ -15,6 +15,7 @@ vi.mock("@/lib/auth", () => ({
 
 import { resolveInstagramAccessToken } from "./session-service";
 import { auth } from "@/lib/auth";
+import { ApiUnauthorizedError } from "@/lib/http/errors";
 
 const mockedAuth = auth as unknown as {
   api: {
@@ -60,15 +61,15 @@ describe("Instagram アクセストークン解決 (resolveInstagramAccessToken)
     expect(token).toBe("instagram_token_fallback");
   });
 
-  it("セッションが存在しない場合に未ログインエラーを送出すること", async () => {
+  it("セッションが存在しない場合に未ログインエラー (ApiUnauthorizedError) を送出すること", async () => {
     mockedAuth.api.getSession.mockResolvedValue(null);
 
     await expect(resolveInstagramAccessToken(new Request("http://localhost"))).rejects.toThrow(
-      "未ログインです",
+      new ApiUnauthorizedError("未ログインです"),
     );
   });
 
-  it("Instagram のアクセストークンが見つからない場合にエラーを送出すること", async () => {
+  it("Instagram のアクセストークンが見つからない場合に ApiUnauthorizedError を送出すること", async () => {
     mockedAuth.api.getSession.mockResolvedValue({ user: { id: "1" } });
     mockedAuth.api.getAccessToken.mockResolvedValue(null);
     mockedAuth.api.listUserAccounts.mockResolvedValue([
@@ -76,7 +77,7 @@ describe("Instagram アクセストークン解決 (resolveInstagramAccessToken)
     ]);
 
     await expect(resolveInstagramAccessToken(new Request("http://localhost"))).rejects.toThrow(
-      "Instagram access token not found in session",
+      new ApiUnauthorizedError("Instagram access token not found in session"),
     );
   });
 });

@@ -1,56 +1,46 @@
 /**
- * @file Instagram hashtag suggestions API route (`GET /api/instagram/hashtags`).
+ * @file Instagram ハッシュタグ候補取得 API ルート (`GET /api/instagram/hashtags`)。
  */
 import { NextResponse } from "next/server";
-import { getLogger } from "@/lib/logger";
 import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
+import { toApiErrorResponse } from "@/lib/http/error-response";
+import { parseInstagramHashtagsQuery } from "@/lib/instagram/instagram-api.schema";
 import {
-  fetchGraphMedia,
-  HASHTAG_SCAN_FIELDS,
-  InstagramGraphApiError,
-} from "@/lib/instagram/graph-client";
-import { extractHashtagsFromPosts, normalizeHashtagLimit } from "@/lib/instagram/hashtag-service";
+  fetchHashtagSuggestionsForUser,
+  HASHTAG_SCAN_MAX_POSTS,
+} from "@/lib/instagram/media-feed-service";
+import { getLogger } from "@/lib/logger";
+
+export { HASHTAG_SCAN_MAX_POSTS };
 
 const logger = getLogger("api.instagram.hashtags");
 
-/** ハッシュタグ候補集計のために直近からスキャンする最大投稿数 */
-export const HASHTAG_SCAN_MAX_POSTS = 100;
-
 /**
- * ログイン中ユーザーの直近投稿からよく使うハッシュタグ候補を集計して返却します。
+ * ログイン中ユーザーの直近投稿からよく使うハッシュタグ候補を集計して返却する。
  */
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const limit = normalizeHashtagLimit(url.searchParams.get("limit"));
+    const { limit } = parseInstagramHashtagsQuery(url.searchParams);
 
     logger.info("Hashtag suggestions request received", { limit });
 
     const accessToken = await resolveInstagramAccessToken(request);
-    const items = await fetchGraphMedia(accessToken, {
-      maxScanItems: HASHTAG_SCAN_MAX_POSTS,
-      pageLimit: HASHTAG_SCAN_MAX_POSTS,
-      fields: HASHTAG_SCAN_FIELDS,
-      filter: {
-        maxCount: HASHTAG_SCAN_MAX_POSTS,
-      },
+    const { hashtags, scannedPosts } = await fetchHashtagSuggestionsForUser({
+      accessToken,
+      limit,
     });
 
-    const hashtags = extractHashtagsFromPosts(items, { limit });
-
     logger.info("Hashtag suggestions response sent", {
-      scannedPosts: items.length,
+      scannedPosts,
       suggestionCount: hashtags.length,
     });
 
     return NextResponse.json({
       hashtags,
-      scannedPosts: items.length,
+      scannedPosts,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "不明なエラー";
-    const status = error instanceof InstagramGraphApiError ? error.recommendedHttpStatus : 401;
-    logger.error("Hashtag suggestions request failed", { error: message, status });
-    return NextResponse.json({ error: message }, { status });
+    return toApiErrorResponse(error, logger, "Hashtag suggestions request failed");
   }
 }
