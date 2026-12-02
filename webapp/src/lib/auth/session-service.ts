@@ -1,8 +1,8 @@
 /**
  * @file Session service for resolving Instagram access tokens from Better Auth sessions.
  */
-import { auth } from "@/lib/auth";
-import { ApiUnauthorizedError } from "@/lib/http/errors";
+import { auth } from "./better-auth";
+import { ApiUnauthorizedError } from "@/lib/http";
 
 /**
  * Resolves the Instagram access token from the current session.

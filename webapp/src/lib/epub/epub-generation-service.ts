@@ -4,15 +4,11 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { buildEpub } from "@/lib/epub/epub-builder";
-import { prepareEpubMaterials } from "@/lib/epub/epub-material-preparer";
-import {
-  EpubRequestValidationError,
-  type NormalizedEpubRequest,
-} from "@/lib/epub/epub-request.schema";
-import type { EpubInput } from "@/lib/epub/types";
-import { applyFeedFilter } from "@/lib/instagram/filter-service";
-import type { FeedFilter, InstagramMedia } from "@/lib/instagram/types";
+import { applyFeedFilter, type FeedFilter, type InstagramMedia } from "@/lib/instagram";
+import { EpubRequestValidationError, type NormalizedEpubRequest } from "./epub-request.schema";
+import { buildEpub } from "./internal/epub-builder";
+import { prepareEpubMaterials } from "./internal/epub-material-preparer";
+import type { EpubInput } from "./types";
 
 /**
  * 絞り込み条件に基づいて EPUB 生成候補となる投稿一覧を取得するデータ取得ポート型。

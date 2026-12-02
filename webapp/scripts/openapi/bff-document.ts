@@ -2,15 +2,15 @@
  * @file Zod v4 スキーマの .meta() から全 BFF API の OpenAPI 3.1.0 ドキュメントを構築する。
  */
 import { createDocument } from "zod-openapi";
-import { UserDeleteResponseSchema } from "@/lib/auth/user-delete.schema";
-import { EpubRequestBodySchema } from "@/lib/epub/epub-request.schema";
-import { ApiErrorResponseSchema } from "@/lib/http/api-response.schema";
+import { UserDeleteResponseSchema } from "@/lib/auth";
+import { EpubRequestBodySchema } from "@/lib/epub";
+import { ApiErrorResponseSchema } from "@/lib/http";
 import {
   InstagramHashtagsQuerySchema,
   InstagramHashtagsResponseSchema,
   InstagramMediaQuerySchema,
   InstagramMediaResponseSchema,
-} from "@/lib/instagram/instagram-api.schema";
+} from "@/lib/instagram";
 
 /**
  * 共通 `BffErrorResponse` スキーマを参照する JSON エラー応答定義を生成する。

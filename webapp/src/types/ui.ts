@@ -2,11 +2,7 @@
  * @file UI共通型定義
  * ステップ管理、フィード絞り込み条件、投稿選択、EPUB装丁設定、表紙テーマ、デモデータ等の型を提供します。
  */
-import type {
-  HashtagSuggestion,
-  InstagramMediaChild,
-  InstagramMediaType,
-} from "@/lib/instagram/types";
+import type { HashtagSuggestion, InstagramMediaChild, InstagramMediaType } from "@/lib/instagram";
 
 export type { HashtagSuggestion, InstagramMediaChild, InstagramMediaType };
 

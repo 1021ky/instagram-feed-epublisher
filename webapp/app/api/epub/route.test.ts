@@ -5,14 +5,14 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
-import type { InstagramMedia } from "@/lib/instagram/types";
+import type { InstagramMedia } from "@/lib/instagram";
 
 vi.mock("@/lib/auth/session-service", () => ({
   resolveInstagramAccessToken: vi.fn(),
 }));
 
-vi.mock("@/lib/instagram/graph-client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/instagram/graph-client")>();
+vi.mock("@/lib/instagram/internal/graph-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/instagram/internal/graph-client")>();
   return {
     ...actual,
     fetchGraphMedia: vi.fn(),
@@ -23,8 +23,8 @@ import { POST } from "./route";
 import { assertValidOpenApiSchema } from "../../../scripts/openapi-contract.mjs";
 import { buildBffOpenApiDocument } from "../../../scripts/openapi/bff-document";
 import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
-import { ApiUnauthorizedError } from "@/lib/http/errors";
-import { fetchGraphMedia, InstagramGraphApiError } from "@/lib/instagram/graph-client";
+import { ApiUnauthorizedError } from "@/lib/http";
+import { fetchGraphMedia, InstagramGraphApiError } from "@/lib/instagram/internal/graph-client";
 
 /** BFF OpenAPI 3.1 契約検証に用いるドキュメント */
 const bffSpec = buildBffOpenApiDocument();

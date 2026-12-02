@@ -10,9 +10,8 @@
  * ユーザー本人が Instagram の「設定 > アプリとウェブサイト」から削除する必要があります。
  */
 import { NextResponse } from "next/server";
-import { clearBetterAuthCookies } from "@/lib/auth/account-deletion-service";
-import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
-import { toApiErrorResponse } from "@/lib/http/error-response";
+import { clearBetterAuthCookies, resolveInstagramAccessToken } from "@/lib/auth/index.server";
+import { toApiErrorResponse } from "@/lib/http/index.server";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("api.user.delete");

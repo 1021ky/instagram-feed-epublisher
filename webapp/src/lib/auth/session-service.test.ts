@@ -3,7 +3,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/auth", () => ({
+vi.mock("./better-auth", () => ({
   auth: {
     api: {
       getSession: vi.fn(),
@@ -14,8 +14,8 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import { resolveInstagramAccessToken } from "./session-service";
-import { auth } from "@/lib/auth";
-import { ApiUnauthorizedError } from "@/lib/http/errors";
+import { auth } from "./better-auth";
+import { ApiUnauthorizedError } from "@/lib/http";
 
 const mockedAuth = auth as unknown as {
   api: {

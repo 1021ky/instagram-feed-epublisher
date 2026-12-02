@@ -10,10 +10,8 @@ import {
   fetchInstagramFeed,
   type FeedFilter,
 } from "@/lib/client/instagram";
-import { sampleDemoFeedData } from "@/lib/demo/sampleData";
-import { applyFeedFilter } from "@/lib/instagram/filter-service";
-import { extractHashtagsFromPosts } from "@/lib/instagram/hashtag-service";
-import { validateFeedFilter } from "@/lib/instagram/instagram-api.schema";
+import { sampleDemoFeedData } from "@/lib/demo";
+import { applyFeedFilter, extractHashtagsFromPosts, validateFeedFilter } from "@/lib/instagram";
 import type { EpubSortOrder, FeedFilterOptions, FeedPostItem, HashtagSuggestion } from "@/types/ui";
 import { createInitialFeedFilter, DEFAULT_FEED_MAX_COUNT, toFeedFetchFilter } from "./date-preset";
 

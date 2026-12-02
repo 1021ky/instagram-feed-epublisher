@@ -2,8 +2,8 @@
  * @file 全 BFF API 共通の例外→HTTP エラーレスポンス変換ヘルパー。
  */
 import { NextResponse } from "next/server";
-import { ApiUnauthorizedError, ApiValidationError } from "@/lib/http/errors";
-import { InstagramGraphApiError } from "@/lib/instagram/meta-api-client";
+import { InstagramGraphApiError } from "@/lib/instagram/index.server";
+import { ApiUnauthorizedError, ApiValidationError } from "./errors";
 
 /**
  * エラーログ出力に必要な最小ロガーインターフェース。

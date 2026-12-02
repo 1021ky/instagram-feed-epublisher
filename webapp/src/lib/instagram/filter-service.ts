@@ -1,8 +1,8 @@
 /**
  * @file Filter utilities for Instagram media.
  */
-import type { FeedFilter, InstagramMedia } from "@/lib/instagram/types";
-import { sortItemsByTimestamp } from "@/lib/epub/sort";
+import { sortItemsByTimestamp } from "@/lib/format";
+import type { FeedFilter, InstagramMedia } from "./types";
 
 /**
  * Applies filter rules to Instagram media items.

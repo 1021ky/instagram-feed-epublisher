@@ -1,7 +1,7 @@
 /**
  * @file EPUB生成向けの型定義。
  */
-import type { InstagramMedia } from "@/lib/instagram/types";
+import type { InstagramMedia } from "@/lib/instagram";
 import type { CoverThemeId, EpubSortOrder } from "@/types/ui";
 
 export type { CoverThemeId, EpubSortOrder };

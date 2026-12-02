@@ -9,7 +9,7 @@ import {
   fetchGraphMedia,
   MAX_LOOKBACK_YEARS,
 } from "./graph-client";
-import type { InstagramMedia } from "./types";
+import type { InstagramMedia } from "../types";
 
 const originalFetch = globalThis.fetch;
 

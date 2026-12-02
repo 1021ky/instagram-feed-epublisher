@@ -1,10 +1,10 @@
 /**
  * @file Instagram フィード取得およびハッシュタグ候補集計のアプリケーションサービス。
  */
-import { applyFeedFilter } from "@/lib/instagram/filter-service";
-import { fetchGraphMedia, HASHTAG_SCAN_FIELDS } from "@/lib/instagram/graph-client";
-import { extractHashtagsFromPosts } from "@/lib/instagram/hashtag-service";
-import type { FeedFilter, HashtagSuggestion, InstagramMedia } from "@/lib/instagram/types";
+import { applyFeedFilter } from "./filter-service";
+import { extractHashtagsFromPosts } from "./hashtag-service";
+import { fetchGraphMedia, HASHTAG_SCAN_FIELDS } from "./internal/graph-client";
+import type { FeedFilter, HashtagSuggestion, InstagramMedia } from "./types";
 
 /** ハッシュタグ候補集計のために直近からスキャンする最大投稿数 */
 export const HASHTAG_SCAN_MAX_POSTS = 100;

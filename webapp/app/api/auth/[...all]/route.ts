@@ -2,7 +2,7 @@
  * @file Better Auth Next.js route handler.
  */
 import { toNextJsHandler } from "better-auth/next-js";
-import { auth } from "@/lib/auth";
+import { auth } from "@/lib/auth/index.server";
 
 /**
  * Next.js route handlers for Better Auth.
@@ -18,6 +18,9 @@ const sensitiveParams = new Set([
   "client_secret",
 ]);
 
+/**
+ * 認証リクエスト URL のクエリパラメータから機密値をマスクする。
+ */
 const sanitizeParams = (url: URL) => {
   const result: Record<string, string> = {};
   url.searchParams.forEach((value, key) => {
@@ -30,6 +33,9 @@ const sanitizeParams = (url: URL) => {
   return result;
 };
 
+/**
+ * サインイン・OAuth コールバックリクエストの診断ログを機密値マスク付きで出力する。
+ */
 const logAuthRequest = (request: Request) => {
   const url = new URL(request.url);
   const pathname = url.pathname;
@@ -48,11 +54,17 @@ const logAuthRequest = (request: Request) => {
   });
 };
 
+/**
+ * Better Auth の GET リクエストを処理する。
+ */
 export const GET = async (request: Request) => {
   logAuthRequest(request);
   return handlers.GET(request);
 };
 
+/**
+ * Better Auth の POST リクエストを処理する。
+ */
 export const POST = async (request: Request) => {
   logAuthRequest(request);
   return handlers.POST(request);
