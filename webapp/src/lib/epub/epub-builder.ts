@@ -1,13 +1,19 @@
 /**
  * @file 揃った材料（EpubBuildMaterials）から html-to-epub を用いて EPUB ファイルを組み立てるビルダー。
  */
-import { EPub } from "@lesjoursfr/html-to-epub";
+import { defaultAllowedAttributes, EPub } from "@lesjoursfr/html-to-epub";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { EpubBuildMaterials } from "@/lib/epub/types";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("epub.builder");
+
+/**
+ * html-to-epub 既定の許可属性一覧は width / height を含まず <img> から自動除去するため、
+ * 電子書籍リーダーの事前レイアウト計算に必要な width / height を明示許可する。
+ */
+const EPUB_ALLOWED_ATTRIBUTES = [...defaultAllowedAttributes, "width", "height"];
 
 /** EPUB 目次ページの見出しおよび NCX ラベル */
 export const EPUB_TOC_TITLE = "目次";
@@ -62,6 +68,7 @@ export async function buildEpub(materials: EpubBuildMaterials, outputDir: string
       appendChapterTitles: false,
       content: materials.chapters,
       css: materials.cssContent,
+      allowedAttributes: EPUB_ALLOWED_ATTRIBUTES,
       customOpfTemplatePath: path.join(templatesDir, "epub3", "content.opf.ejs"),
       customNcxTocTemplatePath: path.join(templatesDir, "toc.ncx.ejs"),
       customHtmlTocTemplatePath: path.join(templatesDir, "epub3", "toc.xhtml.ejs"),

@@ -1,11 +1,14 @@
+/**
+ * @file EPUB 章 HTML の TSX レンダリングおよびレイアウト CSS 読み込みの単体テスト。
+ */
 import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";
-import { loadLayoutCss, renderChapterHtml } from "./template-renderer";
+import { loadLayoutCss, renderChapterHtml, type RenderChapterHtmlInput } from "./template-renderer";
 
 /** 単一画像投稿の標準的なレンダリング入力データ */
-const baseRenderInput = {
+const baseRenderInput: RenderChapterHtmlInput = {
   title: "Post 1: 2026/09/01",
-  imagePaths: ["file:///tmp/image-1.jpg"],
+  images: [{ src: "file:///tmp/image-1.jpg", width: 1080, height: 1350 }],
   caption: "シンプルなキャプション #test",
   postUrl: "https://instagram.com/p/sample-1",
 };
@@ -20,11 +23,13 @@ describe("EPUB レイアウト CSS 読み込み (loadLayoutCss)", () => {
 });
 
 describe("EPUB 章 HTML の TSX レンダリング (renderChapterHtml)", () => {
-  it("単一画像投稿でタイトル・画像・キャプション・元投稿リンクを順序通りに出力すること", async () => {
+  it("単一画像投稿でタイトル・width/height付き画像・キャプション・元投稿リンクを順序通りに出力すること", async () => {
     const html = await renderChapterHtml(baseRenderInput);
 
     expect(html).toContain("<h1>Post 1: 2026/09/01</h1>");
-    expect(html).toContain('<img src="file:///tmp/image-1.jpg" alt="Instagram Post Image"/>');
+    expect(html).toContain(
+      '<img src="file:///tmp/image-1.jpg" alt="Instagram Post Image" width="1080" height="1350"/>',
+    );
     expect(html).toContain('<p class="caption">シンプルなキャプション #test</p>');
     expect(html).toContain(
       '<p class="post-link"><a href="https://instagram.com/p/sample-1">Instagramで元の投稿を見る</a></p>',
@@ -39,10 +44,14 @@ describe("EPUB 章 HTML の TSX レンダリング (renderChapterHtml)", () => {
     expect(captionPos).toBeLessThan(linkPos);
   });
 
-  it("カルーセル投稿で1枚目にタイトル+画像、2枚目以降はタイトルなしの改ページ画像、最終画像のあとにキャプションと元投稿リンクを配置すること", async () => {
+  it("カルーセル投稿で1枚目にタイトル+画像、2枚目以降はタイトルなしの改ページ画像（各画像にwidth/height付与）、最終画像のあとにキャプションと元投稿リンクを配置すること", async () => {
     const html = await renderChapterHtml({
       title: "Post 2: 2026/09/02",
-      imagePaths: ["file:///tmp/c1.jpg", "file:///tmp/c2.jpg", "file:///tmp/c3.jpg"],
+      images: [
+        { src: "file:///tmp/c1.jpg", width: 1080, height: 1080 },
+        { src: "file:///tmp/c2.jpg", width: 960, height: 1200 },
+        { src: "file:///tmp/c3.jpg" },
+      ],
       caption: "旅の思い出",
       postUrl: "https://instagram.com/p/carousel-1",
     });
@@ -50,10 +59,13 @@ describe("EPUB 章 HTML の TSX レンダリング (renderChapterHtml)", () => {
     // タイトル見出しは先頭に1つだけ
     expect(html.match(/<h1>/g)).toHaveLength(1);
     expect(html).toContain("<h1>Post 2: 2026/09/02</h1>");
+    expect(html).toContain(
+      '<img src="file:///tmp/c1.jpg" alt="Instagram Post Image" width="1080" height="1080"/>',
+    );
     // 2枚目・3枚目は carousel-page で改ページされる
     expect(html.match(/class="carousel-page"/g)).toHaveLength(2);
     expect(html).toContain(
-      '<div class="carousel-page"><img src="file:///tmp/c2.jpg" alt="Instagram Post Image"/></div>',
+      '<div class="carousel-page"><img src="file:///tmp/c2.jpg" alt="Instagram Post Image" width="960" height="1200"/></div>',
     );
     expect(html).toContain(
       '<div class="carousel-page"><img src="file:///tmp/c3.jpg" alt="Instagram Post Image"/></div>',
@@ -70,6 +82,75 @@ describe("EPUB 章 HTML の TSX レンダリング (renderChapterHtml)", () => {
     expect(img3Pos).toBeLessThan(captionPos);
     expect(captionPos).toBeLessThan(linkPos);
   });
+
+  it.each([
+    {
+      label: "正の整数サイズ指定 (1080x1350)",
+      width: 1080,
+      height: 1350,
+      expectedImgTag:
+        '<img src="file:///tmp/image-1.jpg" alt="Instagram Post Image" width="1080" height="1350"/>',
+    },
+    {
+      label: "小数サイズ指定 (四捨五入して整数出力)",
+      width: 1080.4,
+      height: 1349.6,
+      expectedImgTag:
+        '<img src="file:///tmp/image-1.jpg" alt="Instagram Post Image" width="1080" height="1350"/>',
+    },
+    {
+      label: "サイズ未指定 (両方 undefined)",
+      width: undefined,
+      height: undefined,
+      expectedImgTag: '<img src="file:///tmp/image-1.jpg" alt="Instagram Post Image"/>',
+    },
+    {
+      label: "幅のみ指定 (高さが undefined)",
+      width: 1080,
+      height: undefined,
+      expectedImgTag: '<img src="file:///tmp/image-1.jpg" alt="Instagram Post Image"/>',
+    },
+    {
+      label: "高さのみ指定 (幅が undefined)",
+      width: undefined,
+      height: 1350,
+      expectedImgTag: '<img src="file:///tmp/image-1.jpg" alt="Instagram Post Image"/>',
+    },
+    {
+      label: "幅が 0 の境界値",
+      width: 0,
+      height: 1200,
+      expectedImgTag: '<img src="file:///tmp/image-1.jpg" alt="Instagram Post Image"/>',
+    },
+    {
+      label: "負数サイズ指定",
+      width: -100,
+      height: 1200,
+      expectedImgTag: '<img src="file:///tmp/image-1.jpg" alt="Instagram Post Image"/>',
+    },
+    {
+      label: "NaN 指定",
+      width: Number.NaN,
+      height: 1200,
+      expectedImgTag: '<img src="file:///tmp/image-1.jpg" alt="Instagram Post Image"/>',
+    },
+    {
+      label: "Infinity 指定",
+      width: Number.POSITIVE_INFINITY,
+      height: 1200,
+      expectedImgTag: '<img src="file:///tmp/image-1.jpg" alt="Instagram Post Image"/>',
+    },
+  ])(
+    "画像サイズ属性の境界値 ($label) が期待どおり出力されること",
+    async ({ width, height, expectedImgTag }) => {
+      const html = await renderChapterHtml({
+        ...baseRenderInput,
+        images: [{ src: "file:///tmp/image-1.jpg", width, height }],
+      });
+
+      expect(html).toContain(expectedImgTag);
+    },
+  );
 
   it.each([
     {

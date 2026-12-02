@@ -102,7 +102,9 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
     expect(existsSync(path.join(tempDir, "oldest.jpg"))).toBe(true);
     expect(existsSync(path.join(tempDir, "middle.jpg"))).toBe(true);
     expect(existsSync(path.join(tempDir, "newest.jpg"))).toBe(false);
-    expect(chapters[0]?.data).toContain(`file://${path.join(tempDir, "oldest.jpg")}`);
+    expect(chapters[0]?.data).toContain(
+      `<img src="file://${path.join(tempDir, "oldest.jpg")}" alt="Instagram Post Image" width="602" height="603"/>`,
+    );
   });
 
   it("不正なtimestampを持つ投稿は末尾に元順のまま配置し、日付部分へ元文字列を出力する", async () => {
@@ -431,5 +433,32 @@ describe("EPUB チャプター材料準備 (prepareChapters)", () => {
     ).rejects.toThrow("画像の取得に失敗しました: 500");
 
     expect(startedUrls.length).toBeLessThanOrEqual(MEDIA_DOWNLOAD_CONCURRENCY);
+  });
+
+  it("画像最適化がフォールバックした場合でも width/height 省略でチャプター生成を継続する", async () => {
+    const invalidBytes = Buffer.from("not-an-image-buffer");
+    globalThis.fetch = vi.fn().mockResolvedValue(createImageResponse(invalidBytes));
+
+    const chapters = await prepareChapters({
+      items: [
+        {
+          id: "fallback-post",
+          caption: "フォールバック投稿",
+          media_url: "https://cdn.example.com/fallback.jpg",
+          permalink: "https://instagram.com/p/fallback",
+          timestamp: "2026-09-01T00:00:00.000Z",
+        },
+      ],
+      sortOrder: "asc",
+      timeZone: "UTC",
+      outputDir: tempDir,
+    });
+
+    expect(chapters).toHaveLength(1);
+    expect(chapters[0]?.data).toContain(
+      `<img src="file://${path.join(tempDir, "fallback-post.jpg")}" alt="Instagram Post Image"/>`,
+    );
+    expect(chapters[0]?.data).not.toContain("width=");
+    expect(chapters[0]?.data).not.toContain("height=");
   });
 });

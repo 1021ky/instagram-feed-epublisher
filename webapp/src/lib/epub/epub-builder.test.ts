@@ -39,7 +39,7 @@ describe("EPUB ビルド処理 (buildEpub)", () => {
     await rm(tempDir, { recursive: true, force: true });
   });
 
-  it("揃った材料から有効なEPUBファイルを生成し、チャプター・CSS・メタデータ・日本語目次タイトルを同梱する", async () => {
+  it("揃った材料から有効なEPUBファイルを生成し、チャプター・imgのwidth/height・CSS・メタデータ・日本語目次タイトルを同梱する", async () => {
     const materials: EpubBuildMaterials = {
       metadata: {
         title: "Test Book Title",
@@ -52,12 +52,12 @@ describe("EPUB ビルド処理 (buildEpub)", () => {
         {
           title: "第1章",
           filename: "post-1.xhtml",
-          data: `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>第1章</title></head><body><h1>第1章</h1><img src="file://${sampleImagePath}" alt="sample" /><p>最初の本文</p></body></html>`,
+          data: `<h1>第1章</h1><img src="file://${sampleImagePath}" alt="sample" width="602" height="603" /><p>最初の本文</p>`,
         },
         {
           title: "第2章",
           filename: "post-2.xhtml",
-          data: `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>第2章</title></head><body><h1>第2章</h1><p>2番目の本文</p></body></html>`,
+          data: "<h1>第2章</h1><p>2番目の本文</p>",
         },
       ],
       coverPath,
@@ -83,7 +83,9 @@ describe("EPUB ビルド処理 (buildEpub)", () => {
     expect(entries.get("OEBPS/toc.xhtml")?.toString("utf8")).toContain(EPUB_TOC_TITLE);
     expect(entries.get("OEBPS/toc.ncx")?.toString("utf8")).toContain(EPUB_TOC_TITLE);
 
-    expect(entries.get("OEBPS/post-1.xhtml")?.toString("utf8")).toContain("最初の本文");
+    const post1Xhtml = entries.get("OEBPS/post-1.xhtml")?.toString("utf8") ?? "";
+    expect(post1Xhtml).toContain("最初の本文");
+    expect(post1Xhtml).toMatch(/<img\b[^>]*width="602"[^>]*height="603"[^>]*\/>/);
     expect(entries.get("OEBPS/post-2.xhtml")?.toString("utf8")).toContain("2番目の本文");
   });
 

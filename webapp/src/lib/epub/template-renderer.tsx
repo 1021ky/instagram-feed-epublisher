@@ -12,13 +12,25 @@ import { getLogger } from "@/lib/logger";
 const logger = getLogger("epub.template-renderer");
 
 /**
+ * EPUB 章内に配置する 1 枚の画像情報。
+ */
+export interface ChapterImage {
+  /** 画像のファイル URL（file://...）またはパス */
+  src: string;
+  /** 出力画像の横幅（px・任意） */
+  width?: number;
+  /** 出力画像の高さ（px・任意） */
+  height?: number;
+}
+
+/**
  * EPUB 章 HTML レンダリング時の入力パラメータ。
  */
 export interface RenderChapterHtmlInput {
   /** プレースホルダー展開済みの章タイトル */
   title: string;
-  /** 章に含める画像パス一覧（1枚目〜N枚目） */
-  imagePaths: readonly string[];
+  /** 章に含める画像一覧（1枚目〜N枚目） */
+  images: readonly ChapterImage[];
   /** 投稿キャプション本文（任意） */
   caption?: string;
   /** 元の Instagram 投稿 URL */
@@ -60,24 +72,56 @@ function renderMultilineText(text: string): React.ReactNode[] {
 }
 
 /**
+ * <img> に付与する width / height 属性値を検証・正規化します。
+ * いずれかが未指定または正の有限数でない場合はアスペクト比崩れを防ぐため両方省略します。
+ */
+function resolveImageDimensions(
+  width?: number,
+  height?: number,
+): { width: number; height: number } | undefined {
+  if (
+    width === undefined ||
+    height === undefined ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height)
+  ) {
+    return undefined;
+  }
+  const roundedWidth = Math.round(width);
+  const roundedHeight = Math.round(height);
+  if (roundedWidth <= 0 || roundedHeight <= 0) {
+    return undefined;
+  }
+  return { width: roundedWidth, height: roundedHeight };
+}
+
+/**
+ * 1 枚分の章画像を表す `<img>` 要素を構築します。
+ */
+function renderChapterImage(image: ChapterImage): React.ReactElement {
+  const dimensions = resolveImageDimensions(image.width, image.height);
+  return <img src={image.src} alt="Instagram Post Image" {...dimensions} />;
+}
+
+/**
  * 1投稿分の EPUB 章本文（1枚目タイトル+画像、2枚目以降改ページ画像、末尾キャプション+元投稿リンク）を表す JSX 要素を構築します。
  */
 export function buildChapterDocumentElement({
   title,
-  imagePaths,
+  images,
   caption,
   postUrl,
 }: RenderChapterHtmlInput): React.ReactElement {
-  const [firstImage, ...subsequentImages] = imagePaths;
+  const [firstImage, ...subsequentImages] = images;
   const captionText = caption ?? "";
 
   return (
     <>
       <h1>{title}</h1>
-      {firstImage ? <img src={firstImage} alt="Instagram Post Image" /> : null}
-      {subsequentImages.map((imagePath, index) => (
+      {firstImage ? renderChapterImage(firstImage) : null}
+      {subsequentImages.map((image, index) => (
         <div key={index} className="carousel-page">
-          <img src={imagePath} alt="Instagram Post Image" />
+          {renderChapterImage(image)}
         </div>
       ))}
       <p className="caption">{renderMultilineText(captionText)}</p>

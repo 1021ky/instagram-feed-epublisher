@@ -5,7 +5,7 @@ import { DEFAULT_CHAPTER_TITLE_TEMPLATE, resolveChapterTitle } from "@/lib/epub/
 import { mapWithConcurrency } from "@/lib/epub/concurrency";
 import { downloadMedia } from "@/lib/epub/media-downloader";
 import { sortItemsByTimestamp } from "@/lib/epub/sort";
-import { renderChapterHtml } from "@/lib/epub/template-renderer";
+import { type ChapterImage, renderChapterHtml } from "@/lib/epub/template-renderer";
 import type { EpubChapter, EpubSortOrder } from "@/lib/epub/types";
 import { DEFAULT_TIME_ZONE } from "@/lib/format/date";
 import { resolveMediaImagesForEpub } from "@/lib/instagram/media-resolver";
@@ -74,33 +74,50 @@ export async function prepareChapters(input: ChapterPreparationInput): Promise<E
   });
 
   const downloadStartTime = Date.now();
-  const downloadedPaths = await mapWithConcurrency(
+  const downloadedResults = await mapWithConcurrency(
     downloadTasks,
     MEDIA_DOWNLOAD_CONCURRENCY,
     async (task) => {
-      const imagePath = await downloadMedia(task.downloadItem, input.outputDir);
-      return { chapterPlanIndex: task.chapterPlanIndex, imageUrl: `file://${imagePath}` };
+      const downloaded = await downloadMedia(task.downloadItem, input.outputDir);
+      return {
+        chapterPlanIndex: task.chapterPlanIndex,
+        image: {
+          src: `file://${downloaded.filePath}`,
+          width: downloaded.width,
+          height: downloaded.height,
+        } satisfies ChapterImage,
+        isOptimized: downloaded.width !== undefined && downloaded.height !== undefined,
+      };
     },
   );
+
+  let optimizedImageCount = 0;
+  let fallbackImageCount = 0;
+  const imagesByChapter = new Map<number, ChapterImage[]>();
+  for (const result of downloadedResults) {
+    if (result.isOptimized) {
+      optimizedImageCount += 1;
+    } else {
+      fallbackImageCount += 1;
+    }
+    const images = imagesByChapter.get(result.chapterPlanIndex) ?? [];
+    images.push(result.image);
+    imagesByChapter.set(result.chapterPlanIndex, images);
+  }
 
   logger.info("Media download completed", {
     chapterCount: chapterPlans.length,
     concurrency: MEDIA_DOWNLOAD_CONCURRENCY,
     durationMs: Date.now() - downloadStartTime,
+    optimizedImageCount,
+    fallbackImageCount,
   });
-
-  const imagePathsByChapter = new Map<number, string[]>();
-  for (const result of downloadedPaths) {
-    const paths = imagePathsByChapter.get(result.chapterPlanIndex) ?? [];
-    paths.push(result.imageUrl);
-    imagePathsByChapter.set(result.chapterPlanIndex, paths);
-  }
 
   return Promise.all(
     chapterPlans.map(async (plan, index) => {
       const html = await renderChapterHtml({
         title: plan.title,
-        imagePaths: imagePathsByChapter.get(index) ?? [],
+        images: imagesByChapter.get(index) ?? [],
         caption: plan.sourceItem.caption,
         postUrl: plan.sourceItem.permalink,
       });
