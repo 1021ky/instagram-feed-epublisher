@@ -207,4 +207,47 @@ describe("EPUB 書き出し状態フックの振る舞い (useEpubExport)", () =
     await expect.element(screen.getByTestId("modal-open")).toHaveTextContent("true");
     expect(onError).toHaveBeenLastCalledWith(expect.stringContaining("画像取得に失敗しました"));
   });
+
+  it.each([
+    {
+      label: "通常モード",
+      initialDemoMode: false,
+      expectedUrl: "/api/epub",
+    },
+    {
+      label: "デモモード",
+      initialDemoMode: true,
+      expectedUrl: "/api/epub/demo",
+    },
+  ])(
+    "$label で $expectedUrl へ送信し、リクエストボディに demoMode や items を混入しないこと",
+    async ({ initialDemoMode, expectedUrl }) => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(new Blob(["mock-epub"], { type: "application/epub+zip" }), {
+          status: 200,
+        }),
+      );
+      globalThis.fetch = fetchMock;
+
+      const onError = vi.fn();
+      const screen = await render(
+        <EpubExportHarness
+          initialUsername="alice"
+          initialDemoMode={initialDemoMode}
+          onError={onError}
+        />,
+      );
+
+      await screen.getByRole("button", { name: "EPUB生成" }).click();
+      await expect.element(screen.getByTestId("status")).toHaveTextContent("completed");
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [requestUrl, requestInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(requestUrl).toBe(expectedUrl);
+      const sentBody = JSON.parse(String(requestInit.body)) as Record<string, unknown>;
+      expect(sentBody.selectedMediaIds).toEqual(["post-1"]);
+      expect("demoMode" in sentBody).toBe(false);
+      expect("items" in sentBody).toBe(false);
+    },
+  );
 });

@@ -1,46 +1,43 @@
 /**
- * @file EPUB生成ユースケースのオーケストレーションおよび一時ディレクトリ管理サービス。
+ * @file EPUB生成ユースケースのオーケストレーションおよび一時ディレクトリ管理サービス（データ取得元非依存の引数渡し DI 構成）。
  */
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { sampleDemoFeedData } from "@/lib/demo/sampleData";
 import { buildEpub } from "@/lib/epub/epub-builder";
 import { prepareEpubMaterials } from "@/lib/epub/epub-material-preparer";
 import {
   EpubRequestValidationError,
-  type NormalizedEpubDemoRequest,
   type NormalizedEpubRequest,
 } from "@/lib/epub/epub-request.schema";
 import type { EpubInput } from "@/lib/epub/types";
 import { applyFeedFilter } from "@/lib/instagram/filter-service";
-import { fetchGraphMedia } from "@/lib/instagram/graph-client";
-import type { InstagramMedia } from "@/lib/instagram/types";
-
-/** 同梱デモ投稿の ID 検索用インデックス（改ざん検知・正本復元に利用） */
-const sampleDemoItemsById = new Map(sampleDemoFeedData.posts.map((item) => [item.id, item]));
+import type { FeedFilter, InstagramMedia } from "@/lib/instagram/types";
 
 /**
- * 送信されたデモ投稿一覧が同梱サンプルデータと一致する許可済みアイテムのみか検証し、正本データを返す。
+ * 絞り込み条件に基づいて EPUB 生成候補となる投稿一覧を取得するデータ取得ポート型。
  */
-export function resolveAllowedDemoItems(items: InstagramMedia[]): InstagramMedia[] {
-  return items.map((item) => {
-    const sampleItem = sampleDemoItemsById.get(item.id);
-    if (!sampleItem) {
-      throw new EpubRequestValidationError("許可されていないデモデータです。");
-    }
+export type FetchMediaItems = (filter: FeedFilter) => Promise<InstagramMedia[]>;
 
-    if (
-      sampleItem.media_url !== item.media_url ||
-      sampleItem.permalink !== item.permalink ||
-      sampleItem.timestamp !== item.timestamp ||
-      sampleItem.caption !== item.caption
-    ) {
-      throw new EpubRequestValidationError("許可されていないデモデータです。");
-    }
+/**
+ * EPUB 生成サービス（`generateEpub`）へ注入する外部依存セット。
+ * 将来的な構造化ロガー等の横断的依存も本インターフェース経由で差し込む。
+ */
+export interface EpubGeneratorDeps {
+  /** 絞り込み条件に応じて投稿一覧を取得するデータソース関数 */
+  fetchItems: FetchMediaItems;
+  /** 作業用一時ディレクトリのプレフィックス */
+  tempPrefix: string;
+}
 
-    return sampleItem;
-  });
+/**
+ * EPUB 生成サービスの実行結果。
+ */
+export interface EpubGenerationResult {
+  /** 生成された EPUB のバイナリデータ */
+  buffer: Buffer;
+  /** EPUB に収録された投稿件数 */
+  itemCount: number;
 }
 
 /**
@@ -80,14 +77,14 @@ export async function renderEpubToBuffer(input: EpubInput, tempPrefix = "epub-")
 }
 
 /**
- * 認証済みユーザーの Instagram フィードを取得・絞り込みし、EPUB バイナリを生成します。
+ * 注入されたデータ取得関数から投稿一覧を取得・絞り込み・選択抽出し、EPUB バイナリを生成します。
+ * データ取得元（Instagram Graph API かデモサンプルか）には関与せず、共通パイプラインのみを担います。
  */
-export async function generateFeedEpub(params: {
-  accessToken: string;
-  payload: NormalizedEpubRequest;
-}): Promise<{ buffer: Buffer; itemCount: number }> {
-  const { accessToken, payload } = params;
-  const items = await fetchGraphMedia(accessToken, { filter: payload.filter });
+export async function generateEpub(
+  payload: NormalizedEpubRequest,
+  deps: EpubGeneratorDeps,
+): Promise<EpubGenerationResult> {
+  const items = await deps.fetchItems(payload.filter);
   const filtered = applyFeedFilter(items, payload.filter);
   const selectedItems = selectMediaItems(
     filtered,
@@ -113,43 +110,8 @@ export async function generateFeedEpub(params: {
         ? { selectedCarouselChildren: payload.selectedCarouselChildren }
         : {}),
     },
-    "epub-",
+    deps.tempPrefix,
   );
 
   return { buffer, itemCount: selectedItems.length };
-}
-
-/**
- * 同梱のデモデータセットを検証・絞り込みし、デモ用 EPUB バイナリを生成します。
- */
-export async function generateDemoEpub(
-  payload: NormalizedEpubDemoRequest,
-): Promise<{ buffer: Buffer; itemCount: number }> {
-  const items = payload.items?.length
-    ? resolveAllowedDemoItems(payload.items)
-    : sampleDemoFeedData.posts;
-  const filtered = applyFeedFilter(items, payload.filter);
-
-  if (filtered.length === 0) {
-    throw new EpubRequestValidationError(
-      "投稿が見つかりません。フィルター条件を確認してください。",
-    );
-  }
-
-  const buffer = await renderEpubToBuffer(
-    {
-      items: filtered,
-      metadata: payload.metadata,
-      coverTheme: payload.coverTheme,
-      sortOrder: payload.sortOrder,
-      chapterTitleTemplate: payload.chapterTitleTemplate,
-      timeZone: payload.timeZone,
-      ...(payload.selectedCarouselChildren
-        ? { selectedCarouselChildren: payload.selectedCarouselChildren }
-        : {}),
-    },
-    "epub-demo-",
-  );
-
-  return { buffer, itemCount: filtered.length };
 }

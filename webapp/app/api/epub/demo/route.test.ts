@@ -3,7 +3,6 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
-import { sampleDemoFeedData } from "@/lib/demo/sampleData";
 import { assertValidOpenApiSchema } from "../../../../scripts/openapi-contract.mjs";
 import { buildBffOpenApiDocument } from "../../../../scripts/openapi/bff-document";
 import { POST } from "./route";
@@ -14,41 +13,54 @@ const bffSpec = buildBffOpenApiDocument();
 /** 元の fetch 実装（テスト後に確実に復元する） */
 const originalFetch = globalThis.fetch;
 
+/**
+ * `/api/epub/demo` 向けの JSON POST リクエストを生成するヘルパー。
+ */
+function createDemoPostRequest(body: unknown): Request {
+  return new Request("http://localhost/api/epub/demo", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
 describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
   afterEach(() => {
     globalThis.fetch = originalFetch;
     vi.restoreAllMocks();
   });
 
-  it("coverTheme と sortOrder が指定された場合、指定順でEPUBを生成する", async () => {
+  it("coverTheme・sortOrder・selectedMediaIds が指定された場合、サーバー側正本から指定投稿を指定順で EPUB 生成する", async () => {
     const response = await POST(
-      new Request("http://localhost/api/epub/demo", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      createDemoPostRequest({
+        filter: { maxCount: 10 },
+        selectedMediaIds: ["demo-001", "demo-002"],
+        metadata: {
+          title: "Demo Book",
+          author: "@demo",
+          contact: "demo@example.com",
+          instagramUrl: "https://instagram.com/demo",
         },
-        body: JSON.stringify({
-          filter: { maxCount: 10 },
-          items: sampleDemoFeedData.posts.slice(0, 2),
-          metadata: {
-            title: "Demo Book",
-            author: "@demo",
-            contact: "demo@example.com",
-            instagramUrl: "https://instagram.com/demo",
-          },
-          coverTheme: "purple",
-          sortOrder: "asc",
-          chapterTitleTemplate: "Day {N}: {YYYY/MM/DD}",
-          timeZone: "Asia/Tokyo",
-        }),
+        coverTheme: "purple",
+        sortOrder: "asc",
+        chapterTitleTemplate: "Day {N}: {YYYY/MM/DD}",
+        timeZone: "Asia/Tokyo",
       }),
     );
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("application/epub+zip");
+    expect(response.headers.get("Content-Disposition")).toBe(
+      "attachment; filename=instagram-feed-demo.epub",
+    );
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
     const opf = entries.get("OEBPS/content.opf")?.toString("utf8") ?? "";
     expect(opf).toContain("Demo Book");
+    expect(entries.has("OEBPS/demo-001.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-002.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-003.xhtml")).toBe(false);
     expect(opf.indexOf("demo-001.xhtml")).toBeLessThan(opf.indexOf("demo-002.xhtml"));
     const toc = entries.get("OEBPS/toc.xhtml")?.toString("utf8") ?? "";
     expect(toc).toContain("Day 1:");
@@ -56,22 +68,16 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
 
   it("トップレベル未指定時は metadata.coverTheme および filter.sortOrder からフォールバックする", async () => {
     const response = await POST(
-      new Request("http://localhost/api/epub/demo", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      createDemoPostRequest({
+        filter: { maxCount: 10, sortOrder: "desc" },
+        selectedMediaIds: ["demo-001", "demo-002"],
+        metadata: {
+          title: "Demo Book",
+          author: "@demo",
+          contact: "demo@example.com",
+          instagramUrl: "https://instagram.com/demo",
+          coverTheme: "ivory",
         },
-        body: JSON.stringify({
-          filter: { maxCount: 10, sortOrder: "desc" },
-          items: sampleDemoFeedData.posts.slice(0, 2),
-          metadata: {
-            title: "Demo Book",
-            author: "@demo",
-            contact: "demo@example.com",
-            instagramUrl: "https://instagram.com/demo",
-            coverTheme: "ivory",
-          },
-        }),
       }),
     );
 
@@ -81,23 +87,17 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     expect(opf.indexOf("demo-002.xhtml")).toBeLessThan(opf.indexOf("demo-001.xhtml"));
   });
 
-  it("未指定時はデフォルトテーマと降順（desc）でEPUBを生成する", async () => {
+  it("未指定時はデフォルトテーマと降順（desc）で EPUB を生成する", async () => {
     const response = await POST(
-      new Request("http://localhost/api/epub/demo", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      createDemoPostRequest({
+        filter: { maxCount: 10 },
+        selectedMediaIds: ["demo-001", "demo-002"],
+        metadata: {
+          title: "Demo Book",
+          author: "@demo",
+          contact: "demo@example.com",
+          instagramUrl: "https://instagram.com/demo",
         },
-        body: JSON.stringify({
-          filter: { maxCount: 10 },
-          items: sampleDemoFeedData.posts.slice(0, 2),
-          metadata: {
-            title: "Demo Book",
-            author: "@demo",
-            contact: "demo@example.com",
-            instagramUrl: "https://instagram.com/demo",
-          },
-        }),
       }),
     );
 
@@ -107,22 +107,16 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     expect(opf.indexOf("demo-002.xhtml")).toBeLessThan(opf.indexOf("demo-001.xhtml"));
   });
 
-  it("itemsが未送信の場合はサンプルデータ全体にフォールバックして処理される", async () => {
+  it("selectedMediaIds 未指定時はフィルター条件に従ってサンプルデータ全体から収録する", async () => {
     const response = await POST(
-      new Request("http://localhost/api/epub/demo", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      createDemoPostRequest({
+        filter: { maxCount: 2 },
+        metadata: {
+          title: "Demo Book",
+          author: "@demo",
+          contact: "demo@example.com",
+          instagramUrl: "https://instagram.com/demo",
         },
-        body: JSON.stringify({
-          filter: { maxCount: 2 },
-          metadata: {
-            title: "Demo Book",
-            author: "@demo",
-            contact: "demo@example.com",
-            instagramUrl: "https://instagram.com/demo",
-          },
-        }),
       }),
     );
 
@@ -130,50 +124,116 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
     expect(entries.has("OEBPS/demo-001.xhtml")).toBe(true);
     expect(entries.has("OEBPS/demo-002.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-003.xhtml")).toBe(false);
   });
 
-  it("許可されていないデモデータが送信された場合は HTTP 400 を返す", async () => {
+  it("excludedMediaIds 指定時は該当するデモ投稿を除外して EPUB を生成する", async () => {
     const response = await POST(
-      new Request("http://localhost/api/epub/demo", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      createDemoPostRequest({
+        filter: { maxCount: 3 },
+        excludedMediaIds: ["demo-002"],
+        metadata: {
+          title: "Demo Book",
+          author: "@demo",
         },
-        body: JSON.stringify({
-          filter: { maxCount: 10 },
-          items: [
-            {
-              id: "unknown-demo-id",
-              permalink: "https://instagram.com/p/unknown",
-              timestamp: "2026-10-01T00:00:00.000Z",
-              media_url: "https://example.com/unknown.jpg",
-            },
-          ],
-          metadata: { title: "Demo Book" },
-        }),
       }),
     );
 
+    expect(response.status).toBe(200);
+    const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
+    expect(entries.has("OEBPS/demo-001.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-002.xhtml")).toBe(false);
+    expect(entries.has("OEBPS/demo-003.xhtml")).toBe(true);
+  });
+
+  it("クライアントから余剰な items フィールドが送信されても無視し、サーバー側正本のみを使用する", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    const response = await POST(
+      createDemoPostRequest({
+        filter: { maxCount: 1 },
+        selectedMediaIds: ["demo-001"],
+        items: [
+          {
+            id: "demo-001",
+            permalink: "https://evil.example.com/p/fake",
+            timestamp: "2026-10-01T00:00:00.000Z",
+            media_url: "https://evil.example.com/ssrf.jpg",
+          },
+        ],
+        metadata: { title: "Demo Book" },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const requestedUrls = fetchSpy.mock.calls.map(([input]) => String(input));
+    expect(requestedUrls.every((url) => !url.includes("evil.example.com"))).toBe(true);
+  });
+
+  it.each([
+    {
+      label: "不正な coverTheme",
+      body: {
+        filter: { maxCount: 10 },
+        metadata: { title: "Demo Book" },
+        coverTheme: "orange",
+      },
+      expectedError: "coverTheme の値が不正です",
+    },
+    {
+      label: "selectedMediaIds と excludedMediaIds の同時指定",
+      body: {
+        filter: { maxCount: 10 },
+        metadata: { title: "Demo Book" },
+        selectedMediaIds: ["demo-001"],
+        excludedMediaIds: ["demo-002"],
+      },
+      expectedError: "selectedMediaIds と excludedMediaIds を同時に指定することはできません",
+    },
+    {
+      label: "metadata.title が空文字",
+      body: {
+        filter: { maxCount: 10 },
+        metadata: { title: "" },
+      },
+      expectedError: "書籍タイトルを入力してください",
+    },
+    {
+      label: "存在しないデモ投稿 ID の指定による対象 0 件",
+      body: {
+        filter: { maxCount: 10 },
+        selectedMediaIds: ["unknown-demo-id"],
+        metadata: { title: "Demo Book" },
+      },
+      expectedError: "投稿が見つかりません。フィルター条件を確認してください。",
+    },
+  ])(
+    "バリデーションエラー・対象 0 件 ($label) では HTTP 400 と BffErrorResponse を返す",
+    async ({ body, expectedError }) => {
+      const response = await POST(createDemoPostRequest(body));
+
+      expect(response.status).toBe(400);
+      const badRequestBody = await response.json();
+      assertValidOpenApiSchema(bffSpec, "BffErrorResponse", badRequestBody);
+      expect(badRequestBody).toEqual({ error: expectedError });
+    },
+  );
+
+  it("不正な JSON 文字列のリクエストでは HTTP 400 と BffErrorResponse を返す", async () => {
+    const response = await POST(createDemoPostRequest("{invalid-json"));
+
     expect(response.status).toBe(400);
-    const badRequestBody = await response.json();
-    assertValidOpenApiSchema(bffSpec, "BffErrorResponse", badRequestBody);
-    expect(badRequestBody).toEqual({ error: "許可されていないデモデータです。" });
+    assertValidOpenApiSchema(bffSpec, "BffErrorResponse", await response.json());
   });
 
   it("画像取得などの予期せぬエラーでは HTTP 500 と BffErrorResponse を返す", async () => {
     globalThis.fetch = vi.fn().mockRejectedValueOnce(new Error("Demo fetch failed"));
 
     const response = await POST(
-      new Request("http://localhost/api/epub/demo", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          filter: { maxCount: 1 },
-          items: sampleDemoFeedData.posts.slice(0, 1),
-          metadata: { title: "Demo Book" },
-        }),
+      createDemoPostRequest({
+        filter: { maxCount: 1 },
+        selectedMediaIds: ["demo-001"],
+        metadata: { title: "Demo Book" },
       }),
     );
 

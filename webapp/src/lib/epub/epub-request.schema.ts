@@ -11,12 +11,11 @@ import type { CoverThemeId, EpubMetadata, EpubSortOrder } from "@/lib/epub/types
 import { DEFAULT_TIME_ZONE, isValidTimeZone } from "@/lib/format/date";
 import { ApiValidationError } from "@/lib/http/errors";
 import {
-  InstagramMediaItemSchema,
   IsoDateStringSchema,
   MAX_MEDIA_MAX_COUNT,
   SortOrderSchema as EpubSortOrderSchema,
 } from "@/lib/instagram/instagram-api.schema";
-import type { FeedFilter, InstagramMedia } from "@/lib/instagram/types";
+import type { FeedFilter } from "@/lib/instagram/types";
 
 export { EpubSortOrderSchema };
 
@@ -209,24 +208,20 @@ export const EpubMetadataSchema = z
     description: "EPUB書籍のメタデータ設定",
   });
 
-const BaseEpubRequestFields = {
-  filter: EpubFilterSchema,
-  metadata: EpubMetadataSchema,
-  coverTheme: CoverThemeIdSchema.optional(),
-  sortOrder: EpubSortOrderSchema.optional(),
-  chapterTitleTemplate: ChapterTitleTemplateSchema.optional(),
-  timeZone: TimeZoneSchema.optional(),
-  selectedCarouselChildren: z.record(z.string(), z.array(z.string())).nullish().meta({
-    description: "カルーセル投稿ごとの収録対象子メディアIDマップ",
-  }),
-};
-
 /**
- * `POST /api/epub` リクエストボディの Zod スキーマ。
+ * `POST /api/epub` および `POST /api/epub/demo` 共通のリクエストボディ Zod スキーマ。
  */
 export const EpubRequestBodySchema = z
   .object({
-    ...BaseEpubRequestFields,
+    filter: EpubFilterSchema,
+    metadata: EpubMetadataSchema,
+    coverTheme: CoverThemeIdSchema.optional(),
+    sortOrder: EpubSortOrderSchema.optional(),
+    chapterTitleTemplate: ChapterTitleTemplateSchema.optional(),
+    timeZone: TimeZoneSchema.optional(),
+    selectedCarouselChildren: z.record(z.string(), z.array(z.string())).nullish().meta({
+      description: "カルーセル投稿ごとの収録対象子メディアIDマップ",
+    }),
     selectedMediaIds: z
       .array(z.string({ error: SELECTED_MEDIA_IDS_ERROR }), { error: SELECTED_MEDIA_IDS_ERROR })
       .nullish()
@@ -250,36 +245,16 @@ export const EpubRequestBodySchema = z
   })
   .meta({
     id: "EpubRequestBody",
-    description: "認証済みユーザーのInstagramフィードからEPUBを生成するリクエスト",
+    description: "InstagramフィードまたはデモデータセットからEPUBを生成する共通リクエスト",
   });
 
 /**
- * `POST /api/epub/demo` リクエストボディの Zod スキーマ。
- */
-export const EpubDemoRequestBodySchema = z
-  .object({
-    ...BaseEpubRequestFields,
-    items: z.array(InstagramMediaItemSchema).optional().meta({
-      description: "生成対象に選択されたデモ投稿一覧（未指定時は同梱サンプル全件）",
-    }),
-  })
-  .meta({
-    id: "EpubDemoRequestBody",
-    description: "デモデータセットからEPUBを生成するリクエスト",
-  });
-
-/**
- * `POST /api/epub` リクエストボディの入力型。
+ * `POST /api/epub` および `POST /api/epub/demo` 共通のリクエストボディ入力型。
  */
 export type EpubRequestBody = z.input<typeof EpubRequestBodySchema>;
 
 /**
- * `POST /api/epub/demo` リクエストボディの入力型。
- */
-export type EpubDemoRequestBody = z.input<typeof EpubDemoRequestBodySchema>;
-
-/**
- * 検証・正規化済みの `POST /api/epub` リクエストデータ型。
+ * 検証・正規化済みの EPUB 生成リクエストデータ型（通常・デモ共通）。
  */
 export type NormalizedEpubRequest = {
   filter: FeedFilter;
@@ -291,16 +266,6 @@ export type NormalizedEpubRequest = {
   selectedMediaIds?: string[];
   excludedMediaIds?: string[];
   selectedCarouselChildren?: Record<string, string[]>;
-};
-
-/**
- * 検証・正規化済みの `POST /api/epub/demo` リクエストデータ型。
- */
-export type NormalizedEpubDemoRequest = Omit<
-  NormalizedEpubRequest,
-  "selectedMediaIds" | "excludedMediaIds"
-> & {
-  items?: InstagramMedia[];
 };
 
 /**
@@ -362,43 +327,6 @@ function normalizeCarouselSelection(
 }
 
 /**
- * 通常・デモ EPUB リクエスト共通のフィルター・メタデータ・表紙テーマ・並び順を正規化する。
- */
-function normalizeCommonFields(
-  parsed: z.output<typeof EpubRequestBodySchema> | z.output<typeof EpubDemoRequestBodySchema>,
-) {
-  const coverTheme = parsed.coverTheme ?? parsed.metadata.coverTheme ?? DEFAULT_COVER_THEME_ID;
-  const sortOrder = parsed.sortOrder ?? parsed.filter.sortOrder ?? "desc";
-  const chapterTitleTemplate = parsed.chapterTitleTemplate ?? DEFAULT_CHAPTER_TITLE_TEMPLATE;
-  const timeZone = parsed.timeZone ?? DEFAULT_TIME_ZONE;
-
-  return {
-    filter: {
-      hashtag: optionalNonEmptyString(parsed.filter.hashtag),
-      startDate: optionalNonEmptyString(parsed.filter.startDate),
-      endDate: optionalNonEmptyString(parsed.filter.endDate),
-      maxCount: parsed.filter.maxCount,
-    },
-    metadata: {
-      title: parsed.metadata.title,
-      author: parsed.metadata.author,
-      contact: parsed.metadata.contact,
-      instagramUrl: parsed.metadata.instagramUrl,
-      language: optionalNonEmptyString(parsed.metadata.language),
-      ...(optionalNonEmptyString(parsed.metadata.subtitle)
-        ? { subtitle: optionalNonEmptyString(parsed.metadata.subtitle) }
-        : {}),
-      coverTheme,
-    },
-    coverTheme,
-    sortOrder,
-    chapterTitleTemplate,
-    timeZone,
-    selectedCarouselChildren: normalizeCarouselSelection(parsed.selectedCarouselChildren),
-  };
-}
-
-/**
  * Zod バリデーション失敗時の先頭 issue から利用者向けエラーメッセージを抽出する。
  */
 function formatZodIssueMessage(error: z.ZodError): string {
@@ -414,7 +342,7 @@ function formatZodIssueMessage(error: z.ZodError): string {
 }
 
 /**
- * `POST /api/epub` の未知のリクエストボディを検証・正規化します。
+ * `POST /api/epub` および `POST /api/epub/demo` の未知のリクエストボディを検証・正規化します。
  */
 export function parseEpubRequestPayload(raw: unknown): NormalizedEpubRequest {
   const parsed = EpubRequestBodySchema.safeParse(raw);
@@ -422,26 +350,35 @@ export function parseEpubRequestPayload(raw: unknown): NormalizedEpubRequest {
     throw new EpubRequestValidationError(formatZodIssueMessage(parsed.error));
   }
 
-  const common = normalizeCommonFields(parsed.data);
-  return {
-    ...common,
-    selectedMediaIds: normalizeStringArray(parsed.data.selectedMediaIds),
-    excludedMediaIds: normalizeStringArray(parsed.data.excludedMediaIds),
-  };
-}
+  const data = parsed.data;
+  const coverTheme = data.coverTheme ?? data.metadata.coverTheme ?? DEFAULT_COVER_THEME_ID;
+  const sortOrder = data.sortOrder ?? data.filter.sortOrder ?? "desc";
+  const chapterTitleTemplate = data.chapterTitleTemplate ?? DEFAULT_CHAPTER_TITLE_TEMPLATE;
+  const timeZone = data.timeZone ?? DEFAULT_TIME_ZONE;
+  const subtitle = optionalNonEmptyString(data.metadata.subtitle);
 
-/**
- * `POST /api/epub/demo` の未知のリクエストボディを検証・正規化します。
- */
-export function parseEpubDemoRequestPayload(raw: unknown): NormalizedEpubDemoRequest {
-  const parsed = EpubDemoRequestBodySchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new EpubRequestValidationError(formatZodIssueMessage(parsed.error));
-  }
-
-  const common = normalizeCommonFields(parsed.data);
   return {
-    ...common,
-    items: parsed.data.items,
+    filter: {
+      hashtag: optionalNonEmptyString(data.filter.hashtag),
+      startDate: optionalNonEmptyString(data.filter.startDate),
+      endDate: optionalNonEmptyString(data.filter.endDate),
+      maxCount: data.filter.maxCount,
+    },
+    metadata: {
+      title: data.metadata.title,
+      author: data.metadata.author,
+      contact: data.metadata.contact,
+      instagramUrl: data.metadata.instagramUrl,
+      language: optionalNonEmptyString(data.metadata.language),
+      ...(subtitle ? { subtitle } : {}),
+      coverTheme,
+    },
+    coverTheme,
+    sortOrder,
+    chapterTitleTemplate,
+    timeZone,
+    selectedMediaIds: normalizeStringArray(data.selectedMediaIds),
+    excludedMediaIds: normalizeStringArray(data.excludedMediaIds),
+    selectedCarouselChildren: normalizeCarouselSelection(data.selectedCarouselChildren),
   };
 }
