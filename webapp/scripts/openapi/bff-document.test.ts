@@ -55,7 +55,19 @@ describe("BFF OpenAPI 3.1.0 ドキュメント生成 (buildBffOpenApiDocument)",
     expect(schemas?.EpubFeedFilter).toBeDefined();
     expect(schemas?.EpubMetadata).toBeDefined();
     expect(schemas?.EpubRequestBody).toBeDefined();
-    expect(schemas?.EpubDemoRequestBody).toBeDefined();
+    expect(schemas?.EpubDemoRequestBody).toBeUndefined();
+
+    const normalReqSchema = (
+      doc.paths?.["/api/epub"]?.post?.requestBody as
+        | { content?: { "application/json"?: { schema?: unknown } } }
+        | undefined
+    )?.content?.["application/json"]?.schema;
+    const demoReqSchema = (
+      doc.paths?.["/api/epub/demo"]?.post?.requestBody as
+        | { content?: { "application/json"?: { schema?: unknown } } }
+        | undefined
+    )?.content?.["application/json"]?.schema;
+    expect(demoReqSchema).toEqual(normalReqSchema);
   });
 
   it("webapp/app/api/ 配下の全 BFF Route Handler（/api/auth 除く）が OpenAPI paths に漏れなく登録されていること", () => {

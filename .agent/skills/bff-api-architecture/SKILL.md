@@ -11,7 +11,7 @@ description: >-
 
 ## Overview
 
-`webapp/` 配下の Next.js BFF API（`app/api/**/route.ts`）、ドメインスキーマ／サービス（`src/lib/`）、OpenAPI 3.1 仕様書生成（`scripts/openapi/bff-document.ts`）、クライアント API ラッパー（`src/lib/client/`）、および環境変数検証（`src/lib/env.ts`）を新規作成・改修・リファクタリングする際の必須手順（Standard Operating Procedure）を定義します。[ADR-0002](../../../docs/adr/0002-api-validation-and-openapi-architecture.md) に基づき、責務分離・型安全性・OpenAPI 単一ソース化・統一エラー応答を担保します。
+`webapp/` 配下の Next.js BFF API（`app/api/**/route.ts`）、ドメインスキーマ／サービス（`src/lib/`）、OpenAPI 3.1 仕様書生成（`scripts/openapi/bff-document.ts`）、クライアント API ラッパー（`src/lib/client/`）、および環境変数検証（`src/lib/env.ts`）を新規作成・改修・リファクタリングする際の必須手順（Standard Operating Procedure）を定義します。[ADR-0002](../../../docs/adr/0002-api-validation-and-openapi-architecture.md) および [ADR-0004](../../../docs/adr/0004-bff-route-service-di-and-composition-root.md) に基づき、責務分離・サービス疎結合化（引数渡し DI ＋ `composition.ts`）・型安全性・OpenAPI 単一ソース化・統一エラー応答を担保します。
 
 ## Steps
 
@@ -32,7 +32,8 @@ Route Handler を HTTP 境界のみに限定し、業務ロジック・外部 AP
 
 **Constraints:**
 
-- `webapp/app/api/**/route.ts`（`/api/auth/[...all]` 除く）は、①入力パース → ②認証（`resolveInstagramAccessToken`）→ ③サービス呼出 → ④ログ出力 → ⑤レスポンス返却（例外時は `toApiErrorResponse`）のみで構成すること（MUST）。
+- `webapp/app/api/**/route.ts`（`/api/auth/[...all]` 除く）は、①入力パース → ②認証（`resolveInstagramAccessToken`）→ ③配線済みサービス呼出 → ④ログ出力 → ⑤レスポンス返却（例外時は `toApiErrorResponse`）のみで構成すること（MUST）。
+- データ取得元やロガー等の差し替え可能な依存を持つサービスは、サービス側でポート型を定義した引数渡し DI（`fn(payload, deps)`）とし、具象依存の配線は `src/lib/<domain>/composition.ts`（Composition Root）へ分離すること（MUST — ADR-0004）。
 - Route Handler から `node:fs` / `node:fs/promises` / `node:os` / `node:path` や低レベルインフラ（`epub-builder`, `epub-material-preparer`, `chapter-preparer`, `concurrency`, `meta-api-client` 等）を直接 import してはならない（MUST NOT — Oxlint `architecture/no-low-level-io-in-api-route` で強制）。
 - Route Handler の `catch` ブロック内で `NextResponse.json({ error: ... })` を手書きしてはならない（MUST NOT — Oxlint `architecture/no-raw-error-json-in-api-route` で強制）。必ず `@/lib/http/error-response` の `toApiErrorResponse` を呼び出すこと（MUST）。
 - 認証失敗（未ログイン・セッション内トークン欠落）は `ApiUnauthorizedError` を送出し、HTTP `401` として統一すること（MUST）。

@@ -1,9 +1,10 @@
 /**
- * @file クライアントAPIヘルパーの単体テスト
+ * @file Instagram クライアント API ラッパーの単体テスト。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchHashtagSuggestions, fetchInstagramFeed, requestEpub } from "@/lib/client/instagram";
+import { fetchHashtagSuggestions, fetchInstagramFeed } from "@/lib/client/instagram";
 
+/** テスト実行後にグローバル fetch を復元するための退避参照 */
 const originalFetch = globalThis.fetch;
 
 afterEach(() => {
@@ -68,18 +69,6 @@ describe("Instagram クライアント API ヘルパー", () => {
     );
   });
 
-  it("fetchHashtagSuggestions がエラー応答時にステータスと詳細を含む例外を送出する", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: false,
-      status: 502,
-      text: async () => JSON.stringify({ error: "Upstream unavailable" }),
-    } as Response);
-
-    await expect(fetchHashtagSuggestions()).rejects.toThrow(
-      "ハッシュタグ候補の取得に失敗しました: 502 - Upstream unavailable",
-    );
-  });
-
   it("fetchHashtagSuggestions が引数省略時に limit=20 を使い、空の候補配列を返す", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -117,108 +106,35 @@ describe("Instagram クライアント API ヘルパー", () => {
     );
   });
 
-  it("fetchHashtagSuggestions が非 JSON エラー本文や error フィールド欠落時に生テキストを保持して例外を送出する", async () => {
-    globalThis.fetch = vi
-      .fn()
-      .mockResolvedValueOnce({
+  it.each([
+    {
+      label: "BffErrorResponse JSON (502)",
+      status: 502,
+      text: JSON.stringify({ error: "Upstream unavailable" }),
+      expected: "ハッシュタグ候補の取得に失敗しました: 502 - Upstream unavailable",
+    },
+    {
+      label: "非 JSON エラー本文 (502)",
+      status: 502,
+      text: "Bad Gateway",
+      expected: "ハッシュタグ候補の取得に失敗しました: 502 - Bad Gateway",
+    },
+    {
+      label: "error フィールド欠落 JSON (500)",
+      status: 500,
+      text: JSON.stringify({ detail: "unexpected" }),
+      expected: 'ハッシュタグ候補の取得に失敗しました: 500 - {"detail":"unexpected"}',
+    },
+  ])(
+    "fetchHashtagSuggestions が $label のエラー応答時にステータスと詳細を含む例外を送出する",
+    async ({ status, text, expected }) => {
+      globalThis.fetch = vi.fn().mockResolvedValue({
         ok: false,
-        status: 502,
-        text: async () => "Bad Gateway",
-      } as Response)
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 500,
-        text: async () => JSON.stringify({ detail: "unexpected" }),
+        status,
+        text: async () => text,
       } as Response);
 
-    await expect(fetchHashtagSuggestions()).rejects.toThrow(
-      "ハッシュタグ候補の取得に失敗しました: 502 - Bad Gateway",
-    );
-    await expect(fetchHashtagSuggestions()).rejects.toThrow(
-      'ハッシュタグ候補の取得に失敗しました: 500 - {"detail":"unexpected"}',
-    );
-  });
-
-  it("requestEpub が正常応答時に EPUB の Blob を返す", async () => {
-    const blob = new Blob(["epub"]);
-    const response = {
-      ok: true,
-      status: 200,
-      blob: async () => blob,
-      headers: new Headers({ "content-type": "application/epub+zip" }),
-    } as unknown as Response;
-    const fetchMock = vi.fn().mockResolvedValue(response);
-    globalThis.fetch = fetchMock;
-
-    const request = {
-      filter: { maxCount: 1 },
-      metadata: {
-        title: "t",
-        subtitle: "s",
-        author: "a",
-        contact: "c",
-        instagramUrl: "u",
-        coverTheme: "purple" as const,
-      },
-    };
-    const result = await requestEpub(request);
-    expect(result).toBe(blob);
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/epub",
-      expect.objectContaining({ body: JSON.stringify(request) }),
-    );
-  });
-
-  it("requestEpub がデモモード時に coverTheme と sortOrder を含めて /api/epub/demo へ送信する", async () => {
-    const blob = new Blob(["demo-epub"]);
-    const response = {
-      ok: true,
-      status: 200,
-      blob: async () => blob,
-      headers: new Headers({ "content-type": "application/epub+zip" }),
-    } as unknown as Response;
-    const fetchMock = vi.fn().mockResolvedValue(response);
-    globalThis.fetch = fetchMock;
-
-    const request = {
-      demoMode: true,
-      filter: { maxCount: 5 },
-      metadata: {
-        title: "Demo",
-        author: "@demo",
-        contact: "demo@example.com",
-        instagramUrl: "https://instagram.com/demo",
-        coverTheme: "ivory" as const,
-      },
-      coverTheme: "ivory" as const,
-      sortOrder: "asc" as const,
-    };
-    const result = await requestEpub(request);
-    expect(result).toBe(blob);
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/epub/demo",
-      expect.objectContaining({ body: JSON.stringify(request) }),
-    );
-  });
-
-  it("requestEpub がエラー応答時に例外を送出する", async () => {
-    const response = {
-      ok: false,
-      status: 500,
-      text: async () => "error message",
-    } as Response;
-    globalThis.fetch = vi.fn().mockResolvedValue(response);
-
-    await expect(
-      requestEpub({
-        filter: { maxCount: 1 },
-        metadata: {
-          title: "t",
-          author: "a",
-          contact: "c",
-          instagramUrl: "u",
-        },
-      }),
-    ).rejects.toThrow("EPUB生成に失敗しました");
-  });
+      await expect(fetchHashtagSuggestions()).rejects.toThrow(expected);
+    },
+  );
 });

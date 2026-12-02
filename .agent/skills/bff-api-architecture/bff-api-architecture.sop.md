@@ -15,6 +15,7 @@
 ### 2. アプリケーションサービスの分離と薄層 Route Handler 実装
 
 - `webapp/app/api/**/route.ts`（`/api/auth/[...all]` 除く）は HTTP 境界アダプターのみに限定すること（MUST）。
+- 差し替え可能な依存を持つサービスは引数渡し DI（`fn(payload, deps)`）とし、具象依存の配線は `src/lib/<domain>/composition.ts` へ分離すること（MUST — ADR-0004）。
 - `node:fs` / `node:os` / `node:path` および低レベルインフラモジュール（`epub-builder`, `epub-material-preparer`, `chapter-preparer`, `concurrency`, `meta-api-client`）の直接 import を禁止する（MUST NOT）。
 - 例外処理は必ず `@/lib/http/error-response` の `toApiErrorResponse` へ委譲すること（MUST）。
 - 実装ファイル内の全関数・型・クラス・コンストラクタに `export` の有無を問わず日本語 TSDoc を記載すること（MUST — `architecture/require-jsdoc`）。

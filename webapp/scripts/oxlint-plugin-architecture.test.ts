@@ -150,7 +150,7 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
         {
           name: "Feature から共通 components・lib を import することを許可する",
           filename: "/repo/webapp/src/features/epub-export/ui/ExportModal.tsx",
-          code: 'import { ModalDialog } from "@/components/molecules"; import { requestEpub } from "@/lib/client/instagram";',
+          code: 'import { ModalDialog } from "@/components/molecules"; import { requestEpub } from "@/lib/client/epub";',
         },
         {
           name: "app 層から複数の Feature を import することを許可する",
@@ -478,6 +478,11 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
           name: "BFF Route Handler がアプリケーションサービスと共通 HTTP ヘルパーのみを import することを許可する",
           filename: "/repo/webapp/app/api/instagram/media/route.ts",
           code: 'import { NextResponse } from "next/server"; import { toApiErrorResponse } from "@/lib/http/error-response"; import { fetchFilteredInstagramMedia } from "@/lib/instagram/media-feed-service";',
+        },
+        {
+          name: "BFF Route Handler が Composition Root (composition.ts) を import することを許可する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { generateFeedEpub } from "@/lib/epub/composition"; import { parseEpubRequestPayload } from "@/lib/epub/epub-request.schema";',
         },
         {
           name: "src/lib 配下のサービス層では node:fs/promises の import を許可する",

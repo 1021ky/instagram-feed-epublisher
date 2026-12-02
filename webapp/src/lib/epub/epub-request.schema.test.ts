@@ -4,12 +4,12 @@
 import { describe, expect, it } from "vitest";
 import {
   EpubRequestValidationError,
-  parseEpubDemoRequestPayload,
   parseEpubRequestPayload,
   validateChapterTitleTemplate,
   validateEpubTitle,
 } from "@/lib/epub/epub-request.schema";
 
+/** スキーマ検証テストで共通利用する有効な書籍メタデータフィクスチャ */
 const validMetadata = {
   title: "My Book",
   author: "Author",
@@ -265,27 +265,19 @@ describe("EPUB生成リクエストの正規化パーサー (parseEpubRequestPay
       expect(() => parseEpubRequestPayload(raw)).toThrow(expectedMessage);
     },
   );
-});
-
-describe("デモ用EPUB生成リクエストの正規化パーサー (parseEpubDemoRequestPayload)", () => {
-  it("デモ投稿配列とオプション指定を正しく正規化すること", () => {
-    const parsed = parseEpubDemoRequestPayload({
+  it("スキーマ外の未定義フィールド（demoMode や items 等）は正規化結果へ含めないこと", () => {
+    const parsed = parseEpubRequestPayload({
       filter: { maxCount: 5, sortOrder: "asc" },
       metadata: { title: "Demo Book", coverTheme: "purple" },
-      items: [
-        {
-          id: "demo-1",
-          permalink: "https://instagram.com/p/demo-1",
-          timestamp: "2026-10-01T00:00:00Z",
-          media_type: "IMAGE",
-          media_url: "https://example.com/demo-1.jpg",
-        },
-      ],
+      selectedMediaIds: ["demo-001"],
+      demoMode: true,
+      items: [{ id: "evil" }],
     });
 
     expect(parsed.coverTheme).toBe("purple");
     expect(parsed.sortOrder).toBe("asc");
-    expect(parsed.items).toHaveLength(1);
-    expect(parsed.metadata.contact).toBe("");
+    expect(parsed.selectedMediaIds).toEqual(["demo-001"]);
+    expect("demoMode" in parsed).toBe(false);
+    expect("items" in parsed).toBe(false);
   });
 });
