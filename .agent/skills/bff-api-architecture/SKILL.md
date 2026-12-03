@@ -36,8 +36,8 @@ Route Handler を HTTP 境界のみに限定し、業務ロジック・外部 AP
 - 低レベル実装・外部通信クライアント・EPUB 組版内部モジュール・汎用並列制御は `internal/` サブディレクトリ（`src/lib/internal/`, `src/lib/epub/internal/`, `src/lib/instagram/internal/`）へ配置し、`index.ts`（クライアント・サーバー共用）と `index.server.ts`（サーバー専用）を明示的な名前付きエクスポートで分離定義すること（MUST — `export *` 禁止）。
 - サーバー専用公開口（`index.server.ts` および `src/lib/logger.ts`）の先頭には `import "server-only";` を記述すること（MUST）。同一ドメイン内のファイル同士は循環参照とバレル肥大化を避けるため相対パスで直接 import すること（MUST）。
 - データ取得元やロガー等の差し替え可能な依存を持つサービスは、サービス側でポート型を定義した引数渡し DI（`fn(payload, deps)`）とし、具象依存の配線は `src/lib/<domain>/composition.ts`（Composition Root）へ分離すること（MUST — ADR-0004）。
-- Route Handler から Node 標準モジュール（`node:fs` / `node:fs/promises` / `node:os` / `node:path` 等）や内部基盤（`@/lib/internal/**`, `@/lib/*/internal/**`）・ドメイン非公開実装を直接 import してはならない（MUST NOT — Oxlint 組み込み `import/no-nodejs-modules` および `eslint-plugin-boundaries` v7 の `boundaries/dependencies`・`boundaries/no-unknown-files`・`boundaries/no-unknown-dependencies` で強制）。
-- Route Handler の `catch` ブロック内で `NextResponse.json({ error: ... })` を手書きしてはならない（MUST NOT — カスタム AST プラグイン `webapp/scripts/oxlint-plugin-architecture.mjs` の `architecture/no-raw-error-json-in-api-route` で強制）。必ず `@/lib/http/index.server` の `toApiErrorResponse` を呼び出すこと（MUST）。
+- Route Handler から Node 標準モジュール（`node:fs` / `node:fs/promises` / `node:os` / `node:path` 等）や内部基盤（`@/lib/internal/**`, `@/lib/*/internal/**`）・ドメイン非公開実装を直接 import してはならない（MUST NOT — `pnpm lint` で機械検証）。
+- Route Handler の `catch` ブロック内で `NextResponse.json({ error: ... })` を手書きしてはならない（MUST NOT — `pnpm lint` で機械検証）。必ず `@/lib/http/index.server` の `toApiErrorResponse` を呼び出すこと（MUST）。
 - 認証失敗（未ログイン・セッション内トークン欠落）は `ApiUnauthorizedError` を送出し、HTTP `401` として統一すること（MUST）。
 
 ### 3. OpenAPI 3.1 登録と外部仕様との棲み分け

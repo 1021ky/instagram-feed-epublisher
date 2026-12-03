@@ -45,5 +45,5 @@ Next.js App Router（`webapp/app/` = Pages）を前提とし、**汎用UI（`src
 - 上位層が下位層から UI や `use*` 以外の純粋関数を import している場合は、「モジュール間の橋渡しか、下位の内部詳細漏れか」を必ず点検し、内部詳細の漏れは下位側へ閉じ込める（ただし橋渡しのためだけに中身のない薄いラッパーや偽 `use*` フックを量産しない）。
 - 実装ファイルの先頭には役割・振る舞いを具体的に 1 文で示す `@file` を記載し、すべての `function` / `interface` / `type` には、`export` の有無を問わず（非公開のものも含め）何を表すものかを説明する JSDoc / TSDoc を必ず記載する。一方でディレクトリ名やコードから自明な冗長コメント（`(Atom)` / `(Molecule)` 表記、`@file ... の単体テスト` 等）は書かない。
 - 全コンポーネント（Atoms / Molecules / Organisms / `features/*/ui/`）およびプレゼンターの作成・更新時は、同ディレクトリに 1:1 コロケーションで `*.test.tsx` / `*.test.ts` を配置し、`it.each` を用いた網羅的な単体テスト（日本語表記）を作成する。
-- レイヤー逆方向依存・Feature Public API（`index.ts`）強制・Cross-feature import 禁止・純粋 `model/` の React 禁止・Atoms のランタイム React 禁止（React 型参照はトップレベル `import type` のみ許可）・新規未分類ディレクトリ検知は `webapp/.oxlintrc.json` の `eslint-plugin-boundaries` v7（`boundaries/dependencies`, `boundaries/no-unknown-files`, `boundaries/no-unknown-dependencies`）および `import/no-cycle` で機械強制される。AST・コメント固有規約（`architecture/no-wildcard-reexport`, `architecture/require-file-header`, `architecture/require-jsdoc`）は `webapp/scripts/oxlint-plugin-architecture.mjs` で強制される。
+- 依存境界・公開 API・循環依存・TSDoc 等の機械検証は `pnpm lint` で強制される（設定正本: `webapp/.oxlintrc.json`）。※Atoms で React の型を参照する場合はトップレベル `import type` を使用すること。
 - 変更完了前に `pnpm test`, `pnpm lint`, `pnpm format:check`, `pnpm typecheck` を実行してエラー 0 件を確認する。

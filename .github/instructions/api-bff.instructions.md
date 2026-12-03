@@ -22,10 +22,7 @@ BFF API の新規作成・改修・リファクタリングに着手する前に
   - すべてのサーバー専用公開口（`index.server.ts` および `src/lib/logger.ts`）の先頭には Next.js 公式の `import "server-only";` を記述し、Client Component への誤混入を `pnpm build` および Vitest `medium` ブラウザテストで検知すること（Vitest `small` プロジェクトのみ `resolve.conditions: ["react-server"]` と `server-only` の `empty.js` 向け alias を設定し、React 19 の `renderToStaticMarkup` テストと両立させる。`medium` プロジェクトには設定せず、ブラウザ環境での `server-only` 拒否を維持する）。
   - 循環依存とバレル肥大化を避けるため、同一ドメイン内のファイル同士は相対パスで直接 import し、バレル（`index.ts` / `index.server.ts`）を経由しないこと。一方、上位層（`app/api/**`・`app/`・`features/**`・`components/**`・`lib/client/**`・`scripts/openapi/bff-document.ts`）は必ず公開口経由で import すること。
 - **サービス疎結合化（ADR-0004）**: データ取得元やロガー等の差し替え可能な依存を持つサービスは、使う側（Service 側）にポート型を定義し、第 2 引数で依存を受け取る**引数渡し DI（`fn(payload, deps)`）**で実装すること。具象依存の配線は `webapp/src/lib/<domain>/composition.ts`（Composition Root）へ分離し、`index.server.ts` 経由で公開した配線済み関数のみを `route.ts` から呼び出すこと。
-- 静的アーキテクチャ検証は `webapp/.oxlintrc.json` で以下 3 層の機械強制を行う:
-  1. **Oxlint 組み込みルール**: `import/no-nodejs-modules`（`app/api/**/route.{ts,tsx}` からの Node 標準モジュール直接 import 禁止）および `import/no-cycle`（循環依存禁止）。
-  2. **`eslint-plugin-boundaries` v7（Oxlint `jsPlugins` 経由・`eslint-import-resolver-typescript`）**: `boundaries/no-unknown-files`・`boundaries/no-unknown-dependencies`（`require: "element"`）・`boundaries/dependencies`（`default: "disallow"`、`unresolvableAlias: false`）により、`app/api/**` や上位層からの `internal/`・非公開実装の直接 import を禁止し、`index.ts` / `index.server.ts` / `logger.ts` 経由アクセスと `src/lib/client/**` 分離を強制する。
-  3. **カスタム AST プラグイン（`webapp/scripts/oxlint-plugin-architecture.mjs`）**: `architecture/no-raw-error-json-in-api-route`、`architecture/no-wildcard-reexport`、`architecture/require-file-header`、`architecture/require-jsdoc` の AST・コメント固有ルールに限定して運用し、`webapp/scripts/oxlint-plugin-architecture.test.ts` の実 `oxlint` CLI スモークテストで設定のサイレント素通りを防止する。
+- 依存方向・公開境界・Node 標準モジュール制限・AST 規約は `pnpm lint` で機械検証されるため、違反時はエラー内容に従って修正すること（設定正本: `webapp/.oxlintrc.json`）。
 
 ## 3. Zod v4（`.meta()`）＋ `zod-openapi` による単一ソース化
 
