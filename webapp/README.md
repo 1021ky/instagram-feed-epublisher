@@ -12,26 +12,26 @@ Next.js (App Router) + TypeScript + Better Auth を採用しています。
 
 すべてのコマンドは `webapp/` ディレクトリ内で実行します（プロジェクトルートからも `pnpm <コマンド>` で直接実行可能です）。
 
-| コマンド             | 説明                                                                                            |
-| :------------------- | :---------------------------------------------------------------------------------------------- |
-| `pnpm dev`           | 開発サーバー起動（ローカル HTTPS: `https://localhost:3000`）                                    |
-| `pnpm clean`         | Next.js ビルドキャッシュ（`.next` / `.next-e2e`）の削除                                         |
-| `pnpm build`         | Next.js 本番用ビルド                                                                            |
-| `pnpm build:clean`   | ビルドキャッシュ削除後のクリーンビルド                                                          |
-| `pnpm start`         | ビルド済みアプリケーションの起動                                                                |
-| `pnpm lint`          | oxlint による静的解析（ルートでは `pnpm lint:code` で単独実行、`pnpm lint` で全種別 Lint 実行） |
-| `pnpm typecheck`     | `next typegen && tsc --noEmit` による型チェック                                                 |
-| `pnpm format`        | oxfmt によるコードフォーマット                                                                  |
-| `pnpm format:check`  | oxfmt によるフォーマットチェック                                                                |
-| `pnpm test`          | 全テスト実行（Small → Medium → Large）                                                          |
-| `pnpm test:small`    | Small テスト（Node / Vitest 単体・API・OpenAPI 契約テスト）                                     |
-| `pnpm test:medium`   | Medium テスト（Vitest Browser Mode 実ブラウザ結合テスト）                                       |
-| `pnpm test:large`    | Large テスト（Playwright フルスタック E2E テスト）                                              |
-| `pnpm doc:apischema` | Zod v4 スキーマから `docs/openapi/` へ OpenAPI JSON / Redocly 静的 HTML 生成                    |
-| `pnpm lint:openapi`  | Redocly CLI (`redocly lint`) による全 OpenAPI 3.1 仕様書の妥当性検証                            |
-| `pnpm e2etest`       | Playwright によるフルスタック E2E テスト実行（`pnpm test:large` 相当）                          |
-| `pnpm e2etest:ui`    | Playwright UI モードでのテスト実行                                                              |
-| `pnpm e2etest:debug` | Playwright デバッグモードでのテスト実行                                                         |
+| コマンド             | 説明                                                                                                                                                                   |
+| :------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`           | 開発サーバー起動（ローカル HTTPS: `https://localhost:3000`）                                                                                                           |
+| `pnpm clean`         | Next.js ビルドキャッシュ（`.next` / `.next-e2e`）の削除                                                                                                                |
+| `pnpm build`         | Next.js 本番用ビルド                                                                                                                                                   |
+| `pnpm build:clean`   | ビルドキャッシュ削除後のクリーンビルド                                                                                                                                 |
+| `pnpm start`         | ビルド済みアプリケーションの起動                                                                                                                                       |
+| `pnpm lint`          | Oxlint による静的解析（`eslint-plugin-boundaries` v7 境界検証・`import/no-nodejs-modules`・AST/Playwright カスタムプラグイン含む。ルートでは `pnpm lint:code` に対応） |
+| `pnpm typecheck`     | `next typegen && tsc --noEmit` による型チェック                                                                                                                        |
+| `pnpm format`        | oxfmt によるコードフォーマット                                                                                                                                         |
+| `pnpm format:check`  | oxfmt によるフォーマットチェック                                                                                                                                       |
+| `pnpm test`          | 全テスト実行（Small → Medium → Large）                                                                                                                                 |
+| `pnpm test:small`    | Small テスト（Node / Vitest 単体・API・OpenAPI 契約テスト）                                                                                                            |
+| `pnpm test:medium`   | Medium テスト（Vitest Browser Mode 実ブラウザ結合テスト）                                                                                                              |
+| `pnpm test:large`    | Large テスト（Playwright フルスタック E2E テスト）                                                                                                                     |
+| `pnpm doc:apischema` | Zod v4 スキーマから `docs/openapi/` へ OpenAPI JSON / Redocly 静的 HTML 生成                                                                                           |
+| `pnpm lint:openapi`  | Redocly CLI (`redocly lint`) による全 OpenAPI 3.1 仕様書の妥当性検証                                                                                                   |
+| `pnpm e2etest`       | Playwright によるフルスタック E2E テスト実行（`pnpm test:large` 相当）                                                                                                 |
+| `pnpm e2etest:ui`    | Playwright UI モードでのテスト実行                                                                                                                                     |
+| `pnpm e2etest:debug` | Playwright デバッグモードでのテスト実行                                                                                                                                |
 
 ---
 
@@ -97,3 +97,21 @@ webapp/
 - 外部通信の安全性: `docs/openapi/instagram-graph-api.openapi.yaml` に準拠したローカルモックサーバー（`127.0.0.1:4010`）が自動起動し、本番 Instagram API へ一切アクセスせずに OAuth ログイン〜BFF API〜UI 操作を一気通貫で検証します。
 - コード品質ガード: `webapp/e2e/AGENTS.md` および `scripts/oxlint-plugin-playwright.mjs` により、POM 構造・User-Facing ロケータ・Web-First Assertions が `pnpm lint:code`（およびルート `pnpm lint` / `pnpm verify`）で機械的に強制されます。
 - 完了前検証ゲート: リポジトリルートの `pnpm verify` および [`.agent/skills/verification-gate/SKILL.md`](../.agent/skills/verification-gate/SKILL.md) により、変更完了前の全検証と E2E 追加・更新判断を標準化しています。
+
+---
+
+## アーキテクチャ静的検証（Oxlint）について
+
+`webapp/.oxlintrc.json` では、依存境界と AST 規約を以下の役割分担で機械強制しています。
+
+- **Oxlint 組み込みルール（Rust ネイティブ）**:
+  - `import/no-cycle`: `app/**`・`src/**` 全体での循環依存を禁止。
+  - `import/no-nodejs-modules`: `app/api/**/route.{ts,tsx}`（テスト除く）での Node 標準モジュール直接 import を禁止。
+- **`eslint-plugin-boundaries` v7（Oxlint `jsPlugins` 経由・`eslint-import-resolver-typescript`）**:
+  - `boundaries/no-unknown-files`: `app/**`・`src/**` 配下の未分類ファイル・新規ディレクトリを即座にエラー検知。
+  - `boundaries/no-unknown-dependencies`（`require: "element"`）＋ `boundaries/dependencies`（`default: "disallow"`、`unresolvableAlias: false`）: レイヤー単方向依存、Feature Public API（`index.ts`）、Cross-feature 禁止、`src/lib/` ドメイン公開境界（`index.ts` / `index.server.ts`）・`internal/` 隔離、`src/lib/client/**` 分離、純粋 `model/` の React 禁止、Atoms のランタイム React 禁止（`import type` のみ許可）をホワイトリスト方式で強制。
+  - `webapp/` 起点・リポジトリルート起点のいずれから `oxlint` を実行しても同一の判定となるよう要素パターンおよび TypeScript リゾルバを設定。
+- **カスタム AST プラグイン（`scripts/oxlint-plugin-architecture.mjs`）**:
+  - 依存グラフだけでは表現できない AST・コメント固有の 4 ルール（`no-wildcard-reexport`, `require-file-header`, `require-jsdoc`, `no-raw-error-json-in-api-route`）のみを保持。
+- **実 CLI スモークテスト（`scripts/oxlint-plugin-architecture.test.ts`）**:
+  - 上記 4 ルールの `RuleTester` 単体テストに加え、意図的な違反コードに対して実際の `oxlint` CLI を `webapp/` とリポジトリルートの双方から実行し、リゾルバ破損や設定ドリフトによるサイレント素通りを機械検知します。

@@ -1,32 +1,473 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "ignorePatterns": ["next-env.d.ts"],
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
+  "settings": {
+    "import/resolver": {
+      "typescript": {
+        "project": ["./tsconfig.json", "./webapp/tsconfig.json"]
+      }
+    },
+    "boundaries/legacy-templates": false,
+    "boundaries/flag-as-external": {
+      "unresolvableAlias": false
+    },
+    "boundaries/elements": [
+      {
+        "type": "api-route",
+        "pattern": ["app/api", "webapp/app/api"],
+        "partialMatch": false
+      },
+      {
+        "type": "app-page",
+        "pattern": ["app", "webapp/app"],
+        "partialMatch": false
+      },
+      {
+        "type": "atom",
+        "pattern": ["src/components/atoms", "webapp/src/components/atoms"],
+        "partialMatch": false
+      },
+      {
+        "type": "molecule",
+        "pattern": ["src/components/molecules", "webapp/src/components/molecules"],
+        "partialMatch": false
+      },
+      {
+        "type": "organism",
+        "pattern": ["src/components/organisms", "webapp/src/components/organisms"],
+        "partialMatch": false
+      },
+      {
+        "type": "feature",
+        "pattern": ["src/features/*", "webapp/src/features/*"],
+        "capture": ["feature"],
+        "partialMatch": false
+      },
+      {
+        "type": "lib-client",
+        "pattern": ["src/lib/client", "webapp/src/lib/client"],
+        "partialMatch": false
+      },
+      {
+        "type": "lib-internal",
+        "pattern": ["src/lib/internal", "webapp/src/lib/internal"],
+        "partialMatch": false
+      },
+      {
+        "type": "lib-domain-internal",
+        "pattern": ["src/lib/*/internal", "webapp/src/lib/*/internal"],
+        "capture": ["domain"],
+        "partialMatch": false
+      },
+      {
+        "type": "lib-domain",
+        "pattern": ["src/lib/*", "webapp/src/lib/*"],
+        "capture": ["domain"],
+        "partialMatch": false
+      },
+      {
+        "type": "lib-root",
+        "pattern": ["src/lib", "webapp/src/lib"],
+        "partialMatch": false
+      },
+      {
+        "type": "types",
+        "pattern": ["src/types", "webapp/src/types"],
+        "partialMatch": false
+      },
+      {
+        "type": "fixtures",
+        "pattern": ["src/__fixtures__", "webapp/src/__fixtures__"],
+        "partialMatch": false
+      }
+    ],
+    "boundaries/files": [
+      {
+        "category": "test-file",
+        "pattern": ["**/*.test.*", "**/*.browser.test.*", "**/*.spec.*"],
+        "exclusive": true
+      },
+      {
+        "category": "feature-hook",
+        "pattern": [
+          "src/features/*/model/use*.ts",
+          "src/features/*/model/use*.tsx",
+          "webapp/src/features/*/model/use*.ts",
+          "webapp/src/features/*/model/use*.tsx"
+        ],
+        "exclusive": true
+      },
+      {
+        "category": "feature-pure-model",
+        "pattern": [
+          "src/features/*/model/*.ts",
+          "src/features/*/model/*.tsx",
+          "webapp/src/features/*/model/*.ts",
+          "webapp/src/features/*/model/*.tsx"
+        ]
+      }
+    ]
+  },
   "overrides": [
     {
-      "files": [
-        "app/**/*.ts",
-        "app/**/*.tsx",
-        "src/components/**/*.ts",
-        "src/components/**/*.tsx",
-        "src/features/**/*.ts",
-        "src/features/**/*.tsx",
-        "src/lib/**/*.ts",
-        "src/lib/**/*.tsx"
-      ],
+      "files": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx"],
       "jsPlugins": ["./scripts/oxlint-plugin-architecture.mjs"],
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
       "rules": {
         "import/no-cycle": "error",
-        "architecture/no-reverse-layer-import": "error",
-        "architecture/enforce-feature-public-api": "error",
-        "architecture/no-cross-feature-import": "error",
-        "architecture/no-react-in-pure-model": "error",
-        "architecture/no-runtime-react-in-atoms": "error",
         "architecture/no-wildcard-reexport": "error",
         "architecture/require-file-header": "error",
         "architecture/require-jsdoc": "warn",
-        "architecture/no-low-level-io-in-api-route": "error",
         "architecture/no-raw-error-json-in-api-route": "error"
+      }
+    },
+    {
+      "files": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx"],
+      "excludeFiles": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.browser.test.ts",
+        "**/*.browser.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx",
+        "**/*.d.ts"
+      ],
+      "jsPlugins": ["eslint-plugin-boundaries"],
+      "rules": {
+        "boundaries/no-unknown-files": "error",
+        "boundaries/no-unknown-dependencies": ["error", { "require": "element" }],
+        "boundaries/dependencies": [
+          "error",
+          {
+            "default": "disallow",
+            "checkAllOrigins": true,
+            "checkUnknownLocals": true,
+            "policies": [
+              {
+                "allow": {
+                  "to": { "module": { "origin": "external" } }
+                }
+              },
+              {
+                "from": {
+                  "element": {
+                    "type": [
+                      "lib-domain",
+                      "lib-domain-internal",
+                      "lib-internal",
+                      "lib-root",
+                      "fixtures"
+                    ]
+                  }
+                },
+                "allow": {
+                  "to": { "module": { "origin": "core" } }
+                }
+              },
+              {
+                "from": { "element": { "type": "api-route" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": ["index.server.ts", "index.ts"]
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": "logger.ts"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "from": { "element": { "type": "app-page" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": ["atom", "molecule", "organism"],
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "feature",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "lib-client" } } },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": ["legal.ts", "auth-client.ts", "env.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              {
+                "from": { "element": { "type": "molecule" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "atom",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "from": { "element": { "type": "organism" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": ["atom", "molecule"],
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "lib-client" } } },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": ["legal.ts", "auth-client.ts", "env.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              {
+                "from": { "element": { "type": "feature" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": ["atom", "molecule", "organism"],
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "lib-client" } } },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": ["legal.ts", "auth-client.ts", "env.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              {
+                "from": { "element": { "type": "lib-client" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": "env.ts"
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              {
+                "from": { "element": { "type": "lib-domain" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": ["index.ts", "index.server.ts"]
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain-internal",
+                        "captured": { "domain": "{{ from.element.captured.domain }}" }
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "lib-internal" } } },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": ["logger.ts", "env.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              {
+                "from": { "element": { "type": "lib-domain-internal" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "captured": { "domain": "{{ from.element.captured.domain }}" }
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": ["index.ts", "index.server.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "lib-domain-internal" } } },
+                  { "to": { "element": { "type": "lib-internal" } } },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": ["logger.ts", "env.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              {
+                "from": { "element": { "type": "lib-internal" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": ["logger.ts", "env.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              {
+                "from": { "element": { "type": "lib-root" } },
+                "allow": [{ "to": { "element": { "type": "types" } } }]
+              },
+              {
+                "from": { "element": { "type": "types" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": "index.ts"
+                      }
+                    },
+                    "dependency": { "kind": "type" }
+                  }
+                ]
+              },
+              {
+                "from": { "element": { "type": "fixtures" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              {
+                "from": { "file": { "categories": "feature-pure-model" } },
+                "disallow": [
+                  {
+                    "to": {
+                      "module": { "origin": "external", "source": ["react", "react-dom"] }
+                    }
+                  },
+                  { "to": { "element": { "type": ["atom", "molecule", "organism"] } } }
+                ],
+                "message": "Pure model files under `src/features/*/model/` (excluding `use*.ts`) must remain React- and UI-independent."
+              },
+              {
+                "from": { "element": { "type": "atom" } },
+                "disallow": [
+                  {
+                    "to": {
+                      "module": { "origin": "external", "source": ["react", "react-dom"] }
+                    },
+                    "dependency": { "kind": "value" }
+                  }
+                ],
+                "message": "Runtime imports from `react` / `react-dom` are forbidden inside `src/components/atoms/`. Use `import type` for React types only."
+              },
+              {
+                "disallow": [{ "to": { "file": { "categories": "test-file" } } }],
+                "message": "Production code must not import test files."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["app/api/**/route.ts", "app/api/**/route.tsx"],
+      "excludeFiles": ["**/*.test.*", "**/*.spec.*"],
+      "rules": {
+        "import/no-nodejs-modules": "error"
       }
     },
     {
