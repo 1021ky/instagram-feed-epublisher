@@ -1,14 +1,16 @@
 /**
- * @file Better Auth Next.js route handler.
+ * @file Better Auth の Next.js Route Handler (`/api/auth/[...all]`)。
  */
 import { toNextJsHandler } from "better-auth/next-js";
 import { auth } from "@/lib/auth/index.server";
+import { getLogger } from "@/lib/logger";
 
-/**
- * Next.js route handlers for Better Auth.
- */
+const logger = getLogger("api.auth");
+
+/** Better Auth が生成する GET / POST ハンドラ群 */
 const handlers = toNextJsHandler(auth);
 
+/** ログ出力時に長さを残してマスクすべき認証関連クエリパラメータ名 */
 const sensitiveParams = new Set([
   "code",
   "state",
@@ -19,12 +21,12 @@ const sensitiveParams = new Set([
 ]);
 
 /**
- * 認証リクエスト URL のクエリパラメータから機密値をマスクする。
+ * URL のクエリパラメータから認証用の機密値を長さのみ残したマスク形式へ変換する。
  */
 const sanitizeParams = (url: URL) => {
   const result: Record<string, string> = {};
   url.searchParams.forEach((value, key) => {
-    if (sensitiveParams.has(key)) {
+    if (sensitiveParams.has(key.toLowerCase())) {
       result[key] = `***(${value.length})`;
     } else {
       result[key] = value;
@@ -34,7 +36,7 @@ const sanitizeParams = (url: URL) => {
 };
 
 /**
- * サインイン・OAuth コールバックリクエストの診断ログを機密値マスク付きで出力する。
+ * サインインおよび OAuth コールバックリクエストの診断情報を構造化ログへ記録する。
  */
 const logAuthRequest = (request: Request) => {
   const url = new URL(request.url);
@@ -45,7 +47,7 @@ const logAuthRequest = (request: Request) => {
   if (!pathname.includes("sign-in") && !pathname.includes("callback")) {
     return;
   }
-  console.info("[auth] request", {
+  logger.info("Auth request", {
     method: request.method,
     pathname,
     params: sanitizeParams(url),

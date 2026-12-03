@@ -45,13 +45,12 @@ export default defineConfig({
       {
         plugins: [react()],
         optimizeDeps: {
-          include: ["server-only"],
+          include: ["@logtape/logtape", "server-only"],
           // server-only 境界テストで index.server.ts / logger.ts の拒否を検証する際、
           // サーバー専用依存の遅延プリバンドルによるテスト途中リロードを防ぐ
           exclude: [
             "@lesjoursfr/html-to-epub",
             "@logtape/adaptor-winston",
-            "@logtape/logtape",
             "better-auth",
             "better-auth/next-js",
             "better-auth/plugins",

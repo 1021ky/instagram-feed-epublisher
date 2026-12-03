@@ -146,17 +146,23 @@ BETTER_AUTH_URL=https://localhost:3000
 
 # 法的ページ等のお問い合わせ窓口フォーム（任意・未設定時は GitHub Issues）
 # NEXT_PUBLIC_CONTACT_FORM_URL=https://forms.gle/xxxxxx
+
+# ログ出力レベル設定（任意）
+# LOG_LEVEL=debug
+# NEXT_PUBLIC_LOG_LEVEL=debug
 ```
 
 #### 各環境変数の取得元・注意点
 
-| 環境変数名                     | 取得元 / 設定方法                                                                                | 説明・注意点                                                                                                                                                                                                             |
-| :----------------------------- | :----------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INSTAGRAM_CLIENT_ID`          | [Meta for Developers](https://developers.facebook.com/apps/) ➔ アプリ ➔「Instagram」➔「API設定」 | **Instagram アプリ ID**（数値）。<br>⚠️ 親の Meta (Facebook) アプリID（「ベーシック」に表示されるID）を設定すると `Invalid platform app` エラーになります。必ず **Instagram API 設定側** の ID を指定してください。      |
-| `INSTAGRAM_CLIENT_SECRET`      | 同上（「Instagram」➔「API設定」）                                                                | **Instagram アプリシークレット**。「表示」を押してコピーします。                                                                                                                                                         |
-| `BETTER_AUTH_SECRET`           | ローカルで生成                                                                                   | ターミナルで `openssl rand -base64 32` を実行して得られた文字列を設定します。                                                                                                                                            |
-| `BETTER_AUTH_URL`              | 固定値                                                                                           | ローカル開発時は `https://localhost:3000` を設定します。                                                                                                                                                                 |
-| `NEXT_PUBLIC_CONTACT_FORM_URL` | Googleフォーム等のURL（任意）                                                                    | 法的・ポリシーページに表示するお問い合わせフォームのURL。未設定時はリポジトリの GitHub Issues がフォールバックされます（本番環境では GitHub Actions の Repository Variables に設定することでビルド時に埋め込まれます）。 |
+| 環境変数名                     | 取得元 / 設定方法                                                                                | 説明・注意点                                                                                                                                                                                                                 |
+| :----------------------------- | :----------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INSTAGRAM_CLIENT_ID`          | [Meta for Developers](https://developers.facebook.com/apps/) ➔ アプリ ➔「Instagram」➔「API設定」 | **Instagram アプリ ID**（数値）。<br>⚠️ 親の Meta (Facebook) アプリID（「ベーシック」に表示されるID）を設定すると `Invalid platform app` エラーになります。必ず **Instagram API 設定側** の ID を指定してください。          |
+| `INSTAGRAM_CLIENT_SECRET`      | 同上（「Instagram」➔「API設定」）                                                                | **Instagram アプリシークレット**。「表示」を押してコピーします。                                                                                                                                                             |
+| `BETTER_AUTH_SECRET`           | ローカルで生成                                                                                   | ターミナルで `openssl rand -base64 32` を実行して得られた文字列を設定します。                                                                                                                                                |
+| `BETTER_AUTH_URL`              | 固定値                                                                                           | ローカル開発時は `https://localhost:3000` を設定します。                                                                                                                                                                     |
+| `NEXT_PUBLIC_CONTACT_FORM_URL` | Googleフォーム等のURL（任意）                                                                    | 法的・ポリシーページに表示するお問い合わせフォームのURL。未設定時はリポジトリの GitHub Issues がフォールバックされます（本番環境では GitHub Actions の Repository Variables に設定することでビルド時に埋め込まれます）。     |
+| `LOG_LEVEL`                    | `trace` / `debug` / `info` / `warning` / `error` / `fatal` / `silent`（任意）                    | サーバー側ロガー（`webapp/src/lib/logger.ts`）の最小出力レベル。未設定時は `info`（テスト時は `silent`）。本番環境では Cloud Logging 互換の 1 行 JSON を stdout 出力し、`silent` 指定時は stdout・ファイル出力を抑止します。 |
+| `NEXT_PUBLIC_LOG_LEVEL`        | `debug` / `info` / `warn` / `error` / `silent`（任意）                                           | ブラウザ側ロガー（`webapp/src/lib/client/logger.ts`）の最小出力レベル。未設定時は本番 `warn`・開発 `debug`・テスト `silent`。Playwright E2E 実行時は自動で `silent` が注入されます。                                         |
 
 ### ステップ 5: 開発サーバーの起動
 

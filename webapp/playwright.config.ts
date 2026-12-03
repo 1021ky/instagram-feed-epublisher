@@ -69,6 +69,8 @@ export default defineConfig({
           env: {
             ...process.env,
             NEXT_DIST_DIR: ".next-e2e",
+            LOG_LEVEL: "silent",
+            NEXT_PUBLIC_LOG_LEVEL: "silent",
             BETTER_AUTH_URL: baseURL,
             BETTER_AUTH_SECRET:
               process.env.BETTER_AUTH_SECRET ?? "e2e-test-secret-key-minimum-32-chars-long",
