@@ -1,20 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { InstagramMedia } from "@/lib/instagram/types";
+import type { InstagramMedia } from "./types";
 
-vi.mock("@/lib/instagram/graph-client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/instagram/graph-client")>();
+vi.mock("./internal/graph-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./internal/graph-client")>();
   return {
     ...actual,
     fetchGraphMedia: vi.fn(),
   };
 });
 
-import { fetchGraphMedia, HASHTAG_SCAN_FIELDS } from "@/lib/instagram/graph-client";
+import { fetchGraphMedia, HASHTAG_SCAN_FIELDS } from "./internal/graph-client";
 import {
   fetchFilteredInstagramMedia,
   fetchHashtagSuggestionsForUser,
   HASHTAG_SCAN_MAX_POSTS,
-} from "@/lib/instagram/media-feed-service";
+} from "./media-feed-service";
 
 /** フィード絞り込みおよびハッシュタグ集計を検証するためのサンプル投稿配列 */
 const samplePosts: InstagramMedia[] = [

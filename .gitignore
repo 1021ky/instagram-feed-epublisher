@@ -47,6 +47,7 @@ instagram_fetch.py
 # NextJS
 node_modules/
 .next/
+.next-e2e/
 
 # Database
 *.db

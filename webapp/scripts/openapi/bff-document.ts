@@ -2,15 +2,15 @@
  * @file Zod v4 スキーマの .meta() から全 BFF API の OpenAPI 3.1.0 ドキュメントを構築する。
  */
 import { createDocument } from "zod-openapi";
-import { UserDeleteResponseSchema } from "@/lib/auth/user-delete.schema";
-import { EpubDemoRequestBodySchema, EpubRequestBodySchema } from "@/lib/epub/epub-request.schema";
-import { ApiErrorResponseSchema } from "@/lib/http/api-response.schema";
+import { UserDeleteResponseSchema } from "@/lib/auth";
+import { EpubRequestBodySchema } from "@/lib/epub";
+import { ApiErrorResponseSchema } from "@/lib/http";
 import {
   InstagramHashtagsQuerySchema,
   InstagramHashtagsResponseSchema,
   InstagramMediaQuerySchema,
   InstagramMediaResponseSchema,
-} from "@/lib/instagram/instagram-api.schema";
+} from "@/lib/instagram";
 
 /**
  * 共通 `BffErrorResponse` スキーマを参照する JSON エラー応答定義を生成する。
@@ -170,7 +170,7 @@ export function buildBffOpenApiDocument() {
             required: true,
             content: {
               "application/json": {
-                schema: EpubDemoRequestBodySchema,
+                schema: EpubRequestBodySchema,
               },
             },
           },
@@ -186,7 +186,7 @@ export function buildBffOpenApiDocument() {
                 },
               },
             },
-            "400": jsonErrorResponse("リクエスト不正・許可されていないデモデータ・対象投稿0件"),
+            "400": jsonErrorResponse("リクエスト不正・排他制約違反・対象投稿0件"),
             "500": jsonErrorResponse("サーバー内部エラー"),
           },
         },

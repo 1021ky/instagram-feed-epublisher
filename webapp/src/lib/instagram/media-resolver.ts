@@ -1,8 +1,11 @@
 /**
  * @file Instagram メディア（画像・動画・カルーセル）から表示・EPUB収録用の画像URLを解決する純粋関数群。
  */
-import type { InstagramMedia, InstagramMediaChild } from "@/lib/instagram/types";
+import type { InstagramMedia, InstagramMediaChild } from "./types";
 
+/**
+ * 表示・収録画像 URL の解決に必要な Instagram メディア項目の部分型。
+ */
 type ResolvableMedia = Pick<
   InstagramMedia,
   "id" | "media_type" | "media_url" | "thumbnail_url" | "children"

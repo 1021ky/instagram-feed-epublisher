@@ -6,9 +6,9 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { prepareChapters } from "@/lib/epub/chapter-preparer";
-import { INSTAGRAM_MEDIA_FETCH_CONCURRENCY } from "@/lib/instagram/media-fetcher";
-import type { InstagramMedia } from "@/lib/instagram/types";
+import type { InstagramMedia } from "@/lib/instagram";
+import { INSTAGRAM_MEDIA_FETCH_CONCURRENCY } from "@/lib/instagram/internal/media-fetcher";
+import { prepareChapters } from "./chapter-preparer";
 
 /** 元の fetch 実装（テスト後に確実に復元する） */
 const originalFetch = globalThis.fetch;
