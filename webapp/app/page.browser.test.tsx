@@ -2,7 +2,7 @@
  * @file トップページの結合テスト。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "@vitest/browser/context";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 const authMocks = vi.hoisted(() => ({

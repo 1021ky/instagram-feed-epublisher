@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { userEvent } from "@vitest/browser/context";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { ExportProgress } from "@/types/ui";
 import { ExportModal } from "./ExportModal";
