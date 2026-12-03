@@ -6,7 +6,7 @@
 import type * as React from "react";
 import { FieldErrorMessage, FormInput } from "@/components/atoms";
 import { StepCardHeader } from "@/components/molecules";
-import { validateEpubTitle } from "@/lib/epub/epub-request.schema";
+import { validateEpubTitle } from "@/lib/epub";
 import type { EpubCustomSettings } from "@/types/ui";
 import { CoverThemeSelector } from "./CoverThemeSelector";
 

@@ -1,10 +1,10 @@
 /**
  * @file Instagram CDN から画像バイナリを取得する境界モジュール。
  */
-import { mapWithConcurrency } from "@/lib/concurrency";
-import { resolveMediaDisplayUrl } from "@/lib/instagram/media-resolver";
-import type { InstagramMedia } from "@/lib/instagram/types";
+import { mapWithConcurrency } from "@/lib/internal/concurrency";
 import { getLogger } from "@/lib/logger";
+import { resolveMediaDisplayUrl } from "../media-resolver";
+import type { InstagramMedia } from "../types";
 
 const logger = getLogger("instagram.media-fetcher");
 

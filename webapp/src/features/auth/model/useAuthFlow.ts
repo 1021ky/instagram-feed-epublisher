@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { authClient, signInWithInstagram } from "@/lib/auth-client";
 import { getClientLogger } from "@/lib/client/logger";
-import { sampleDemoFeedData } from "@/lib/demo/sampleData";
+import { sampleDemoFeedData } from "@/lib/demo";
 import type { AppMode, UserProfile } from "@/types/ui";
 import { createDemoUserProfile, normalizeUsername, toLoggedInUserProfile } from "./profile";
 

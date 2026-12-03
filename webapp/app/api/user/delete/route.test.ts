@@ -7,9 +7,9 @@ vi.mock("@/lib/auth/session-service", () => ({
 import { POST } from "./route";
 import { assertValidOpenApiSchema } from "../../../../scripts/openapi-contract.mjs";
 import { buildBffOpenApiDocument } from "../../../../scripts/openapi/bff-document";
+import { UserDeleteResponseSchema } from "@/lib/auth";
 import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
-import { UserDeleteResponseSchema } from "@/lib/auth/user-delete.schema";
-import { ApiUnauthorizedError } from "@/lib/http/errors";
+import { ApiUnauthorizedError } from "@/lib/http";
 
 /** BFF OpenAPI 3.1 契約検証に用いるドキュメント */
 const bffSpec = buildBffOpenApiDocument();

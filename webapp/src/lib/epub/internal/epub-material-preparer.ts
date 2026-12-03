@@ -1,12 +1,12 @@
 /**
  * @file EPUB組み立てに必要な材料（テンプレート・チャプター群・表紙画像）を揃えるモジュール。
  */
-import { prepareChapters } from "@/lib/epub/chapter-preparer";
-import { renderCoverJpg } from "@/lib/epub/cover-renderer";
-import { loadLayoutCss } from "@/lib/epub/template-renderer";
-import { DEFAULT_COVER_THEME_ID } from "@/lib/epub/themes";
-import type { EpubBuildMaterials, EpubInput } from "@/lib/epub/types";
 import { getLogger } from "@/lib/logger";
+import { DEFAULT_COVER_THEME_ID } from "../themes";
+import type { EpubBuildMaterials, EpubInput } from "../types";
+import { prepareChapters } from "./chapter-preparer";
+import { renderCoverJpg } from "./cover-renderer";
+import { loadLayoutCss } from "./template-renderer";
 
 const logger = getLogger("epub.material-preparer");
 

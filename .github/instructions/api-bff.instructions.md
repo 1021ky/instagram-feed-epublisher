@@ -11,26 +11,31 @@ applyTo: ["webapp/app/api/**/*.ts", "webapp/src/lib/**/*.ts", "webapp/scripts/op
 
 BFF API の新規作成・改修・リファクタリングに着手する前に、必ず [`.agent/skills/bff-api-architecture/SKILL.md`](../../.agent/skills/bff-api-architecture/SKILL.md) を読み、定義された設計手順とチェックリストに従うこと。
 
-## 2. Next.js Route Handler の薄層化（責務分離）
+## 2. Next.js Route Handler の薄層化と `src/lib/` 公開境界（責務分離）
 
 - `webapp/app/api/**/route.ts`（Better Auth 管理下の `/api/auth/[...all]` を除く）は **HTTP 境界アダプターのみ** に限定すること。
   - 許可される責務: 入力パース（Zod パーサー呼出）・認証（`resolveInstagramAccessToken`）・アプリケーションサービス呼出・構造化ログ・HTTP レスポンス／エラー変換。
-  - 禁止される責務: ビジネスロジック、一時ディレクトリ作成・削除（`node:fs` / `node:os` / `node:path`）、低レベルクライアント／ビルダー・材料準備モジュール（`epub-builder`, `epub-material-preparer`, `chapter-preparer`, `concurrency`, `meta-api-client`）の直接呼び出し、手書きバリデーション、Cookie 失効ロジックの直書き。これらは必ず `webapp/src/lib/<domain>/` へ分離する。
-- **サービス疎結合化（ADR-0004）**: データ取得元やロガー等の差し替え可能な依存を持つサービスは、使う側（Service 側）にポート型を定義し、第 2 引数で依存を受け取る**引数渡し DI（`fn(payload, deps)`）**で実装すること。具象依存の配線は `webapp/src/lib/<domain>/composition.ts`（Composition Root）へ分離し、`route.ts` は配線済み関数のみを呼び出すこと。
+  - 禁止される責務: ビジネスロジック、一時ディレクトリ作成・削除（`node:fs` / `node:os` / `node:path`）、低レベル内部実装（`src/lib/internal/**`、`src/lib/*/internal/**`）の直接呼び出し、手書きバリデーション、Cookie 失効ロジックの直書き。これらは必ず `webapp/src/lib/<domain>/` へ分離する。
+- **ドメイン公開境界と `internal/` 分離（Next.js v16 / FSD v2.1 ハイブリッド）**:
+  - 低レベル実装・外部通信クライアント・EPUB 組版内部モジュール・汎用並列基盤は `internal/` サブディレクトリへ配置する（`src/lib/internal/`、`src/lib/epub/internal/`、`src/lib/instagram/internal/`）。
+  - 各ドメインにはクライアント・サーバー共用公開口 **`index.ts`**（Zod スキーマ・型・純粋バリデータ／ユーティリティ。`server-only` や Node/サーバー依存を含めない）と、サーバー専用公開口 **`index.server.ts`**（アプリケーションサービス・Composition Root・サーバーパーサー・`NextResponse` ヘルパー）を明示的な名前付きエクスポートで分離定義すること（`export *` は `architecture/no-wildcard-reexport` で禁止）。
+  - すべてのサーバー専用公開口（`index.server.ts` および `src/lib/logger.ts`）の先頭には Next.js 公式の `import "server-only";` を記述し、Client Component への誤混入を `pnpm build` および Vitest `medium` ブラウザテストで検知すること（Vitest `small` プロジェクトのみ `resolve.conditions: ["react-server"]` と `server-only` の `empty.js` 向け alias を設定し、React 19 の `renderToStaticMarkup` テストと両立させる。`medium` プロジェクトには設定せず、ブラウザ環境での `server-only` 拒否を維持する）。
+  - 循環依存とバレル肥大化を避けるため、同一ドメイン内のファイル同士は相対パスで直接 import し、バレル（`index.ts` / `index.server.ts`）を経由しないこと。一方、上位層（`app/api/**`・`app/`・`features/**`・`components/**`・`lib/client/**`・`scripts/openapi/bff-document.ts`）は必ず公開口経由で import すること。
+- **サービス疎結合化（ADR-0004）**: データ取得元やロガー等の差し替え可能な依存を持つサービスは、使う側（Service 側）にポート型を定義し、第 2 引数で依存を受け取る**引数渡し DI（`fn(payload, deps)`）**で実装すること。具象依存の配線は `webapp/src/lib/<domain>/composition.ts`（Composition Root）へ分離し、`index.server.ts` 経由で公開した配線済み関数のみを `route.ts` から呼び出すこと。
 - Oxlint カスタムルール `architecture/no-low-level-io-in-api-route` および `architecture/no-raw-error-json-in-api-route` により静的強制される。
 
 ## 3. Zod v4（`.meta()`）＋ `zod-openapi` による単一ソース化
 
 - リクエスト入力（JSON ボディ・クエリパラメータ）、レスポンスペイロード、および共通エラー（`ApiErrorResponseSchema`）は `.meta()` 付き Zod v4 スキーマから単一ソース化し、TypeScript 型は `z.input` / `z.output` から導出すること。
 - クエリパラメータ・リクエストボディの不正値や境界違反は黙殺・フォールバックせず、`ApiValidationError`（HTTP `400`）として厳格に拒否すること。
-- 必須チェック・日付範囲制約など UI フォームと共通のバリデーションルールは、同一 Zod スキーマから検証ヘルパー（`validateEpubTitle`, `validateFeedFilter` 等）を公開してクライアント／サーバー間で共有すること。
-- 全 BFF エンドポイント（`/api/auth/[...all]` 除く）を `webapp/scripts/openapi/bff-document.ts` へ登録し、`webapp/scripts/openapi/bff-document.test.ts` の自動網羅チェックおよび `pnpm lint:openapi`（Redocly CLI）を通過させること。
+- 必須チェック・日付範囲制約など UI フォームと共通のバリデーションルールは、同一 Zod スキーマから検証ヘルパー（`validateEpubTitle`, `validateFeedFilter` 等）をクライアント共用公開口（`index.ts`）で公開してクライアント／サーバー間で共有すること。
+- 全 BFF エンドポイント（`/api/auth/[...all]` 除く）を `webapp/scripts/openapi/bff-document.ts` へ登録し、`webapp/scripts/openapi/bff-document.test.ts` の自動網羅チェックおよび `pnpm lint:openapi`（Redocly CLI）を通過させること。Node スクリプトは `react-server` 条件なしで実行されるため、`bff-document.ts` は必ずクライアント共用公開口（`@/lib/<domain>`）のみからスキーマを import すること。
 - **非公開方針（ADR-0002）**: BFF は内部専用 API であるため、本番サーバーに `/api/openapi.json` 等の仕様書配信エンドポイントは公開しない。仕様書生成は `pnpm doc:apischema` で行う。
 - **外部仕様との分離**: `docs/openapi/instagram-graph-api.openapi.yaml` は外部 Meta (Instagram) OAuth / Graph API 専用として維持し、内部 BFF 定義を混在させない。
 
 ## 4. 統一エラーマッピング（`toApiErrorResponse`）
 
-- すべての BFF Route Handler の `catch` ブロックは `@/lib/http/error-response` の `toApiErrorResponse` を使用すること（`NextResponse.json({ error: ... })` の手書き禁止）。
+- すべての BFF Route Handler の `catch` ブロックは `@/lib/http/index.server` の `toApiErrorResponse` を使用すること（`NextResponse.json({ error: ... })` の手書き禁止）。
 - HTTP ステータス設計は以下の通り統一する:
   - `400`: `ApiValidationError`（およびサブクラス）・`SyntaxError`
   - `401`: `ApiUnauthorizedError`（未ログイン・セッション内トークン欠落）
@@ -45,7 +50,7 @@ BFF API の新規作成・改修・リファクタリングに着手する前に
 ## 6. TSDoc 規約・古典派テスト方針との連携
 
 - **TSDoc / JSDoc（`documentation.instructions.md` / `architecture/require-jsdoc`）**: 実装ファイル内の `function` / `interface` / `type` / `class` / メソッド（`constructor` 含む）には、`export` の有無を問わず日本語 TSDoc を必ず記載し、変更対象ファイルで `architecture/require-jsdoc` の警告を 0 件に保つこと。
-- **古典派テスト方針（`testing.instructions.md` / `vitest-test-authoring`）**: Route Handler・サービス・クライアントラッパーのテストでは、モックをシステム境界（`globalThis.fetch`, `graph-client`, `session-service`, `auth` 等の外部 I/O）のみに限定し、内部モジュールや `node:fs/promises` をモックせず実物を動かして検証すること。
+- **古典派テスト方針（`testing.instructions.md` / `vitest-test-authoring`）**: Route Handler・サービス・クライアントラッパーのテストでは、モックをシステム境界（`globalThis.fetch`, `internal/graph-client`, `session-service`, `better-auth` 等の外部 I/O）のみに限定し、内部モジュールや `node:fs/promises` をモックせず実物を動かして検証すること。
 
 ## 7. 完了前の必須品質ゲート
 

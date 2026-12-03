@@ -1,10 +1,10 @@
 /**
  * @file EPUB 生成ユースケースの Composition Root（通常・デモ別の具象依存を配線する）。
  */
-import { sampleDemoFeedData } from "@/lib/demo/sampleData";
-import { type EpubGenerationResult, generateEpub } from "@/lib/epub/epub-generation-service";
-import type { NormalizedEpubRequest } from "@/lib/epub/epub-request.schema";
-import { fetchGraphMedia } from "@/lib/instagram/graph-client";
+import { sampleDemoFeedData } from "@/lib/demo";
+import { fetchFilteredInstagramMedia } from "@/lib/instagram/index.server";
+import { type EpubGenerationResult, generateEpub } from "./epub-generation-service";
+import type { NormalizedEpubRequest } from "./epub-request.schema";
 
 /**
  * 認証済みユーザーの Instagram Graph API をデータ取得元として配線し、EPUB バイナリを生成します。
@@ -18,7 +18,8 @@ export function generateFeedEpub(
   payload: NormalizedEpubRequest,
 ): Promise<EpubGenerationResult> {
   return generateEpub(payload, {
-    fetchItems: (filter) => fetchGraphMedia(accessToken, { filter }),
+    fetchItems: async (filter) =>
+      (await fetchFilteredInstagramMedia({ accessToken, filter })).items,
     tempPrefix: "epub-",
   });
 }

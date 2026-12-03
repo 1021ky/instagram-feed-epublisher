@@ -4,6 +4,7 @@
  * 開発環境では人間可読なコンソール出力と日次ログファイル出力を行う。
  * `NODE_ENV=test` または `LOG_LEVEL=silent` の場合は stdout・ファイル出力を完全に抑止する。
  */
+import "server-only";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { Writable } from "node:stream";

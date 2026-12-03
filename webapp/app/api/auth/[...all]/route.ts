@@ -2,7 +2,7 @@
  * @file Better Auth の Next.js Route Handler (`/api/auth/[...all]`)。
  */
 import { toNextJsHandler } from "better-auth/next-js";
-import { auth } from "@/lib/auth";
+import { auth } from "@/lib/auth/index.server";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("api.auth");

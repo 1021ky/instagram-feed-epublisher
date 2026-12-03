@@ -5,7 +5,7 @@ import path from "node:path";
 
 const TEST_OR_DECLARATION_FILE_PATTERN =
   /\.(?:test|browser\.test|spec)\.[cm]?[jt]sx?$|\.d\.[cm]?ts$/;
-const INDEX_FILE_PATTERN = /(?:^|\/)index\.tsx?$/;
+const INDEX_FILE_PATTERN = /(?:^|\/)index(?:\.server)?\.tsx?$/;
 const FEATURE_SLICE_PATTERN = /\/src\/features\/([^/]+)\//;
 const DEEP_FEATURE_ALIAS_PATTERN = /^@\/features\/[^/]+\/.+/;
 const FEATURE_ALIAS_SLICE_PATTERN = /^@\/features\/([^/]+)(?:\/|$)/;
@@ -27,14 +27,8 @@ const FORBIDDEN_ROUTE_NODE_MODULES = new Set([
   "path",
 ]);
 
-const FORBIDDEN_ROUTE_INFRA_MODULES = [
-  "@/lib/epub/epub-builder",
-  "@/lib/epub/epub-material-preparer",
-  "@/lib/epub/chapter-preparer",
-  "@/lib/concurrency",
-  "@/lib/instagram/media-fetcher",
-  "@/lib/instagram/meta-api-client",
-];
+const FORBIDDEN_ROUTE_INTERNAL_ALIAS_PATTERN = /^@\/lib\/(?:[^/]+\/)?internal(?:\/|$)/;
+const FORBIDDEN_ROUTE_INTERNAL_PATH_PATTERN = /\/src\/lib\/(?:[^/]+\/)?internal(?:\/|$)/;
 
 /**
  * ファイルが Better Auth 管理下を除く BFF Route Handler 実装ファイルかどうかを判定する。
@@ -401,7 +395,7 @@ export const rules = {
       type: "problem",
       docs: {
         description:
-          "Disallow wildcard re-exports (`export * from ...`) in barrel files (`index.ts`). Use explicit named exports to keep Public APIs intentional.",
+          "Disallow wildcard re-exports (`export * from ...`) in barrel files (`index.ts` / `index.server.ts`). Use explicit named exports to keep Public APIs intentional.",
       },
     },
     create(context) {
@@ -415,7 +409,7 @@ export const rules = {
           context.report({
             node,
             message:
-              "Wildcard re-export (`export *`) is forbidden in barrel `index.ts` files. Export only the intended Public API symbols explicitly.",
+              "Wildcard re-export (`export *`) is forbidden in barrel `index.ts` / `index.server.ts` files. Export only the intended Public API symbols explicitly.",
           });
         },
       };
@@ -548,16 +542,10 @@ export const rules = {
         }
 
         const resolvedRelative = resolveRelativeImport(filename, source);
-        const hitsForbiddenInfra = FORBIDDEN_ROUTE_INFRA_MODULES.some((target) => {
-          if (source === target) {
-            return true;
-          }
-          if (!resolvedRelative) {
-            return false;
-          }
-          const suffix = target.replace(/^@\//, "/src/");
-          return resolvedRelative.endsWith(suffix);
-        });
+        const hitsForbiddenInfra =
+          FORBIDDEN_ROUTE_INTERNAL_ALIAS_PATTERN.test(source) ||
+          (resolvedRelative !== null &&
+            FORBIDDEN_ROUTE_INTERNAL_PATH_PATTERN.test(resolvedRelative));
 
         if (hitsForbiddenInfra) {
           context.report({
@@ -574,7 +562,7 @@ export const rules = {
       type: "problem",
       docs: {
         description:
-          "Disallow hand-written `NextResponse.json({ error: ... })` inside `catch` blocks of BFF Route Handlers. Use `toApiErrorResponse` from `@/lib/http/error-response` instead.",
+          "Disallow hand-written `NextResponse.json({ error: ... })` inside `catch` blocks of BFF Route Handlers. Use `toApiErrorResponse` from `@/lib/http/index.server` instead.",
       },
     },
     create(context) {
@@ -610,7 +598,7 @@ export const rules = {
             context.report({
               node,
               message:
-                "BFF Route Handler must not hand-write `NextResponse.json({ error: ... })` inside `catch`. Delegate error logging and status mapping to `toApiErrorResponse` from `@/lib/http/error-response`.",
+                "BFF Route Handler must not hand-write `NextResponse.json({ error: ... })` inside `catch`. Delegate error logging and status mapping to `toApiErrorResponse` from `@/lib/http/index.server`.",
             });
           }
         },
