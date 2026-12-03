@@ -11,8 +11,6 @@ import {
 } from "@/lib/instagram/index.server";
 import { getLogger } from "@/lib/logger";
 
-export { HASHTAG_SCAN_MAX_POSTS };
-
 const logger = getLogger("api.instagram.hashtags");
 
 /**
