@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import path from "path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { playwright } from "@vitest/browser-playwright";
 
 const require = createRequire(import.meta.url);
 const serverOnlyPackageDir = path.dirname(require.resolve("server-only"));
@@ -78,7 +79,7 @@ export default defineConfig({
           setupFiles: ["./vitest.browser.setup.ts"],
           browser: {
             enabled: true,
-            provider: "playwright",
+            provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
           },
