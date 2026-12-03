@@ -33,7 +33,7 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@mermaid-js/mermaid-cli": "11.17.0",
+    "@mermaid-js/mermaid-cli": "12.2.0",
     "husky": "9.1.7",
     "lint-staged": "16.4.0",
     "markdownlint-cli2": "0.23.3",
