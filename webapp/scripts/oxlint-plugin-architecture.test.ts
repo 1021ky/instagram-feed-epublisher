@@ -1,6 +1,27 @@
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { RuleTester } from "oxlint/plugins-dev";
-import { describe, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { rules } from "./oxlint-plugin-architecture.mjs";
+
+const execFileAsync = promisify(execFile);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+/** `webapp/` ディレクトリの絶対パス */
+const webappDir = path.resolve(__dirname, "..");
+/** リポジトリルートの絶対パス */
+const repoRootDir = path.resolve(webappDir, "..");
+/** 実 CLI スモークテストで使用する `oxlint` 実行バイナリパス */
+const oxlintBinPath = path.join(
+  webappDir,
+  "node_modules",
+  ".bin",
+  process.platform === "win32" ? "oxlint.cmd" : "oxlint",
+);
 
 RuleTester.describe = ((text: string, fn: () => void) => {
   const label =
@@ -13,7 +34,7 @@ RuleTester.describe = ((text: string, fn: () => void) => {
 }) as typeof RuleTester.describe;
 RuleTester.it = it;
 
-/** TypeScript / TSX 構文でアーキテクチャルールを検証するための Oxlint RuleTester インスタンス */
+/** TypeScript / TSX 構文で AST 固有アーキテクチャルールを検証するための Oxlint RuleTester インスタンス */
 const ruleTester = new RuleTester({
   languageOptions: {
     sourceType: "module",
@@ -23,249 +44,78 @@ const ruleTester = new RuleTester({
   },
 });
 
-describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-architecture)", () => {
-  ruleTester.run(
-    "レイヤー逆依存・ドメイン依存禁止ルール (no-reverse-layer-import)",
-    rules["no-reverse-layer-import"],
-    {
-      valid: [
-        {
-          name: "atoms から lucide-react と React 型のみを import することを許可する",
-          filename: "/repo/webapp/src/components/atoms/IconButton.tsx",
-          code: 'import type * as React from "react"; import { X } from "lucide-react";',
-        },
-        {
-          name: "molecules から atoms を import することを許可する",
-          filename: "/repo/webapp/src/components/molecules/ModalDialog.tsx",
-          code: 'import { IconButton } from "@/components/atoms";',
-        },
-        {
-          name: "organisms から atoms・types・lib を import することを許可する",
-          filename: "/repo/webapp/src/components/organisms/Navbar.tsx",
-          code: 'import { InstagramBrandIcon } from "@/components/atoms"; import type { UserProfile } from "@/types/ui";',
-        },
-        {
-          name: "lib 内から types を import することを許可する",
-          filename: "/repo/webapp/src/lib/format/sort.ts",
-          code: 'import type { EpubSortOrder } from "@/types/ui";',
-        },
-        {
-          name: "テストファイルはレイヤー逆依存チェックの対象外とする",
-          filename: "/repo/webapp/src/components/atoms/IconButton.test.tsx",
-          code: 'import { ModalDialog } from "@/components/molecules";',
-        },
-      ],
-      invalid: [
-        {
-          name: "atoms から molecules を import することを禁止する",
-          filename: "/repo/webapp/src/components/atoms/ActionButton.tsx",
-          code: 'import { ModalDialog } from "@/components/molecules";',
-          errors: [{ message: /`components\/atoms` must not import from `components\/molecules`/ }],
-        },
-        {
-          name: "atoms からドメイン型 (@/types/ui) を import することを禁止する",
-          filename: "/repo/webapp/src/components/atoms/ActionButton.tsx",
-          code: 'import type { FeedPostItem } from "@/types/ui";',
-          errors: [{ message: /`components\/atoms` must not import from `types`/ }],
-        },
-        {
-          name: "molecules から organisms を import することを禁止する",
-          filename: "/repo/webapp/src/components/molecules/StatusBanner.tsx",
-          code: 'import { Navbar } from "@/components/organisms";',
-          errors: [
-            { message: /`components\/molecules` must not import from `components\/organisms`/ },
-          ],
-        },
-        {
-          name: "molecules から features を import することを禁止する",
-          filename: "/repo/webapp/src/components/molecules/StatusBanner.tsx",
-          code: 'import { LoginCard } from "@/features/auth";',
-          errors: [{ message: /`components\/molecules` must not import from `features`/ }],
-        },
-        {
-          name: "organisms から features を import することを禁止する",
-          filename: "/repo/webapp/src/components/organisms/Navbar.tsx",
-          code: 'import { LoginCard } from "@/features/auth";',
-          errors: [{ message: /`components\/organisms` must not import from `features`/ }],
-        },
-        {
-          name: "src/lib から components を import することを禁止する",
-          filename: "/repo/webapp/src/lib/format/sort.ts",
-          code: 'import { ActionButton } from "@/components/atoms";',
-          errors: [{ message: /`src\/lib` must not import from `components`/ }],
-        },
-        {
-          name: "相対パス経由での逆方向依存も禁止する",
-          filename: "/repo/webapp/src/components/molecules/StatusBanner.tsx",
-          code: 'import { LoginCard } from "../../features/auth";',
-          errors: [{ message: /`components\/molecules` must not import from `features`/ }],
-        },
-      ],
-    },
-  );
+/** Oxlint `--format json` が出力する 1 件の診断オブジェクト */
+interface OxlintDiagnostic {
+  code?: string;
+  severity?: string;
+  message?: string;
+  filename?: string;
+}
 
-  ruleTester.run(
-    "Feature Public API 強制ルール (enforce-feature-public-api)",
-    rules["enforce-feature-public-api"],
-    {
-      valid: [
-        {
-          name: "Feature ルートバレル (@/features/<domain>) からの import を許可する",
-          filename: "/repo/webapp/app/page.tsx",
-          code: 'import { LoginCard, useAuthFlow } from "@/features/auth";',
-        },
-        {
-          name: "同一スライス内の相対パス import を許可する",
-          filename: "/repo/webapp/src/features/auth/ui/LogoutNoticeBanner.tsx",
-          code: 'import { formatLogoutBannerTitle } from "../model/profile";',
-        },
-      ],
-      invalid: [
-        {
-          name: "app から Feature 内部 ui ファイルへの深部 import を禁止する",
-          filename: "/repo/webapp/app/page.tsx",
-          code: 'import { LoginCard } from "@/features/auth/ui/LoginCard";',
-          errors: [{ message: /Import from "@\/features\/auth" instead/ }],
-        },
-        {
-          name: "Feature 内部 model ファイルへの深部 re-export も禁止する",
-          filename: "/repo/webapp/app/page.tsx",
-          code: 'export { selection } from "@/features/feed/model/selection";',
-          errors: [{ message: /Import from "@\/features\/feed" instead/ }],
-        },
-      ],
-    },
-  );
+/** Oxlint `--format json` のルート出力構造 */
+interface OxlintJsonReport {
+  diagnostics?: OxlintDiagnostic[];
+}
 
-  ruleTester.run(
-    "Feature 間 Cross-import 禁止ルール (no-cross-feature-import)",
-    rules["no-cross-feature-import"],
-    {
-      valid: [
-        {
-          name: "同一 Feature 内の相対 import を許可する",
-          filename: "/repo/webapp/src/features/feed/ui/PostCard.tsx",
-          code: 'import { toPostCardViewModel } from "../model/post-presenter";',
-        },
-        {
-          name: "Feature から共通 components・lib を import することを許可する",
-          filename: "/repo/webapp/src/features/epub-export/ui/ExportModal.tsx",
-          code: 'import { ModalDialog } from "@/components/molecules"; import { requestEpub } from "@/lib/client/epub";',
-        },
-        {
-          name: "app 層から複数の Feature を import することを許可する",
-          filename: "/repo/webapp/app/page.tsx",
-          code: 'import { useAuthFlow } from "@/features/auth"; import { useFeedFilter } from "@/features/feed-filter";',
-        },
-      ],
-      invalid: [
-        {
-          name: "エイリアス経由での別 Feature import を禁止する",
-          filename: "/repo/webapp/src/features/epub-export/model/useEpubExport.ts",
-          code: 'import { useFeedFilter } from "@/features/feed-filter";',
-          errors: [
-            {
-              message:
-                /Cross-feature import from `features\/epub-export` to `features\/feed-filter`/,
-            },
-          ],
-        },
-        {
-          name: "相対パス経由での別 Feature import を禁止する",
-          filename: "/repo/webapp/src/features/epub-export/ui/ExportModal.tsx",
-          code: 'import { LoginCard } from "../../auth/ui/LoginCard";',
-          errors: [
-            { message: /Cross-feature import from `features\/epub-export` to `features\/auth`/ },
-          ],
-        },
-      ],
-    },
-  );
+/** 実 CLI スモークテストで生成する一時ファイル定義 */
+interface SmokeFixture {
+  label: string;
+  /** `webapp/` からの相対 POSIX パス */
+  relativePath: string;
+  content: string;
+  /** 期待されるエラー診断コード（空配列の場合はエラー 0 件を期待） */
+  expectedErrorCodes: readonly string[];
+}
 
-  ruleTester.run(
-    "純粋モデル層の React 依存禁止ルール (no-react-in-pure-model)",
-    rules["no-react-in-pure-model"],
-    {
-      valid: [
-        {
-          name: "純粋 model ファイルが型と純粋ユーティリティのみを import することを許可する",
-          filename: "/repo/webapp/src/features/feed/model/selection.ts",
-          code: 'import type { FeedPostItem } from "@/types/ui";',
-        },
-        {
-          name: "use*.ts カスタムフックでの React import を許可する",
-          filename: "/repo/webapp/src/features/feed/model/useFeedSelection.ts",
-          code: 'import { useCallback, useMemo, useState } from "react";',
-        },
-        {
-          name: "テストファイルは純粋モデル React 禁止の対象外とする",
-          filename: "/repo/webapp/src/features/feed/model/selection.test.ts",
-          code: 'import * as React from "react";',
-        },
-      ],
-      invalid: [
-        {
-          name: "純粋 model ファイルでの react ランタイム import を禁止する",
-          filename: "/repo/webapp/src/features/epub-export/model/export-payload.ts",
-          code: 'import { useState } from "react";',
-          errors: [
-            { message: /Pure model module `export-payload\.ts` must remain React-independent/ },
-          ],
-        },
-        {
-          name: "純粋 model ファイルでの react 型 import も禁止する",
-          filename: "/repo/webapp/src/features/feed/model/post-presenter.ts",
-          code: 'import type * as React from "react";',
-          errors: [
-            { message: /Pure model module `post-presenter\.ts` must remain React-independent/ },
-          ],
-        },
-      ],
-    },
-  );
+/**
+ * 指定された作業ディレクトリから実際の `oxlint` CLI を `--format json` で実行し、
+ * ファイルパス（`webapp/` 相対の POSIX 形式）ごとのエラー診断一覧を返す。
+ */
+async function runOxlintCli(
+  cwd: string,
+  configArgs: string[],
+  targetPaths: string[],
+): Promise<Map<string, OxlintDiagnostic[]>> {
+  let stdout = "";
+  try {
+    const result = await execFileAsync(
+      oxlintBinPath,
+      [...configArgs, "--format", "json", ...targetPaths],
+      {
+        cwd,
+        maxBuffer: 10 * 1024 * 1024,
+      },
+    );
+    stdout = result.stdout;
+  } catch (error) {
+    const execError = error as { stdout?: string; stderr?: string; message?: string };
+    if (typeof execError.stdout === "string" && execError.stdout.trim().startsWith("{")) {
+      stdout = execError.stdout;
+    } else {
+      throw new Error(
+        `oxlint CLI execution failed unexpectedly: ${execError.stderr || execError.message || String(error)}`,
+      );
+    }
+  }
 
-  ruleTester.run(
-    "Atoms のランタイム React 依存禁止ルール (no-runtime-react-in-atoms)",
-    rules["no-runtime-react-in-atoms"],
-    {
-      valid: [
-        {
-          name: "import type による React 型の参照を許可する",
-          filename: "/repo/webapp/src/components/atoms/ActionButton.tsx",
-          code: 'import type * as React from "react";',
-        },
-        {
-          name: "インライン型指定子の import { type ReactNode } を許可する",
-          filename: "/repo/webapp/src/components/atoms/IconButton.tsx",
-          code: 'import { type MouseEvent, type ReactNode } from "react";',
-        },
-        {
-          name: "テストファイルでの React import は許可する",
-          filename: "/repo/webapp/src/components/atoms/ActionButton.test.tsx",
-          code: 'import { renderToStaticMarkup } from "react-dom/server";',
-        },
-      ],
-      invalid: [
-        {
-          name: "Atoms 内での React Hooks ランタイム import を禁止する",
-          filename: "/repo/webapp/src/components/atoms/FilterChip.tsx",
-          code: 'import { useState } from "react";',
-          errors: [
-            { message: /Runtime import from "react" is forbidden inside `components\/atoms\/`/ },
-          ],
-        },
-        {
-          name: "Atoms 内での import * as React ランタイム import を禁止する",
-          filename: "/repo/webapp/src/components/atoms/IconButton.tsx",
-          code: 'import * as React from "react";',
-          errors: [
-            { message: /Runtime import from "react" is forbidden inside `components\/atoms\/`/ },
-          ],
-        },
-      ],
-    },
-  );
+  const parsed = JSON.parse(stdout) as OxlintJsonReport;
+  const byFile = new Map<string, OxlintDiagnostic[]>();
 
+  for (const diagnostic of parsed.diagnostics ?? []) {
+    if (diagnostic.severity !== "error" || !diagnostic.filename) {
+      continue;
+    }
+    const absoluteFile = path.resolve(cwd, diagnostic.filename);
+    const key = path.relative(webappDir, absoluteFile).replaceAll("\\", "/");
+    const existing = byFile.get(key) ?? [];
+    existing.push(diagnostic);
+    byFile.set(key, existing);
+  }
+
+  return byFile;
+}
+
+describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-architecture)", () => {
   ruleTester.run(
     "バレルファイルでのワイルドカード再エクスポート禁止ルール (no-wildcard-reexport)",
     rules["no-wildcard-reexport"],
@@ -391,7 +241,7 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
           ].join("\n"),
         },
         {
-          name: "テストファイルおよび型宣言ファイル (.d.ts) は JSDoc 必須チェックの対象外とする",
+          name: "テストファイルは JSDoc 必須チェックの対象外とする",
           filename: "/repo/webapp/src/lib/epub/example.test.ts",
           code: "function helperWithoutDoc() { return 1; }\ntype LocalType = string;",
         },
@@ -481,137 +331,6 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
   );
 
   ruleTester.run(
-    "BFF Route Handler の低レベル I/O 直接 import 禁止ルール (no-low-level-io-in-api-route)",
-    rules["no-low-level-io-in-api-route"],
-    {
-      valid: [
-        {
-          name: "BFF Route Handler がサーバー専用公開口 (index.server) のみを import することを許可する",
-          filename: "/repo/webapp/app/api/instagram/media/route.ts",
-          code: 'import { NextResponse } from "next/server"; import { toApiErrorResponse } from "@/lib/http/index.server"; import { fetchFilteredInstagramMedia } from "@/lib/instagram/index.server";',
-        },
-        {
-          name: "BFF Route Handler が EPUB サーバー専用公開口 (index.server) を import することを許可する",
-          filename: "/repo/webapp/app/api/epub/route.ts",
-          code: 'import { generateFeedEpub, parseEpubRequestPayload } from "@/lib/epub/index.server";',
-        },
-        {
-          name: "src/lib 配下のサービス層では node:fs/promises の import を許可する",
-          filename: "/repo/webapp/src/lib/epub/epub-generation-service.ts",
-          code: 'import { mkdtemp } from "node:fs/promises";',
-        },
-        {
-          name: "Route Handler のテストファイルでは node:fs/promises の import を許可する",
-          filename: "/repo/webapp/app/api/epub/route.test.ts",
-          code: 'import { readFile } from "node:fs/promises";',
-        },
-      ],
-      invalid: [
-        {
-          name: "BFF Route Handler から node:fs/promises を直接 import することを禁止する",
-          filename: "/repo/webapp/app/api/epub/route.ts",
-          code: 'import { mkdtemp } from "node:fs/promises";',
-          errors: [{ message: /must not import low-level I\/O module "node:fs\/promises"/ }],
-        },
-        {
-          name: "BFF Route Handler から node:os を直接 import することを禁止する",
-          filename: "/repo/webapp/app/api/epub/demo/route.ts",
-          code: 'import os from "node:os";',
-          errors: [{ message: /must not import low-level I\/O module "node:os"/ }],
-        },
-        {
-          name: "BFF Route Handler から epub/internal/epub-builder を直接 import することを禁止する",
-          filename: "/repo/webapp/app/api/epub/route.ts",
-          code: 'import { buildEpub } from "@/lib/epub/internal/epub-builder";',
-          errors: [
-            {
-              message:
-                /must not import low-level infrastructure module "@\/lib\/epub\/internal\/epub-builder"/,
-            },
-          ],
-        },
-        {
-          name: "BFF Route Handler から epub/internal/epub-material-preparer を直接 import することを禁止する",
-          filename: "/repo/webapp/app/api/epub/route.ts",
-          code: 'import { prepareEpubMaterials } from "@/lib/epub/internal/epub-material-preparer";',
-          errors: [
-            {
-              message:
-                /must not import low-level infrastructure module "@\/lib\/epub\/internal\/epub-material-preparer"/,
-            },
-          ],
-        },
-        {
-          name: "BFF Route Handler から epub/internal/chapter-preparer を直接 import することを禁止する",
-          filename: "/repo/webapp/app/api/epub/demo/route.ts",
-          code: 'import { prepareChapters } from "@/lib/epub/internal/chapter-preparer";',
-          errors: [
-            {
-              message:
-                /must not import low-level infrastructure module "@\/lib\/epub\/internal\/chapter-preparer"/,
-            },
-          ],
-        },
-        {
-          name: "BFF Route Handler から lib/internal/concurrency を直接 import することを禁止する",
-          filename: "/repo/webapp/app/api/epub/route.ts",
-          code: 'import { mapWithConcurrency } from "@/lib/internal/concurrency";',
-          errors: [
-            {
-              message:
-                /must not import low-level infrastructure module "@\/lib\/internal\/concurrency"/,
-            },
-          ],
-        },
-        {
-          name: "BFF Route Handler から instagram/internal/media-fetcher を直接 import することを禁止する",
-          filename: "/repo/webapp/app/api/epub/route.ts",
-          code: 'import { fetchMediaBinaries } from "@/lib/instagram/internal/media-fetcher";',
-          errors: [
-            {
-              message:
-                /must not import low-level infrastructure module "@\/lib\/instagram\/internal\/media-fetcher"/,
-            },
-          ],
-        },
-        {
-          name: "BFF Route Handler から instagram/internal/meta-api-client を直接 import することを禁止する",
-          filename: "/repo/webapp/app/api/instagram/media/route.ts",
-          code: 'import { requestMetaGraphApi } from "@/lib/instagram/internal/meta-api-client";',
-          errors: [
-            {
-              message:
-                /must not import low-level infrastructure module "@\/lib\/instagram\/internal\/meta-api-client"/,
-            },
-          ],
-        },
-        {
-          name: "BFF Route Handler から instagram/internal/graph-client を直接 import することを禁止する",
-          filename: "/repo/webapp/app/api/instagram/media/route.ts",
-          code: 'import { fetchGraphMedia } from "@/lib/instagram/internal/graph-client";',
-          errors: [
-            {
-              message:
-                /must not import low-level infrastructure module "@\/lib\/instagram\/internal\/graph-client"/,
-            },
-          ],
-        },
-        {
-          name: "BFF Route Handler から相対パスで internal/ 配下を import することも禁止する",
-          filename: "/repo/webapp/app/api/epub/route.ts",
-          code: 'import { buildEpub } from "../../../src/lib/epub/internal/epub-builder";',
-          errors: [
-            {
-              message:
-                /must not import low-level infrastructure module "\.\.\/\.\.\/\.\.\/src\/lib\/epub\/internal\/epub-builder"/,
-            },
-          ],
-        },
-      ],
-    },
-  );
-
-  ruleTester.run(
     "BFF Route Handler の catch 内生エラー JSON 禁止ルール (no-raw-error-json-in-api-route)",
     rules["no-raw-error-json-in-api-route"],
     {
@@ -627,6 +346,11 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
           code: 'export async function POST() { try { return NextResponse.json({ ok: true }); } catch (error) { return toApiErrorResponse(error, logger, "failed"); } }',
         },
         {
+          name: "Better Auth 管理下の /api/auth ルートは対象外とする",
+          filename: "/repo/webapp/app/api/auth/[...all]/route.ts",
+          code: 'export async function GET() { try { return null; } catch { return NextResponse.json({ error: "x" }, { status: 500 }); } }',
+        },
+        {
           name: "src/lib/http/error-response.ts 自体での NextResponse.json({ error }) は対象外とする",
           filename: "/repo/webapp/src/lib/http/error-response.ts",
           code: 'export function handle() { try { return null; } catch { return NextResponse.json({ error: "x" }, { status: 500 }); } }',
@@ -640,6 +364,435 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
           errors: [{ message: /must not hand-write `NextResponse\.json\(\{ error: \.\.\. \}\)`/ }],
         },
       ],
+    },
+  );
+});
+
+describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みルールのスモーク検証 (webapp/.oxlintrc.json)", () => {
+  /** 一時ファイル衝突を避けるためのテスト実行単位の一意トークン */
+  const runId = randomUUID().slice(0, 8);
+  /** 並行テスト (`bff-document.test.ts` の /api 走査等) に影響しない一時ルート配置ベース */
+  const smokeApiBase = `app/api/auth/__oxlint-smoke-${runId}`;
+  /** 将来の `src/lib/client/logger.ts` 追加等との整合検証に使う一時クライアントライブラリ */
+  const smokeClientLoggerPath = `src/lib/client/__oxlint-smoke-${runId}-logger.ts`;
+  const smokeClientLoggerImport = `@/lib/client/__oxlint-smoke-${runId}-logger`;
+
+  /** 意図的な違反コードとしてエラー検出を期待する代表フィクスチャ群 */
+  const violationFixtures: readonly SmokeFixture[] = [
+    {
+      label: "API Route からエイリアス経由で domain internal/ (epub/internal) を直接 import",
+      relativePath: `${smokeApiBase}-domain-internal/route.ts`,
+      content: [
+        "/** @file 一時スモーク検証用ルート。 */",
+        'import { buildEpub } from "@/lib/epub/internal/epub-builder";',
+        "export const ref = buildEpub;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "API Route から相対パス経由で domain internal/ (epub/internal) を直接 import",
+      relativePath: `${smokeApiBase}-rel-internal/route.ts`,
+      content: [
+        "/** @file 一時スモーク検証用ルート。 */",
+        'import { buildEpub } from "../../../../src/lib/epub/internal/epub-builder";',
+        "export const ref = buildEpub;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "API Route からドメイン横断内部基盤 (lib/internal/concurrency) を直接 import",
+      relativePath: `${smokeApiBase}-shared-internal/route.ts`,
+      content: [
+        "/** @file 一時スモーク検証用ルート。 */",
+        'import { mapWithConcurrency } from "@/lib/internal/concurrency";',
+        "export const ref = mapWithConcurrency;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "API Route から index.server.ts 公開境界をバイパスしてドメイン実装を直接 import",
+      relativePath: `${smokeApiBase}-bypass-barrel/route.ts`,
+      content: [
+        "/** @file 一時スモーク検証用ルート。 */",
+        'import { generateEpub } from "@/lib/epub/epub-generation-service";',
+        "export const ref = generateEpub;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "API Route から Node 標準モジュール (node:fs/promises) を直接 import",
+      relativePath: `${smokeApiBase}-node-fs/route.ts`,
+      content: [
+        "/** @file 一時スモーク検証用ルート。 */",
+        'import { mkdtemp } from "node:fs/promises";',
+        "export const ref = mkdtemp;",
+      ].join("\n"),
+      expectedErrorCodes: ["import(no-nodejs-modules)", "boundaries(dependencies)"],
+    },
+    {
+      label: "逆方向レイヤー依存: Atoms から Molecules を import",
+      relativePath: `src/components/atoms/__oxlint-smoke-${runId}-atom-to-mol.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用 Atom。 */",
+        'import { ModalDialog } from "@/components/molecules";',
+        "export const ref = ModalDialog;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "逆方向レイヤー依存: Atoms からドメイン型 (@/types/ui) を import",
+      relativePath: `src/components/atoms/__oxlint-smoke-${runId}-atom-to-types.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用 Atom。 */",
+        'import type { FeedPostItem } from "@/types/ui";',
+        "/** 検証用の型エイリアス。 */",
+        "export type Ref = FeedPostItem;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "逆方向レイヤー依存: Molecules から Features を import",
+      relativePath: `src/components/molecules/__oxlint-smoke-${runId}-mol-to-feat.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用 Molecule。 */",
+        'import { LoginCard } from "@/features/auth";',
+        "export const ref = LoginCard;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "逆方向レイヤー依存: Organisms から Features を import",
+      relativePath: `src/components/organisms/__oxlint-smoke-${runId}-org-to-feat.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用 Organism。 */",
+        'import { LoginCard } from "@/features/auth";',
+        "export const ref = LoginCard;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "逆方向レイヤー依存: src/lib から Components を import",
+      relativePath: `src/lib/format/__oxlint-smoke-${runId}-lib-to-comp.ts`,
+      content: [
+        "/** @file 一時スモーク検証用 lib モジュール。 */",
+        'import { ActionButton } from "@/components/atoms";',
+        "export const ref = ActionButton;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "別ドメインの internal/ への直接 import (auth -> epub/internal)",
+      relativePath: `src/lib/auth/__oxlint-smoke-${runId}-cross-domain-internal.ts`,
+      content: [
+        "/** @file 一時スモーク検証用 auth モジュール。 */",
+        'import { buildEpub } from "@/lib/epub/internal/epub-builder";',
+        "export const ref = buildEpub;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "許可対象外のドメイン間 internal 同士 import (instagram/internal -> epub/internal)",
+      relativePath: `src/lib/instagram/internal/__oxlint-smoke-${runId}-cross-internal.ts`,
+      content: [
+        "/** @file 一時スモーク検証用 instagram 内部モジュール。 */",
+        'import { buildEpub } from "@/lib/epub/internal/epub-builder";',
+        "export const ref = buildEpub;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "プロダクションコードから別要素のテストファイル (*.test.ts) の import",
+      relativePath: `src/lib/auth/__oxlint-smoke-${runId}-imports-test.ts`,
+      content: [
+        "/** @file 一時スモーク検証用モジュール。 */",
+        'import "../format/date.test";',
+        "export const ok = true;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "同一要素内のコロケーションテストファイル (*.test.ts) の import",
+      relativePath: `src/lib/format/__oxlint-smoke-${runId}-colocated-test.ts`,
+      content: [
+        "/** @file 一時スモーク検証用モジュール。 */",
+        'import "./date.test";',
+        "export const ok = true;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "循環依存の検知 (import/no-cycle)",
+      relativePath: `src/lib/format/__oxlint-smoke-${runId}-cycle-a.ts`,
+      content: [
+        "/** @file 循環依存スモーク検証 A。 */",
+        `import { b } from "./__oxlint-smoke-${runId}-cycle-b";`,
+        "export const a = b + 1;",
+      ].join("\n"),
+      expectedErrorCodes: ["import(no-cycle)"],
+    },
+    {
+      label: "循環依存の対向側ファイル検知 (import/no-cycle)",
+      relativePath: `src/lib/format/__oxlint-smoke-${runId}-cycle-b.ts`,
+      content: [
+        "/** @file 循環依存スモーク検証 B。 */",
+        `import { a } from "./__oxlint-smoke-${runId}-cycle-a";`,
+        "export const b = a + 1;",
+      ].join("\n"),
+      expectedErrorCodes: ["import(no-cycle)"],
+    },
+    {
+      label: "Cross-feature 依存: エイリアス経由で別 Feature を import",
+      relativePath: `src/features/feed/model/__oxlint-smoke-${runId}-cross-alias.ts`,
+      content: [
+        "/** @file 一時スモーク検証用 Feature モデル。 */",
+        'import { useAuthFlow } from "@/features/auth";',
+        "export const ref = useAuthFlow;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "Cross-feature 依存: 相対パス経由で別 Feature を import",
+      relativePath: `src/features/feed/ui/__oxlint-smoke-${runId}-cross-rel.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用 Feature UI。 */",
+        'import { LoginCard } from "../../auth/ui/LoginCard";',
+        "export const ref = LoginCard;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "Feature Public API バイパス: Pages から Feature 内部 ui/ を直接 import",
+      relativePath: `app/__oxlint-smoke-${runId}-deep-feature.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用ページ。 */",
+        'import { PostCard } from "@/features/feed/ui/PostCard";',
+        "export const ref = PostCard;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "純粋モデル (features/*/model/ 配下) での React ランタイム import",
+      relativePath: `src/features/feed/model/__oxlint-smoke-${runId}-pure-react.ts`,
+      content: [
+        "/** @file 一時スモーク検証用純粋モデル。 */",
+        'import { useState } from "react";',
+        "export const ref = useState;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "純粋モデル (features/*/model/ 配下) での React 型 import",
+      relativePath: `src/features/feed/model/__oxlint-smoke-${runId}-pure-react-type.ts`,
+      content: [
+        "/** @file 一時スモーク検証用純粋モデル。 */",
+        'import type { ReactNode } from "react";',
+        "/** 検証用の型エイリアス。 */",
+        "export type Ref = ReactNode;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "ネストした純粋モデル (features/*/model/sub/**) での React import",
+      relativePath: `src/features/feed/model/__oxlint-smoke-sub-${runId}/nested-pure.ts`,
+      content: [
+        "/** @file 一時スモーク検証用ネスト純粋モデル。 */",
+        'import { useState } from "react";',
+        "export const ref = useState;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "非フック名 (user*.ts) の純粋モデルでの React import（use[A-Z]* 誤分類防止）",
+      relativePath: `src/features/feed/model/user-oxlint-smoke-${runId}.ts`,
+      content: [
+        "/** @file 一時スモーク検証用の非フック純粋モデル。 */",
+        'import { useState } from "react";',
+        "export const ref = useState;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "純粋モデルから同一 Feature 内 ui/ コンポーネントへの逆方向 import",
+      relativePath: `src/features/feed/model/__oxlint-smoke-${runId}-pure-to-ui.ts`,
+      content: [
+        "/** @file 一時スモーク検証用純粋モデル。 */",
+        'import { PostCard } from "../ui/PostCard";',
+        "export const ref = PostCard;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "Atoms での React ランタイム import (useState)",
+      relativePath: `src/components/atoms/__oxlint-smoke-${runId}-atom-runtime-react.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用 Atom。 */",
+        'import { useState } from "react";',
+        "export const ref = useState;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "未分類ディレクトリの新規作成 (boundaries/no-unknown-files)",
+      relativePath: `src/__oxlint-smoke-unknown-${runId}/orphan.ts`,
+      content: [
+        "/** @file 一時スモーク検証用の未分類ファイル。 */",
+        "export const value = 1;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(no-unknown-files)"],
+    },
+    {
+      label: "解決不能なエイリアス import (unresolvableAlias: false によるサイレント素通り防止)",
+      relativePath: `${smokeApiBase}-unresolved/route.ts`,
+      content: [
+        "/** @file 一時スモーク検証用ルート。 */",
+        'import { missing } from "@/lib/nonexistent/ghost";',
+        "export const ref = missing;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(no-unknown-dependencies)", "boundaries(dependencies)"],
+    },
+    {
+      label: "src/lib/client からサーバー専用公開口 (index.server.ts) への不正依存",
+      relativePath: `src/lib/client/__oxlint-smoke-${runId}-client-to-server.ts`,
+      content: [
+        "/** @file 一時スモーク検証用クライアントモジュール。 */",
+        'import { generateFeedEpub } from "@/lib/epub/index.server";',
+        "export const ref = generateFeedEpub;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+  ];
+
+  /** 規約に準拠しておりエラー 0 件で通過することを期待する代表フィクスチャ群 */
+  const allowedFixtures: readonly SmokeFixture[] = [
+    {
+      label: "Atoms での import type { ReactNode } from 'react'",
+      relativePath: `src/components/atoms/__oxlint-smoke-${runId}-atom-type-react.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用 Atom。 */",
+        'import type { ReactNode } from "react";',
+        "/** 検証用の型エイリアス。 */",
+        "export type Ref = ReactNode;",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label: "Feature の use[A-Z]*.ts カスタムフックでの React と src/lib/client 参照",
+      relativePath: `src/features/feed/model/useOxlintSmoke${runId}.ts`,
+      content: [
+        "/** @file 一時スモーク検証用カスタムフック。 */",
+        'import { useState } from "react";',
+        `import { emitClientLog } from "${smokeClientLoggerImport}";`,
+        "/** 検証用のフック関数。 */",
+        "export function useOxlintSmoke() { emitClientLog(); return useState(0); }",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label: "API Route のテストファイル (*.test.ts) での node:fs/promises と internal/ import",
+      relativePath: `${smokeApiBase}-allowed-test/route.test.ts`,
+      content: [
+        'import { mkdtemp } from "node:fs/promises";',
+        'import { buildEpub } from "@/lib/epub/internal/epub-builder";',
+        "export const refs = { mkdtemp, buildEpub };",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label: "src/lib/client 配下の新規クライアントロガー（@logtape/logtape + env.ts 参照）",
+      relativePath: smokeClientLoggerPath,
+      content: [
+        "/** @file 一時スモーク検証用クライアントロガー。 */",
+        'import { getLogger } from "@logtape/logtape";',
+        'import { getClientEnv } from "@/lib/env";',
+        "/** 検証用のクライアントログ関数。 */",
+        "export function emitClientLog() { return { getLogger, getClientEnv }; }",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label: "Feature UI から src/lib/client 配下モジュールへの参照",
+      relativePath: `src/features/feed/ui/__oxlint-smoke-${runId}-uses-client-lib.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用 Feature UI。 */",
+        `import { emitClientLog } from "${smokeClientLoggerImport}";`,
+        "export const ref = emitClientLog;",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label: "Pages 層から src/lib/client 配下モジュールへの参照",
+      relativePath: `app/__oxlint-smoke-${runId}-page-uses-client-lib.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用ページ。 */",
+        `import { emitClientLog } from "${smokeClientLoggerImport}";`,
+        "export const ref = emitClientLog;",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+  ];
+
+  const allFixtures = [...violationFixtures, ...allowedFixtures];
+  let diagnosticsFromWebapp = new Map<string, OxlintDiagnostic[]>();
+  let diagnosticsFromRepoRoot = new Map<string, OxlintDiagnostic[]>();
+
+  beforeAll(async () => {
+    const createdPaths: string[] = [];
+    const createdDirs = new Set<string>();
+
+    try {
+      for (const fixture of allFixtures) {
+        const absolutePath = path.join(webappDir, fixture.relativePath);
+        const dirPath = path.dirname(absolutePath);
+        const topTempDir = fixture.relativePath.startsWith("app/api/auth/__oxlint-smoke")
+          ? path.join(webappDir, fixture.relativePath.split("/").slice(0, 4).join("/"))
+          : fixture.relativePath.startsWith("src/__oxlint-smoke-unknown-")
+            ? path.join(webappDir, fixture.relativePath.split("/").slice(0, 2).join("/"))
+            : fixture.relativePath.startsWith(`src/features/feed/model/__oxlint-smoke-sub-${runId}`)
+              ? path.join(webappDir, fixture.relativePath.split("/").slice(0, 5).join("/"))
+              : null;
+        if (topTempDir) {
+          createdDirs.add(topTempDir);
+        }
+        await mkdir(dirPath, { recursive: true });
+        createdPaths.push(absolutePath);
+        await writeFile(absolutePath, fixture.content, "utf8");
+      }
+
+      const webappTargetArgs = allFixtures.map((fixture) => fixture.relativePath);
+      const repoRootTargetArgs = allFixtures.map((fixture) => `webapp/${fixture.relativePath}`);
+
+      diagnosticsFromWebapp = await runOxlintCli(webappDir, [], webappTargetArgs);
+      diagnosticsFromRepoRoot = await runOxlintCli(
+        repoRootDir,
+        ["-c", "webapp/.oxlintrc.json"],
+        repoRootTargetArgs,
+      );
+    } finally {
+      await Promise.allSettled(createdPaths.map((filePath) => rm(filePath, { force: true })));
+      await Promise.allSettled(
+        [...createdDirs].map((dirPath) => rm(dirPath, { recursive: true, force: true })),
+      );
+    }
+  }, 30_000);
+
+  it.each(violationFixtures)(
+    "違反コード「$label」を webapp/ 実行とリポジトリルート実行の双方でエラー検出すること",
+    ({ relativePath, expectedErrorCodes }) => {
+      const webappCodes = (diagnosticsFromWebapp.get(relativePath) ?? []).map((d) => d.code);
+      const repoRootCodes = (diagnosticsFromRepoRoot.get(relativePath) ?? []).map((d) => d.code);
+
+      for (const expectedCode of expectedErrorCodes) {
+        expect(webappCodes).toContain(expectedCode);
+        expect(repoRootCodes).toContain(expectedCode);
+      }
+    },
+  );
+
+  it.each(allowedFixtures)(
+    "許容コード「$label」が webapp/ 実行とリポジトリルート実行の双方でエラー 0 件で通過すること",
+    ({ relativePath }) => {
+      expect(diagnosticsFromWebapp.get(relativePath) ?? []).toEqual([]);
+      expect(diagnosticsFromRepoRoot.get(relativePath) ?? []).toEqual([]);
     },
   );
 });

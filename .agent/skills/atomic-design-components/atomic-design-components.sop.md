@@ -93,13 +93,13 @@ pnpm lint
 pnpm format:check
 
 # 4. TypeScript 型チェック
-pnpm --filter instagram-feed-epublisher-webapp exec tsc --noEmit
+pnpm typecheck
 ```
 
 #### セルフレビューチェックリスト
 
-- [ ] Atom にビジネスロジックやドメイン全体の型を直接渡していないか？
+- [ ] Atom にビジネスロジックやドメイン全体の型・ランタイム React 依存を持ち込んでいないか？（React はトップレベル `import type` のみ許可）
 - [ ] ボタン・チップ等の操作要素に 44px（`min-h-[44px]`）のタップ領域が確保されているか？
 - [ ] `aria-pressed`, `role="status"`, `role="alert"` などの WAI-ARIA 属性が適切に設定されているか？
-- [ ] 各ディレクトリの `index.ts` から公開されているか？
+- [ ] 各ディレクトリの `index.ts` から公開され、`pnpm lint` がエラー 0 件で通るか？
 - [ ] 既存の E2E ロケータ（Playwright POM）に破壊的変更を与えていないか？

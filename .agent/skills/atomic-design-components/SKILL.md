@@ -44,7 +44,7 @@ flowchart TD
      - **Atom 側の責務**: 最小タップ領域（`min-h-[44px]` / `min-w-[44px]`）、フォーカス表示（`focus-visible:outline-none focus-visible:ring-2`）、必須の WAI-ARIA 属性（例: `IconButton` における `aria-label` の型レベル必須化）、基本レイアウト・カーソル・無効化状態の統一。
      - **呼び出し側の責務**: 親コンテナ内での位置調整用マージン・絶対配置（`-mr-1.5`, `absolute top-3 right-3` 等）、およびコンテキストに応じたカラーバリアントや幅指定。
    - **制約**:
-     - **ドメイン知識を持たない（MUST）**: 特定のビジネスモデル（`FeedPostItem` や `EpubCustomSettings` など）に依存した Props を受け取らないこと。汎用的なプリミティブ型（`string`, `number`, `boolean`, コールバック関数等）のみを受け取る。
+     - **ドメイン知識を持たない（MUST）**: 特定のビジネスモデル（`FeedPostItem` や `EpubCustomSettings` など）に依存した Props を受け取らないこと。汎用的なプリミティブ型（`string`, `number`, `boolean`, コールバック関数等）のみを受け取る。React からの import はトップレベル `import type` による型参照のみ許可される（ランタイム React 依存は `pnpm lint` で禁止）。
      - **セマンティクスとアクセシビリティの完結（MUST）**: `aria-pressed`, `role="status"`, `role="checkbox"` 等の WAI-ARIA 属性を適切にカプセル化する。
      - **タップ領域（MUST）**: モバイル操作を前提とし、インタラクティブ要素は最低 44px（`min-h-[44px]`）のタップ領域を確保する。
 
@@ -147,4 +147,4 @@ pnpm typecheck
   - [ ] **全層共通のモジュール境界チェック**: 上位層（Pages / Features / Organisms 等）が下位層（Features / Organisms / Molecules / Atoms）から UI や `use*` 以外の純粋関数・ヘルパーを import している場合、それは本当にモジュール間の橋渡し（または共通型・定数）か？特定コンポーネント／特定 Feature 内で完結する内部詳細（表示文言整形・表示条件判定・イベント制御等）が漏れているなら下位側へ閉じ込め、逆にルールを守るためだけに中身のない薄いラッパーや state を持たない偽 `use*` フックを量産していないか？
   - [ ] すべての実装ファイル先頭に役割・振る舞いを具体的に示す `@file`、および全 `function` / `interface` / `type`（非公開のものを含む）に簡潔な TSDoc / JSDoc が記載され、`(Atom)` / `(Molecule)` や自明なテスト表記などの冗長コメントが紛れ込んでいないか？
   - [ ] 既存の E2E ロケータ（Playwright POM）やアクセシビリティ制御（`inert`・フォーカス誘導等）に破壊的変更を与えていないか？
-  - [ ] 機械判定できる構造制約（逆方向依存・Public API バイパス・Cross-import・循環依存・純粋 `model/` の React 依存等）は `pnpm lint`（Oxlint）で担保し、セルフレビューでは上記の文脈・設計判断に集中できているか？
+  - [ ] 機械判定できる構造・境界制約は `pnpm lint` で担保し、セルフレビューでは上記の文脈・設計判断に集中できているか？

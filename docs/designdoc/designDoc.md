@@ -284,7 +284,7 @@
    - `webapp/app/api/**/route.ts`（Better Auth 管理下の `/api/auth/[...all]` を除く）は入力パース・認証・配線済みユースケース呼出・HTTP 応答変換のみを担い、ドメインへの呼び出しは `index.server.ts`（先頭に `import "server-only";` を付与）経由に統一する。
    - 低レベル実装・外部通信クライアント・EPUB 組版内部モジュール・汎用並列制御は `internal/` サブディレクトリ（`src/lib/internal/`, `src/lib/epub/internal/`, `src/lib/instagram/internal/`）へ分離し、クライアント共用スキーマ・純粋関数は `index.ts` から明示的名前付きエクスポートで公開する。
    - データ取得元など用途別に差し替わる外部依存を持つサービスは、引数渡し DI（`fn(payload, deps)`）で疎結合化し、具象依存の配線は `webapp/src/lib/<domain>/composition.ts`（Composition Root）へ集約する（例: `webapp/src/lib/epub/composition.ts` の `generateFeedEpub` / `generateDemoEpub`）。
-   - Oxlint カスタムルール（`architecture/no-low-level-io-in-api-route`, `architecture/no-raw-error-json-in-api-route`, `architecture/no-wildcard-reexport`）により、`internal/` や低レベル I/O の直接 import、`catch` 内での生エラー JSON 構築、およびバレルでの `export *` を静的に禁止する。また Client Component へのサーバー実装誤混入は `import "server-only"` により `pnpm build` と Vitest `medium` ブラウザテストで検知する。
+   - アーキテクチャ境界・循環依存・Node 標準モジュール制限・AST 規約は Oxlint（組み込みルール・境界プラグイン・最小限のカスタム AST ルール）および実 CLI スモークテストで機械強制する（詳細設定は `webapp/.oxlintrc.json` を参照）。Client Component へのサーバー実装誤混入は `import "server-only"` により `pnpm build` と Vitest `medium` ブラウザテストで検知する。
 2. **Zod v4（`.meta()`）単一ソース化と厳格バリデーション**:
    - クエリ・リクエストボディ・レスポンスおよび共通エラー（`BffErrorResponse`）を Zod v4 スキーマから単一ソース化し、不正クエリ（範囲外・小数・日付逆転等）は HTTP `400` として厳格に拒否する。`/api/epub` と `/api/epub/demo` も共通の `EpubRequestBodySchema` へ統一し、デモ時はサーバー側正本から選択抽出する。
    - 書籍タイトル必須チェック（`validateEpubTitle`）や絞り込み期間チェック（`validateFeedFilter`）はクライアント UI と同一 Zod スキーマを `index.ts` 経由で共有する。
