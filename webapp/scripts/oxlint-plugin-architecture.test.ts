@@ -23,6 +23,8 @@ const oxlintBinPath = path.join(
   process.platform === "win32" ? "oxlint.cmd" : "oxlint",
 );
 
+/** RuleTester の動的スイート名を Vitest の describe へ委譲するためのエイリアス */
+const registerSuite = describe;
 RuleTester.describe = ((text: string, fn: () => void) => {
   const label =
     text === "valid"
@@ -30,7 +32,7 @@ RuleTester.describe = ((text: string, fn: () => void) => {
       : text === "invalid"
         ? "異常系（違反として検出されるコード）"
         : text;
-  return describe(label, fn);
+  return registerSuite(label, fn);
 }) as typeof RuleTester.describe;
 RuleTester.it = it;
 
@@ -660,6 +662,94 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       ].join("\n"),
       expectedErrorCodes: ["boundaries(dependencies)"],
     },
+    {
+      label: "App Router ページ (app/**/page.tsx) での process.env 直接参照 (node/no-process-env)",
+      relativePath: `app/__oxlint-smoke-${runId}-process-env/page.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用ページ。 */",
+        "export const value = process.env.FOO;",
+      ].join("\n"),
+      expectedErrorCodes: ["node(no-process-env)"],
+    },
+    {
+      label: "API Route (app/api/**) での process.env 直接参照 (node/no-process-env)",
+      relativePath: `${smokeApiBase}-process-env/route.ts`,
+      content: [
+        "/** @file 一時スモーク検証用ルート。 */",
+        "export const value = process.env.FOO;",
+      ].join("\n"),
+      expectedErrorCodes: ["node(no-process-env)"],
+    },
+    {
+      label: "src/lib/env.ts 以外の src/ モジュールでの process.env 直接参照 (node/no-process-env)",
+      relativePath: `src/lib/format/__oxlint-smoke-${runId}-process-env.ts`,
+      content: [
+        "/** @file 一時スモーク検証用モジュール。 */",
+        "export const value = process.env.FOO;",
+      ].join("\n"),
+      expectedErrorCodes: ["node(no-process-env)"],
+    },
+    {
+      label: "App Router ルート直下 (app/*.tsx) からの fetch 直接呼び出し (no-restricted-globals)",
+      relativePath: `app/__oxlint-smoke-${runId}-root-fetch.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用ルート直下ページ。 */",
+        "/** 検証用の直接 fetch 呼び出し。 */",
+        'export async function load() { return fetch("/api/instagram/media"); }',
+      ].join("\n"),
+      expectedErrorCodes: ["eslint(no-restricted-globals)"],
+    },
+    {
+      label:
+        "App Router ページ (app/**/page.tsx) からの fetch 直接呼び出し (no-restricted-globals)",
+      relativePath: `app/__oxlint-smoke-${runId}-direct-fetch/page.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用ページ。 */",
+        "/** 検証用の直接 fetch 呼び出し。 */",
+        'export async function load() { return fetch("/api/instagram/media"); }',
+      ].join("\n"),
+      expectedErrorCodes: ["eslint(no-restricted-globals)"],
+    },
+    {
+      label: "Components 層 (src/components/**) からの fetch 直接呼び出し (no-restricted-globals)",
+      relativePath: `src/components/organisms/__oxlint-smoke-${runId}-direct-fetch.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用 Organism。 */",
+        "/** 検証用の直接 fetch 呼び出し。 */",
+        'export async function load() { return fetch("/api/instagram/media"); }',
+      ].join("\n"),
+      expectedErrorCodes: ["eslint(no-restricted-globals)"],
+    },
+    {
+      label: "Features 層 (src/features/**) からの fetch 直接呼び出し (no-restricted-globals)",
+      relativePath: `src/features/feed/ui/__oxlint-smoke-${runId}-direct-fetch.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用 Feature UI。 */",
+        "/** 検証用の直接 fetch 呼び出し。 */",
+        'export async function load() { return fetch("/api/instagram/media"); }',
+      ].join("\n"),
+      expectedErrorCodes: ["eslint(no-restricted-globals)"],
+    },
+    {
+      label: "Features フックでの window.fetch 経由呼び出し (no-restricted-globals)",
+      relativePath: `src/features/feed/model/useOxlintSmokeWindowFetch${runId}.ts`,
+      content: [
+        "/** @file 一時スモーク検証用フック。 */",
+        "/** 検証用の window.fetch 呼び出し。 */",
+        'export async function useOxlintSmokeWindowFetch() { return window.fetch("/api/instagram/media"); }',
+      ].join("\n"),
+      expectedErrorCodes: ["eslint(no-restricted-globals)"],
+    },
+    {
+      label: "Features フックでの globalThis.fetch 経由呼び出し (no-restricted-globals)",
+      relativePath: `src/features/feed/model/useOxlintSmokeGlobalFetch${runId}.ts`,
+      content: [
+        "/** @file 一時スモーク検証用フック。 */",
+        "/** 検証用の globalThis.fetch 呼び出し。 */",
+        'export async function useOxlintSmokeGlobalFetch() { return globalThis.fetch("/api/instagram/media"); }',
+      ].join("\n"),
+      expectedErrorCodes: ["eslint(no-restricted-globals)"],
+    },
   ];
 
   /** 規約に準拠しておりエラー 0 件で通過することを期待する代表フィクスチャ群 */
@@ -729,7 +819,77 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       ].join("\n"),
       expectedErrorCodes: [],
     },
+    {
+      label: "テストファイル (*.test.ts) での process.env 参照",
+      relativePath: `src/lib/format/__oxlint-smoke-${runId}-env.test.ts`,
+      content: "export const envVal = process.env.NODE_ENV;",
+      expectedErrorCodes: [],
+    },
+    {
+      label: "クライアント API ラッパー (src/lib/client/**) での fetch 呼び出し",
+      relativePath: `src/lib/client/__oxlint-smoke-${runId}-fetch-client.ts`,
+      content: [
+        "/** @file 一時スモーク検証用クライアント API ラッパー。 */",
+        "/** 検証用の API 呼び出し関数。 */",
+        'export async function fetchMedia() { return fetch("/api/instagram/media"); }',
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label: "API Route (app/api/**) での fetch 呼び出し",
+      relativePath: `${smokeApiBase}-fetch/route.ts`,
+      content: [
+        "/** @file 一時スモーク検証用ルート。 */",
+        "/** 検証用のルートハンドラ。 */",
+        'export async function GET() { return fetch("https://example.com"); }',
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label: "サーバー内部ライブラリ (src/lib/**) での fetch 呼び出し",
+      relativePath: `src/lib/instagram/internal/__oxlint-smoke-${runId}-fetch.ts`,
+      content: [
+        "/** @file 一時スモーク検証用内部通信クライアント。 */",
+        "/** 検証用の外部通信関数。 */",
+        'export async function callUpstream() { return fetch("https://example.com"); }',
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label: "Feature UI 単体テスト (*.test.tsx) での fetch と process.env 参照",
+      relativePath: `src/features/feed/ui/__oxlint-smoke-${runId}-ui.test.tsx`,
+      content: [
+        'export async function runTest() { return fetch("/api/instagram/media"); }',
+        "export const envVal = process.env.NODE_ENV;",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label: "Components ブラウザテスト (*.browser.test.tsx) での fetch と process.env 参照",
+      relativePath: `src/components/organisms/__oxlint-smoke-${runId}-ui.browser.test.tsx`,
+      content: [
+        'export async function runBrowserTest() { return fetch("/api/instagram/media"); }',
+        "export const envVal = process.env.NODE_ENV;",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
   ];
+
+  /** 既存リポジトリファイルのうち規約上の例外としてエラー 0 件で通過すべき対象（一時作成・削除対象外） */
+  const existingAllowedTargets = [
+    {
+      label: "環境変数アクセサ正本 (src/lib/env.ts) での process.env 参照",
+      relativePath: "src/lib/env.ts",
+    },
+    {
+      label: "Next.js 設定ファイル (next.config.mjs) での process.env 参照",
+      relativePath: "next.config.mjs",
+    },
+    {
+      label: "開発スクリプト (scripts/dev-https.mjs) での process.env 参照",
+      relativePath: "scripts/dev-https.mjs",
+    },
+  ] as const;
 
   const allFixtures = [...violationFixtures, ...allowedFixtures];
   let diagnosticsFromWebapp = new Map<string, OxlintDiagnostic[]>();
@@ -743,13 +903,20 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       for (const fixture of allFixtures) {
         const absolutePath = path.join(webappDir, fixture.relativePath);
         const dirPath = path.dirname(absolutePath);
+        const segments = fixture.relativePath.split("/");
         const topTempDir = fixture.relativePath.startsWith("app/api/auth/__oxlint-smoke")
-          ? path.join(webappDir, fixture.relativePath.split("/").slice(0, 4).join("/"))
-          : fixture.relativePath.startsWith("src/__oxlint-smoke-unknown-")
-            ? path.join(webappDir, fixture.relativePath.split("/").slice(0, 2).join("/"))
-            : fixture.relativePath.startsWith(`src/features/feed/model/__oxlint-smoke-sub-${runId}`)
-              ? path.join(webappDir, fixture.relativePath.split("/").slice(0, 5).join("/"))
-              : null;
+          ? path.join(webappDir, segments.slice(0, 4).join("/"))
+          : segments[0] === "app" &&
+              segments.length > 2 &&
+              segments[1].startsWith("__oxlint-smoke-")
+            ? path.join(webappDir, segments.slice(0, 2).join("/"))
+            : fixture.relativePath.startsWith("src/__oxlint-smoke-unknown-")
+              ? path.join(webappDir, segments.slice(0, 2).join("/"))
+              : fixture.relativePath.startsWith(
+                    `src/features/feed/model/__oxlint-smoke-sub-${runId}`,
+                  )
+                ? path.join(webappDir, segments.slice(0, 5).join("/"))
+                : null;
         if (topTempDir) {
           createdDirs.add(topTempDir);
         }
@@ -758,10 +925,13 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
         await writeFile(absolutePath, fixture.content, "utf8");
       }
 
-      const webappTargetArgs = allFixtures.map((fixture) => fixture.relativePath);
-      const repoRootTargetArgs = allFixtures.map((fixture) => `webapp/${fixture.relativePath}`);
+      const targetRelativePaths = [
+        ...allFixtures.map((fixture) => fixture.relativePath),
+        ...existingAllowedTargets.map((target) => target.relativePath),
+      ];
+      const repoRootTargetArgs = targetRelativePaths.map((relPath) => `webapp/${relPath}`);
 
-      diagnosticsFromWebapp = await runOxlintCli(webappDir, [], webappTargetArgs);
+      diagnosticsFromWebapp = await runOxlintCli(webappDir, [], targetRelativePaths);
       diagnosticsFromRepoRoot = await runOxlintCli(
         repoRootDir,
         ["-c", "webapp/.oxlintrc.json"],
@@ -788,7 +958,7 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
     },
   );
 
-  it.each(allowedFixtures)(
+  it.each([...allowedFixtures, ...existingAllowedTargets])(
     "許容コード「$label」が webapp/ 実行とリポジトリルート実行の双方でエラー 0 件で通過すること",
     ({ relativePath }) => {
       expect(diagnosticsFromWebapp.get(relativePath) ?? []).toEqual([]);

@@ -284,16 +284,16 @@
    - `webapp/app/api/**/route.ts`（Better Auth 管理下の `/api/auth/[...all]` を除く）は入力パース・認証・配線済みユースケース呼出・HTTP 応答変換のみを担い、ドメインへの呼び出しは `index.server.ts`（先頭に `import "server-only";` を付与）経由に統一する。
    - 低レベル実装・外部通信クライアント・EPUB 組版内部モジュール・汎用並列制御は `internal/` サブディレクトリ（`src/lib/internal/`, `src/lib/epub/internal/`, `src/lib/instagram/internal/`）へ分離し、クライアント共用スキーマ・純粋関数は `index.ts` から明示的名前付きエクスポートで公開する。
    - データ取得元など用途別に差し替わる外部依存を持つサービスは、引数渡し DI（`fn(payload, deps)`）で疎結合化し、具象依存の配線は `webapp/src/lib/<domain>/composition.ts`（Composition Root）へ集約する（例: `webapp/src/lib/epub/composition.ts` の `generateFeedEpub` / `generateDemoEpub`）。
-   - アーキテクチャ境界・循環依存・Node 標準モジュール制限・AST 規約は Oxlint（組み込みルール・境界プラグイン・最小限のカスタム AST ルール）および実 CLI スモークテストで機械強制する（詳細設定は `webapp/.oxlintrc.json` を参照）。Client Component へのサーバー実装誤混入は `import "server-only"` により `pnpm build` と Vitest `medium` ブラウザテストで検知する。
+   - アーキテクチャ境界・循環依存・Node 標準モジュール制限・`process.env` 直参照禁止・UI からの `fetch` 直呼び出し禁止・AST 規約・テスト品質および表記規約（日本語タイトル・一時採番禁止・`node:fs/promises` モック禁止）は Oxlint および実 CLI スモークテストで機械強制する（詳細設定は `webapp/.oxlintrc.json` を参照）。Client Component へのサーバー実装誤混入は `import "server-only"` により `pnpm build` と Vitest `medium` ブラウザテストで検知する。
 2. **Zod v4（`.meta()`）単一ソース化と厳格バリデーション**:
    - クエリ・リクエストボディ・レスポンスおよび共通エラー（`BffErrorResponse`）を Zod v4 スキーマから単一ソース化し、不正クエリ（範囲外・小数・日付逆転等）は HTTP `400` として厳格に拒否する。`/api/epub` と `/api/epub/demo` も共通の `EpubRequestBodySchema` へ統一し、デモ時はサーバー側正本から選択抽出する。
    - 書籍タイトル必須チェック（`validateEpubTitle`）や絞り込み期間チェック（`validateFeedFilter`）はクライアント UI と同一 Zod スキーマを `index.ts` 経由で共有する。
 3. **共通 HTTP エラーマッピングと非公開 OpenAPI 3.1 生成**:
    - `@/lib/http/index.server`（`toApiErrorResponse`）と `@/lib/http`（`ApiValidationError` / `ApiUnauthorizedError` / `ApiErrorResponseSchema`）により、全 BFF ルートのステータスコードを `400` / `401` / `InstagramGraphApiError.recommendedHttpStatus` / `500` に統一する。
-   - `webapp/scripts/openapi/bff-document.ts` に全 5 BFF エンドポイントを統合し（スキーマはクライアント共用 `index.ts` から参照）、`bff-document.test.ts` の自動ルート網羅テストと `pnpm lint:openapi`（Redocly CLI）で仕様の健全性を常時検証する（`/api/openapi.json` は非公開方針を維持）。
+   - `webapp/scripts/openapi/bff-document.ts` に全 5 BFF エンドポイントを統合し（スキーマはクライアント共用 `index.ts` から参照）、`bff-document.test.ts` の自動ルート網羅・`/api/openapi*` 非公開テストと `pnpm lint:openapi`（Redocly CLI）で仕様の健全性および非公開方針（ADR-0002）を常時検証する。
 4. **ドメイン別クライアント API ラッパー・構造化ロギングと遅延評価型環境変数検証**:
-   - `webapp/src/lib/client/`（`api-client.ts`, `epub.ts`, `instagram.ts`, `user.ts`, `logger.ts`）にドメイン別の API 呼び出し・エラー詳細抽出・Zod ランタイムレスポンス検証およびブラウザ向け構造化ロガーを集約する。
-   - `webapp/src/lib/env.ts` に遅延評価型 Zod v4 アクセサを集約し、ビルドやテストを阻害せずに URL・`LOG_LEVEL`（`silent` 対応）・`NEXT_PUBLIC_LOG_LEVEL` 等の環境変数を実行時検証する。
+   - `webapp/src/lib/client/`（`api-client.ts`, `epub.ts`, `instagram.ts`, `user.ts`, `logger.ts`）にドメイン別の API 呼び出し・エラー詳細抽出・Zod ランタイムレスポンス検証およびブラウザ向け構造化ロガーを集約する（フロントエンド層からの `fetch` 直呼び出しは `pnpm lint` で禁止）。
+   - `webapp/src/lib/env.ts` に遅延評価型 Zod v4 アクセサを集約し、ビルドやテストを阻害せずに URL・`LOG_LEVEL`（`silent` 対応）・`NEXT_PUBLIC_LOG_LEVEL` 等の環境変数を実行時検証する（`src/lib/env.ts` 以外のアプリコードでの `process.env` 直参照は `pnpm lint` で禁止）。
    - `webapp/.oxlintrc.json` の `eslint/no-console: "error"` により `app/**`・`src/**` の `console.*` 直書きを禁止し、サーバーは `@/lib/logger`（LogTape + Winston、本番 Cloud Logging 1 行 JSON、`import "server-only"`）、クライアントは `@/lib/client/logger`（LogTape + `getConsoleSink`）へ統一する。
 
 ---

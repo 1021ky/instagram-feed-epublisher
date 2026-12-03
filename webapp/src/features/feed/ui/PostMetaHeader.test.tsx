@@ -28,12 +28,8 @@ describe("投稿メタヘッダー (PostMetaHeader)", () => {
 
       expect(html).toContain('dateTime="2026-09-20T10:30:00Z"');
       expect(html).toContain("2026/09/20 19:30");
-      if (shouldContainLink) {
-        expect(html).toContain("https://instagram.com/p/sample123");
-        expect(html).toContain("表示");
-      } else {
-        expect(html).not.toContain("表示");
-      }
+      expect(html.includes("https://instagram.com/p/sample123")).toBe(shouldContainLink);
+      expect(html.includes("表示")).toBe(shouldContainLink);
     },
   );
 });

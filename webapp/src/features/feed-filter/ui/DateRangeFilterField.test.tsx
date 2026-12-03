@@ -56,10 +56,8 @@ describe("期間指定フィールド (DateRangeFilterField)", () => {
       expect(html).toContain("終了日");
       expect(html.match(/aria-pressed="true"/g) ?? []).toHaveLength(expectedPressedCount);
       expect(html).not.toContain('disabled=""');
-      if (isDemoMode) {
-        expect(html).toMatch(/readonly/i);
-        expect(html).toContain("cursor-not-allowed");
-      }
+      expect(/readonly/i.test(html)).toBe(isDemoMode);
+      expect(html.includes("cursor-not-allowed")).toBe(isDemoMode);
     },
   );
 

@@ -152,30 +152,24 @@ describe("フィード絞り込みステップ描画 (FeedFilterStep)", () => {
       expectLoadingText: false,
       expectChipGroup: true,
     },
-  ])("$label", ({ hashtagSuggestions, isLoadingHashtags, expectLoadingText, expectChipGroup }) => {
-    const html = renderToStaticMarkup(
-      <FeedFilterStep
-        filter={defaultFilter}
-        onFilterChange={vi.fn()}
-        onSubmit={vi.fn()}
-        isCollapsed={false}
-        hashtagSuggestions={hashtagSuggestions}
-        isLoadingHashtags={isLoadingHashtags}
-      />,
-    );
+  ])(
+    "ハッシュタグ候補領域の表示切替: $label",
+    ({ hashtagSuggestions, isLoadingHashtags, expectLoadingText, expectChipGroup }) => {
+      const html = renderToStaticMarkup(
+        <FeedFilterStep
+          filter={defaultFilter}
+          onFilterChange={vi.fn()}
+          onSubmit={vi.fn()}
+          isCollapsed={false}
+          hashtagSuggestions={hashtagSuggestions}
+          isLoadingHashtags={isLoadingHashtags}
+        />,
+      );
 
-    if (expectLoadingText) {
-      expect(html).toContain("よく使うハッシュタグを集計中...");
-    } else {
-      expect(html).not.toContain("よく使うハッシュタグを集計中...");
-    }
-
-    if (expectChipGroup) {
-      expect(html).toContain("よく使うタグから選択:");
-    } else {
-      expect(html).not.toContain("よく使うタグから選択:");
-    }
-  });
+      expect(html.includes("よく使うハッシュタグを集計中...")).toBe(expectLoadingText);
+      expect(html.includes("よく使うタグから選択:")).toBe(expectChipGroup);
+    },
+  );
 
   it("開始日が終了日より後の場合に共通バリデーションエラーを表示し送信ボタンを無効化すること", () => {
     const html = renderToStaticMarkup(
