@@ -26,13 +26,13 @@
 ### 3. OpenAPI 3.1 登録と外部仕様との棲み分け
 
 - 全 BFF エンドポイント（`/api/auth/[...all]` 除く）を `webapp/scripts/openapi/bff-document.ts` に登録し、スキーマはクライアント共用公開口（`@/lib/<domain>`）のみから import すること（MUST）。
-- `/api/openapi.json` 等の仕様書配信エンドポイントは公開しないこと（MUST NOT）。
+- `/api/openapi.json` 等の仕様書配信エンドポイントは公開しないこと（MUST NOT — `pnpm test:small` で機械検証）。
 - `docs/openapi/instagram-graph-api.openapi.yaml` は外部 Meta API 専用に保つこと（MUST）。
 
 ### 4. クライアント API ラッパーと環境変数検証
 
-- BFF 呼び出しは `webapp/src/lib/client/` へ集約し、`api-client.ts` の共通エラー解析と Zod ランタイムレスポンス検証を適用すること（MUST）。
-- 環境変数参照は `webapp/src/lib/env.ts` の遅延評価型 Zod v4 アクセサを経由すること（MUST）。
+- フロントエンド層からの `fetch` 直接呼び出しを禁止し（MUST NOT — `pnpm lint` で機械検証）、BFF 呼び出しは `webapp/src/lib/client/` へ集約して `api-client.ts` の共通エラー解析と Zod ランタイムレスポンス検証を適用すること（MUST）。
+- `src/lib/env.ts` 以外のアプリケーションコードでの `process.env` 直接参照を禁止し（MUST NOT — `pnpm lint` で機械検証）、環境変数参照は `webapp/src/lib/env.ts` の遅延評価型 Zod v4 アクセサを経由すること（MUST）。
 
 ### 5. 品質ゲート実行
 

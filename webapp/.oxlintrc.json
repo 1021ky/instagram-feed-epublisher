@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "ignorePatterns": ["next-env.d.ts"],
-  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node"],
   "settings": {
     "import/resolver": {
       "typescript": {
@@ -513,6 +513,48 @@
       ],
       "rules": {
         "eslint/no-console": "off"
+      }
+    },
+    {
+      "files": [
+        "app/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "excludeFiles": [
+        "src/lib/env.ts",
+        "**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.browser.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.spec.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "rules": {
+        "node/no-process-env": "error"
+      }
+    },
+    {
+      "files": [
+        "app/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/components/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/features/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "excludeFiles": [
+        "app/api/**",
+        "**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.browser.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.spec.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "checkGlobalObject": true,
+            "globals": [
+              {
+                "name": "fetch",
+                "message": "Direct `fetch` calls are forbidden in frontend UI/feature layers. Use API client wrappers under `src/lib/client/` instead."
+              }
+            ]
+          }
+        ]
       }
     },
     {
