@@ -6,8 +6,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import * as React from "react";
 import { parseHTML } from "linkedom";
-import { renderJsxToStaticMarkup } from "@/lib/epub/jsx-renderer";
 import { getLogger } from "@/lib/logger";
+import { renderJsxToStaticMarkup } from "./jsx-renderer";
 
 const logger = getLogger("epub.template-renderer");
 
@@ -37,6 +37,9 @@ export interface RenderChapterHtmlInput {
   postUrl: string;
 }
 
+/**
+ * EPUB レイアウト CSS を格納する `book_layout` ディレクトリの配置パスを解決する。
+ */
 function getLayoutDir(): string {
   const candidates = [
     path.resolve(process.cwd(), "book_layout"),

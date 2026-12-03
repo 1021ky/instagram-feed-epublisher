@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiUnauthorizedError, ApiValidationError } from "@/lib/http/errors";
-import { resolveApiErrorStatus, toApiErrorResponse } from "@/lib/http/error-response";
-import { InstagramGraphApiError } from "@/lib/instagram/meta-api-client";
+import { InstagramGraphApiError } from "@/lib/instagram/index.server";
+import { resolveApiErrorStatus, toApiErrorResponse } from "./error-response";
+import { ApiUnauthorizedError, ApiValidationError } from "./errors";
 
 describe("共通 HTTP エラーマッピング (resolveApiErrorStatus / toApiErrorResponse)", () => {
   it.each([

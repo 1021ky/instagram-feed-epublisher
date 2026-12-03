@@ -2,21 +2,19 @@
  * @file Instagram フィード・ハッシュタグ候補取得向けクライアント API ラッパー。
  */
 import {
+  type FeedFilter,
+  type HashtagSuggestion,
+  InstagramHashtagsResponseSchema,
+  type InstagramMedia,
+  type InstagramMediaChild,
+  InstagramMediaResponseSchema,
+  type InstagramMediaType,
+} from "@/lib/instagram";
+import {
   extractApiErrorDetail,
   formatApiErrorMessage,
   parseValidatedJsonResponse,
-} from "@/lib/client/api-client";
-import {
-  InstagramHashtagsResponseSchema,
-  InstagramMediaResponseSchema,
-} from "@/lib/instagram/instagram-api.schema";
-import type {
-  FeedFilter,
-  HashtagSuggestion,
-  InstagramMedia,
-  InstagramMediaChild,
-  InstagramMediaType,
-} from "@/lib/instagram/types";
+} from "./api-client";
 
 export type {
   FeedFilter,

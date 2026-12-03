@@ -4,8 +4,8 @@
 import { defaultAllowedAttributes, EPub } from "@lesjoursfr/html-to-epub";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import type { EpubBuildMaterials } from "@/lib/epub/types";
 import { getLogger } from "@/lib/logger";
+import type { EpubBuildMaterials } from "../types";
 
 const logger = getLogger("epub.builder");
 

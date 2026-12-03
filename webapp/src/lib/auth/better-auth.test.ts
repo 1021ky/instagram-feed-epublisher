@@ -1,5 +1,5 @@
 /**
- * @file Unit tests for Instagram OAuth endpoint URL resolution (`auth.ts`).
+ * @file Unit tests for Instagram OAuth endpoint URL resolution (`better-auth.ts`).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -9,7 +9,7 @@ import {
   exchangeInstagramToken,
   getInstagramUserInfo,
   resolveInstagramOAuthUrls,
-} from "./auth";
+} from "./better-auth";
 
 const originalAuthorizeEnv = process.env.INSTAGRAM_OAUTH_AUTHORIZE_URL;
 const originalTokenEnv = process.env.INSTAGRAM_OAUTH_TOKEN_URL;

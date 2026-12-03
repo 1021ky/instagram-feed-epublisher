@@ -1,8 +1,8 @@
 /**
  * @file EPUB 生成 API 向けクライアントラッパー。
  */
-import { extractApiErrorDetail, formatApiErrorMessage } from "@/lib/client/api-client";
-import type { EpubRequestBody } from "@/lib/epub/epub-request.schema";
+import type { EpubRequestBody } from "@/lib/epub";
+import { extractApiErrorDetail, formatApiErrorMessage } from "./api-client";
 
 export type { EpubRequestBody };
 

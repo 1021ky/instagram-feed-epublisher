@@ -4,7 +4,7 @@
  * 直近投稿のキャプションから日本語・英数字・アンダースコア・絵文字を含むハッシュタグを抽出し、
  * 1投稿内の重複排除・正規化・出現投稿数順ソートを行います。
  */
-import type { HashtagSuggestion, InstagramMedia } from "@/lib/instagram/types";
+import type { HashtagSuggestion, InstagramMedia } from "./types";
 
 /** ハッシュタグ候補返却件数のデフォルト上限 */
 export const DEFAULT_HASHTAG_LIMIT = 20;
@@ -26,6 +26,9 @@ const HASHTAG_PATTERN =
 /** アンダースコアのみで構成された無効トークン判定用 */
 const ONLY_UNDERSCORES_PATTERN = /^_+$/;
 
+/**
+ * ハッシュタグ抽出・集計時のオプション設定。
+ */
 export type ExtractHashtagsOptions = {
   /** 返却する最大候補件数（デフォルト: 20、最大: 50） */
   limit?: number;

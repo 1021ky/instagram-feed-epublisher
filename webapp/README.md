@@ -66,14 +66,21 @@ webapp/
     │   ├── feed-filter/  # Step 1: フィード絞り込み・ハッシュタグ候補・期間プリセット
     │   ├── feed/         # Step 2: 投稿確認・カルーセル個別選択・並び替え・各ページタイトル一括設定
     │   └── epub-export/  # Step 3: EPUB 装丁設定・表紙テーマ・生成実行・書き出しモーダル
-    ├── lib/              # 共通ライブラリ・ビジネスロジック
-    │   ├── auth/         # 認証セッション管理・退会処理
+    ├── lib/              # 共通ライブラリ・ビジネスロジック（各ドメインに共用 `index.ts` とサーバー専用 `index.server.ts`（`import "server-only"`）を定義）
+    │   ├── auth/         # Better Auth 設定（`better-auth.ts`）・セッション解決・退会処理・スキーマ（`index.ts` / `index.server.ts`）
     │   ├── client/       # フロントエンド向け API クライアント（`instagram.ts`, `epub.ts`, `user.ts`）
-    │   ├── epub/         # EPUB 生成サービス（DI）・Composition Root（`composition.ts`）・組版・章タイトル展開・表紙レンダリング
-    │   ├── format/       # 日時・タイムゾーン変換フォーマットユーティリティ
-    │   ├── http/         # API 共通エラー定義・HTTP エラーレスポンス変換
-    │   ├── instagram/    # Instagram Graph API 連携・投稿絞り込み・ハッシュタグ集計
-    │   └── env.ts        # 環境変数の検証・読み込み
+    │   ├── demo/         # デモ体験モード用サンプルデータ正本（`index.ts`）
+    │   ├── epub/         # EPUB 生成サービス（DI）・Composition Root（`composition.ts`）・スキーマ・章タイトル・表紙テーマ（`index.ts` / `index.server.ts`）
+    │   │   └── internal/ # 低レベル EPUB 組版・材料準備・画像保存・表紙／章 TSX レンダリング（`epub-builder`, `chapter-preparer`, `cover-renderer`, `template-renderer` 等）
+    │   ├── format/       # 日時・タイムゾーン変換およびタイムスタンプソート（`date.ts`, `sort.ts`, `index.ts`）
+    │   ├── http/         # API 共通エラー定義・スキーマ（`index.ts`）・HTTP エラーレスポンス変換（`index.server.ts`）
+    │   ├── instagram/    # フィード取得・ハッシュタグ集計サービス・フィルタ・スキーマ・メディア解決（`index.ts` / `index.server.ts`）
+    │   │   └── internal/ # Meta Graph API 共通通信基盤・ページネーション取得・CDN 並列取得（`meta-api-client`, `graph-client`, `media-fetcher`）
+    │   ├── internal/     # ドメイン横断の低レベル内部基盤（`concurrency.ts`）
+    │   ├── auth-client.ts # Better Auth クライアント
+    │   ├── env.ts        # 環境変数の検証・読み込み
+    │   ├── legal.ts      # 法的ページ共通定数
+    │   └── logger.ts     # サーバー専用構造化ロガー（`import "server-only"`）
     └── types/            # UI・ドメイン共通型定義 (ui.ts 等)
 ```
 
