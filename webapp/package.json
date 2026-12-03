@@ -63,7 +63,7 @@
     "playwright": "1.63.0",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
-    "vitest": "3.2.7",
+    "vitest": "4.1.11",
     "vitest-browser-react": "1.0.1",
     "zod-openapi": "6.0.3"
   },
