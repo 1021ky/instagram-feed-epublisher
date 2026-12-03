@@ -68,13 +68,13 @@ webapp/
     │   └── epub-export/  # Step 3: EPUB 装丁設定・表紙テーマ・生成実行・書き出しモーダル
     ├── lib/              # 共通ライブラリ・ビジネスロジック
     │   ├── auth/         # 認証セッション管理・退会処理
-    │   ├── client/       # フロントエンド向け API クライアント（`instagram.ts`, `epub.ts`, `user.ts`）・ブラウザ向けロガー（`logger.ts`）
+    │   ├── client/       # フロントエンド向け API クライアント（`instagram.ts`, `epub.ts`, `user.ts`）・ブラウザ向けロガー（`logger.ts` / LogTape `getConsoleSink`）
     │   ├── epub/         # EPUB 生成サービス（DI）・Composition Root（`composition.ts`）・組版・章タイトル展開・表紙レンダリング
     │   ├── format/       # 日時・タイムゾーン変換フォーマットユーティリティ
     │   ├── http/         # API 共通エラー定義・HTTP エラーレスポンス変換
     │   ├── instagram/    # Instagram Graph API 連携・投稿絞り込み・ハッシュタグ集計
     │   ├── env.ts        # 環境変数の検証・読み込み
-    │   └── logger.ts     # サーバー側構造化ロガー（本番 Cloud Logging 1 行 JSON / テスト・E2E 抑止対応）
+    │   └── logger.ts     # サーバー側構造化ロガー（LogTape + Winston / 本番 Cloud Logging 1 行 JSON / テスト・E2E 抑止対応）
     └── types/            # UI・ドメイン共通型定義 (ui.ts 等)
 ```
 

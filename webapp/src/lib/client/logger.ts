@@ -1,138 +1,101 @@
 /**
- * @file ブラウザ（Client Component / フック）向けの軽量構造化ロガー。
+ * @file `@logtape/logtape` を用いたブラウザ（Client Component / フック）向け構造化ロガー。
  * Node.js 固有モジュールや Winston に依存せず、`getPublicEnv` で検証された `NEXT_PUBLIC_LOG_LEVEL`
- * （本番既定: `warn`、開発既定: `debug`、テスト既定: `silent`）に従ってブラウザコンソール出力を制御する。
+ * （本番既定: `warn`、開発既定: `debug`、テスト既定: `silent`）に従って LogTape のコンソールシンクを制御する。
  */
+import {
+  configureSync,
+  defaultConsoleFormatter,
+  getConsoleSink,
+  getLogger as getLogTapeLogger,
+  type Logger,
+  type LoggerConfig,
+  type LogLevel,
+  type LogRecord,
+} from "@logtape/logtape";
 import { type ClientLogLevel, getPublicEnv } from "@/lib/env";
 
-/**
- * ブラウザコンソールへ実際に書き出す対象となる出力メソッド種別。
- */
-export type ClientLogMethod = Exclude<ClientLogLevel, "silent">;
-
-/**
- * クライアントログ出力に付帯できる構造化メタデータ。
- */
-export type ClientLogMetadata = Record<string, unknown>;
-
-/**
- * クライアントロガーの出力先コンソールインターフェース。
- */
-export interface ClientConsoleSink {
-  /** デバッグログを出力する */
-  debug: (...args: unknown[]) => void;
-  /** 情報ログを出力する */
-  info: (...args: unknown[]) => void;
-  /** 警告ログを出力する */
-  warn: (...args: unknown[]) => void;
-  /** エラーログを出力する */
-  error: (...args: unknown[]) => void;
-}
-
-/**
- * クライアントロガー生成時のオプション設定。
- */
+/** クライアントロガー初期化時の差し替えオプション（主にテスト時の出力先差し替えに使用）。 */
 export interface ClientLoggerOptions {
-  /** 最小出力レベルの明示指定（未指定時は `getPublicEnv().logLevel` を参照） */
-  level?: ClientLogLevel;
   /** 出力先コンソール実装（未指定時はグローバル `console` を使用） */
-  sink?: Partial<ClientConsoleSink>;
+  console?: Partial<Console>;
 }
 
-/**
- * カテゴリ付きクライアントロガーの公開インターフェース。
- */
-export interface ClientLogger {
-  /** デバッグレベルのログを出力する */
-  debug: (message: string, meta?: ClientLogMetadata) => void;
-  /** 情報レベルのログを出力する */
-  info: (message: string, meta?: ClientLogMetadata) => void;
-  /** 警告レベルのログを出力する */
-  warn: (message: string, meta?: ClientLogMetadata) => void;
-  /** エラーレベルのログを出力する */
-  error: (message: string, meta?: ClientLogMetadata) => void;
-}
-
-/** クライアントログレベルごとの重要度スコア（値が大きいほど高重要度） */
-const CLIENT_LOG_LEVEL_PRIORITY: Record<ClientLogLevel, number> = {
-  debug: 10,
-  info: 20,
-  warn: 30,
-  error: 40,
-  silent: 50,
+/** `NEXT_PUBLIC_LOG_LEVEL` のクライアントレベルから LogTape の `LogLevel` への対応表 */
+const CLIENT_LOG_LEVEL_MAP: Record<ClientLogLevel, LogLevel | null> = {
+  debug: "debug",
+  info: "info",
+  warn: "warning",
+  error: "error",
+  silent: null,
 };
 
-/**
- * カテゴリ引数をドット区切りの単一文字列へ正規化する。
- */
-function normalizeCategory(category: string | readonly string[]): string {
-  if (typeof category === "string") {
-    return category.trim();
-  }
-  return category
-    .map((segment) => segment.trim())
-    .filter((segment) => segment.length > 0)
-    .join(".");
+/** カテゴリ引数を LogTape 用の空要素なし文字列配列へ正規化する。 */
+function normalizeCategory(category: string | readonly string[]): string[] {
+  const segments = typeof category === "string" ? [category] : category;
+  return segments.map((segment) => segment.trim()).filter((segment) => segment.length > 0);
+}
+
+/** LogTape 標準のブラウザコンソール整形結果へ、構造化プロパティがあれば末尾に付与する。 */
+function formatClientConsoleRecord(record: LogRecord): readonly unknown[] {
+  const formatted = defaultConsoleFormatter(record);
+  return Object.keys(record.properties).length > 0 ? [...formatted, record.properties] : formatted;
 }
 
 /**
- * 指定ログレベルが現在の最小出力レベル以上であり、出力対象かどうかを判定する。
+ * ブラウザ側 LogTape コンソールロガーを指定環境設定で構成（または再構成）する。
+ *
+ * @param envSource - 参照する公開環境変数マップ（省略時は `getPublicEnv()` の既定値を使用）
+ * @param options - 出力先コンソールの差し替えオプション
  */
-export function shouldEmitClientLog(
-  level: ClientLogMethod,
-  configuredLevel: ClientLogLevel,
-): boolean {
-  return CLIENT_LOG_LEVEL_PRIORITY[level] >= CLIENT_LOG_LEVEL_PRIORITY[configuredLevel];
+export function configureClientLogger(
+  envSource?: Record<string, string | undefined>,
+  options: ClientLoggerOptions = {},
+): void {
+  const lowestLevel = CLIENT_LOG_LEVEL_MAP[getPublicEnv(envSource).logLevel];
+  const targetConsole = options.console ?? globalThis.console;
+  const isSilent = lowestLevel === null || targetConsole === undefined;
+
+  const loggers: LoggerConfig<string, string>[] = isSilent
+    ? [
+        { category: [], lowestLevel: null, sinks: [] },
+        { category: ["logtape", "meta"], lowestLevel: null, sinks: [], parentSinks: "override" },
+      ]
+    : [
+        { category: [], lowestLevel, sinks: ["console"] },
+        {
+          category: ["logtape", "meta"],
+          lowestLevel: "warning",
+          sinks: ["console"],
+          parentSinks: "override",
+        },
+      ];
+
+  configureSync({
+    reset: true,
+    sinks: isSilent
+      ? {}
+      : {
+          console: getConsoleSink({
+            console: targetConsole as Console,
+            formatter: formatClientConsoleRecord,
+          }),
+        },
+    loggers,
+  });
+}
+
+// ブラウザ実行時のみ自動初期化する（SSR / Node 実行時にサーバー側の Winston シンク構成を上書きしないため）
+if (typeof window !== "undefined") {
+  configureClientLogger();
 }
 
 /**
- * ログ出力に付与するカテゴリ接頭辞付きメッセージを組み立てる。
- */
-function formatClientLogMessage(category: string, message: string): string {
-  return category.length > 0 ? `[${category}] ${message}` : message;
-}
-
-/**
- * 指定カテゴリのクライアント向けロガーインスタンスを生成する。
+ * 指定カテゴリのクライアント向け LogTape ロガーインスタンスを取得する。
  *
  * @param category - ロガーカテゴリ（例: `"features.feed-filter"` / `["features", "auth"]`）
- * @param options - 最小出力レベルや出力先シンクの上書きオプション
- * @returns ブラウザ安全なクライアントロガーインスタンス
+ * @returns ブラウザ安全な LogTape ロガーインスタンス
  */
-export function getClientLogger(
-  category: string | readonly string[],
-  options: ClientLoggerOptions = {},
-): ClientLogger {
-  const normalizedCategory = normalizeCategory(category);
-
-  /**
-   * 現在のログレベル設定を解決し、条件を満たす場合のみ出力先シンクへ書き出す。
-   */
-  function emit(method: ClientLogMethod, message: string, meta?: ClientLogMetadata): void {
-    const configuredLevel = options.level ?? getPublicEnv().logLevel;
-    if (!shouldEmitClientLog(method, configuredLevel)) {
-      return;
-    }
-
-    const sink =
-      options.sink ?? (typeof globalThis.console !== "undefined" ? globalThis.console : undefined);
-    const logFn = sink?.[method];
-    if (typeof logFn !== "function") {
-      return;
-    }
-
-    const formattedMessage = formatClientLogMessage(normalizedCategory, message);
-    if (meta !== undefined) {
-      logFn.call(sink, formattedMessage, meta);
-    } else {
-      logFn.call(sink, formattedMessage);
-    }
-  }
-
-  return {
-    debug: (message, meta) => emit("debug", message, meta),
-    info: (message, meta) => emit("info", message, meta),
-    warn: (message, meta) => emit("warn", message, meta),
-    error: (message, meta) => emit("error", message, meta),
-  };
+export function getClientLogger(category: string | readonly string[]): Logger {
+  return getLogTapeLogger(normalizeCategory(category));
 }

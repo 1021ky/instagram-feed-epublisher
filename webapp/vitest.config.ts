@@ -30,6 +30,9 @@ export default defineConfig({
       },
       {
         plugins: [react()],
+        optimizeDeps: {
+          include: ["@logtape/logtape"],
+        },
         resolve: {
           alias: {
             ...commonAlias,

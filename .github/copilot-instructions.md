@@ -11,8 +11,8 @@ Before concluding any code, UI, API, configuration, or documentation change, fol
 
 Direct `console.*` calls are forbidden in application code under `webapp/app/**` and `webapp/src/**` (enforced by `eslint/no-console: "error"` in `webapp/.oxlintrc.json`; exceptions are limited to `src/lib/logger.ts`, `src/lib/client/logger.ts`, and test files). Always use the environment-appropriate structured logger:
 
-- **Server (`webapp/app/api/**`, `webapp/src/lib/**` server code)**: `getLogger("<category>")` from `@/lib/logger` (LogTape + Winston).
-- **Client (`"use client"` hooks/components)**: `getClientLogger("<category>")` from `@/lib/client/logger` (browser-safe; never import `@/lib/logger` or `node:*` modules in client bundles).
+- **Server (`webapp/app/api/**`, `webapp/src/lib/**` server code)**: `getLogger("<category>")` from `@/lib/logger` (`@logtape/logtape` + Winston).
+- **Client (`"use client"` hooks/components)**: `getClientLogger("<category>")` from `@/lib/client/logger` (`@logtape/logtape` + `getConsoleSink`, browser-safe; never import `@/lib/logger` or `node:*` modules in client bundles).
 
 ### Levels
 

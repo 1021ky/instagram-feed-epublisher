@@ -91,7 +91,7 @@
 - EPUB 生成サービス・依存配線: `webapp/src/lib/epub/epub-generation-service.ts`（引数渡し DI）、`webapp/src/lib/epub/composition.ts`（通常・デモ別の具象依存配線）
 - 章タイトル展開・EPUB TSX 描画: `webapp/src/lib/epub/chapter-title.ts`、`webapp/src/lib/epub/template-renderer.tsx`、`webapp/src/lib/epub/epub-builder.ts`
 - クライアント API ラッパー: `webapp/src/lib/client/api-client.ts`、`webapp/src/lib/client/instagram.ts`、`webapp/src/lib/client/epub.ts`、`webapp/src/lib/client/user.ts`
-- ロギング基盤: サーバー側 `webapp/src/lib/logger.ts`（LogTape + Winston、本番 Cloud Logging 1 行 JSON 出力・`LOG_LEVEL=silent` 抑止）、クライアント側 `webapp/src/lib/client/logger.ts`（ブラウザ安全・本番既定 `warn`・`NEXT_PUBLIC_LOG_LEVEL` 制御）
+- ロギング基盤: サーバー側 `webapp/src/lib/logger.ts`（LogTape + Winston、本番 Cloud Logging 1 行 JSON 出力・`LOG_LEVEL=silent` 抑止）、クライアント側 `webapp/src/lib/client/logger.ts`（LogTape + `getConsoleSink`、ブラウザ安全・本番既定 `warn`・`NEXT_PUBLIC_LOG_LEVEL` 制御）
 - UI: `webapp/app/page.tsx`、`webapp/src/features/feed/`、`webapp/src/features/feed-filter/`、`webapp/src/features/epub-export/`
 
 ## 6. 設計の経緯
@@ -296,7 +296,7 @@
 4. **ドメイン別クライアント API ラッパー・構造化ロギングと遅延評価型環境変数検証**:
    - `webapp/src/lib/client/`（`api-client.ts`, `epub.ts`, `instagram.ts`, `user.ts`, `logger.ts`）にドメイン別の API 呼び出し・エラー詳細抽出・Zod ランタイムレスポンス検証およびブラウザ向け構造化ロガーを集約する。
    - `webapp/src/lib/env.ts` に遅延評価型 Zod v4 アクセサを集約し、ビルドやテストを阻害せずに URL・`LOG_LEVEL`（`silent` 対応）・`NEXT_PUBLIC_LOG_LEVEL` 等の環境変数を実行時検証する。
-   - `webapp/.oxlintrc.json` の `eslint/no-console: "error"` により `app/**`・`src/**` の `console.*` 直書きを禁止し、サーバーは `@/lib/logger`（本番 Cloud Logging 1 行 JSON）、クライアントは `@/lib/client/logger` へ統一する。
+   - `webapp/.oxlintrc.json` の `eslint/no-console: "error"` により `app/**`・`src/**` の `console.*` 直書きを禁止し、サーバーは `@/lib/logger`（LogTape + Winston、本番 Cloud Logging 1 行 JSON）、クライアントは `@/lib/client/logger`（LogTape + `getConsoleSink`）へ統一する。
 
 ---
 
