@@ -491,11 +491,31 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       expectedErrorCodes: ["boundaries(dependencies)"],
     },
     {
-      label: "プロダクションコードからテストファイル (*.test.ts) の import",
+      label: "許可対象外のドメイン間 internal 同士 import (instagram/internal -> epub/internal)",
+      relativePath: `src/lib/instagram/internal/__oxlint-smoke-${runId}-cross-internal.ts`,
+      content: [
+        "/** @file 一時スモーク検証用 instagram 内部モジュール。 */",
+        'import { buildEpub } from "@/lib/epub/internal/epub-builder";',
+        "export const ref = buildEpub;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "プロダクションコードから別要素のテストファイル (*.test.ts) の import",
       relativePath: `src/lib/auth/__oxlint-smoke-${runId}-imports-test.ts`,
       content: [
         "/** @file 一時スモーク検証用モジュール。 */",
         'import "../format/date.test";',
+        "export const ok = true;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "同一要素内のコロケーションテストファイル (*.test.ts) の import",
+      relativePath: `src/lib/format/__oxlint-smoke-${runId}-colocated-test.ts`,
+      content: [
+        "/** @file 一時スモーク検証用モジュール。 */",
+        'import "./date.test";',
         "export const ok = true;",
       ].join("\n"),
       expectedErrorCodes: ["boundaries(dependencies)"],
@@ -551,7 +571,7 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       expectedErrorCodes: ["boundaries(dependencies)"],
     },
     {
-      label: "純粋モデル (features/*/model/!(use*).ts) での React ランタイム import",
+      label: "純粋モデル (features/*/model/ 配下) での React ランタイム import",
       relativePath: `src/features/feed/model/__oxlint-smoke-${runId}-pure-react.ts`,
       content: [
         "/** @file 一時スモーク検証用純粋モデル。 */",
@@ -561,13 +581,43 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       expectedErrorCodes: ["boundaries(dependencies)"],
     },
     {
-      label: "純粋モデル (features/*/model/!(use*).ts) での React 型 import",
+      label: "純粋モデル (features/*/model/ 配下) での React 型 import",
       relativePath: `src/features/feed/model/__oxlint-smoke-${runId}-pure-react-type.ts`,
       content: [
         "/** @file 一時スモーク検証用純粋モデル。 */",
         'import type { ReactNode } from "react";',
         "/** 検証用の型エイリアス。 */",
         "export type Ref = ReactNode;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "ネストした純粋モデル (features/*/model/sub/**) での React import",
+      relativePath: `src/features/feed/model/__oxlint-smoke-sub-${runId}/nested-pure.ts`,
+      content: [
+        "/** @file 一時スモーク検証用ネスト純粋モデル。 */",
+        'import { useState } from "react";',
+        "export const ref = useState;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "非フック名 (user*.ts) の純粋モデルでの React import（use[A-Z]* 誤分類防止）",
+      relativePath: `src/features/feed/model/user-oxlint-smoke-${runId}.ts`,
+      content: [
+        "/** @file 一時スモーク検証用の非フック純粋モデル。 */",
+        'import { useState } from "react";',
+        "export const ref = useState;",
+      ].join("\n"),
+      expectedErrorCodes: ["boundaries(dependencies)"],
+    },
+    {
+      label: "純粋モデルから同一 Feature 内 ui/ コンポーネントへの逆方向 import",
+      relativePath: `src/features/feed/model/__oxlint-smoke-${runId}-pure-to-ui.ts`,
+      content: [
+        "/** @file 一時スモーク検証用純粋モデル。 */",
+        'import { PostCard } from "../ui/PostCard";',
+        "export const ref = PostCard;",
       ].join("\n"),
       expectedErrorCodes: ["boundaries(dependencies)"],
     },
@@ -626,13 +676,14 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       expectedErrorCodes: [],
     },
     {
-      label: "Feature の use*.ts カスタムフックでの React ランタイム import",
+      label: "Feature の use[A-Z]*.ts カスタムフックでの React と src/lib/client 参照",
       relativePath: `src/features/feed/model/useOxlintSmoke${runId}.ts`,
       content: [
         "/** @file 一時スモーク検証用カスタムフック。 */",
         'import { useState } from "react";',
+        `import { emitClientLog } from "${smokeClientLoggerImport}";`,
         "/** 検証用のフック関数。 */",
-        "export function useOxlintSmoke() { return useState(0); }",
+        "export function useOxlintSmoke() { emitClientLog(); return useState(0); }",
       ].join("\n"),
       expectedErrorCodes: [],
     },
@@ -647,13 +698,14 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       expectedErrorCodes: [],
     },
     {
-      label: "src/lib/client 配下の新規クライアントモジュール（env.ts 参照）",
+      label: "src/lib/client 配下の新規クライアントロガー（@logtape/logtape + env.ts 参照）",
       relativePath: smokeClientLoggerPath,
       content: [
         "/** @file 一時スモーク検証用クライアントロガー。 */",
+        'import { getLogger } from "@logtape/logtape";',
         'import { getClientEnv } from "@/lib/env";',
         "/** 検証用のクライアントログ関数。 */",
-        "export function emitClientLog() { return getClientEnv; }",
+        "export function emitClientLog() { return { getLogger, getClientEnv }; }",
       ].join("\n"),
       expectedErrorCodes: [],
     },
@@ -691,19 +743,19 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       for (const fixture of allFixtures) {
         const absolutePath = path.join(webappDir, fixture.relativePath);
         const dirPath = path.dirname(absolutePath);
-        if (fixture.relativePath.includes(`__oxlint-smoke`)) {
-          const topTempDir = fixture.relativePath.startsWith("app/api/auth/__oxlint-smoke")
-            ? path.join(webappDir, fixture.relativePath.split("/").slice(0, 4).join("/"))
-            : fixture.relativePath.startsWith("src/__oxlint-smoke-unknown-")
-              ? path.join(webappDir, fixture.relativePath.split("/").slice(0, 2).join("/"))
+        const topTempDir = fixture.relativePath.startsWith("app/api/auth/__oxlint-smoke")
+          ? path.join(webappDir, fixture.relativePath.split("/").slice(0, 4).join("/"))
+          : fixture.relativePath.startsWith("src/__oxlint-smoke-unknown-")
+            ? path.join(webappDir, fixture.relativePath.split("/").slice(0, 2).join("/"))
+            : fixture.relativePath.startsWith(`src/features/feed/model/__oxlint-smoke-sub-${runId}`)
+              ? path.join(webappDir, fixture.relativePath.split("/").slice(0, 5).join("/"))
               : null;
-          if (topTempDir) {
-            createdDirs.add(topTempDir);
-          }
+        if (topTempDir) {
+          createdDirs.add(topTempDir);
         }
         await mkdir(dirPath, { recursive: true });
-        await writeFile(absolutePath, fixture.content, "utf8");
         createdPaths.push(absolutePath);
+        await writeFile(absolutePath, fixture.content, "utf8");
       }
 
       const webappTargetArgs = allFixtures.map((fixture) => fixture.relativePath);
@@ -716,12 +768,10 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
         repoRootTargetArgs,
       );
     } finally {
-      for (const filePath of createdPaths) {
-        await rm(filePath, { force: true });
-      }
-      for (const dirPath of createdDirs) {
-        await rm(dirPath, { recursive: true, force: true });
-      }
+      await Promise.allSettled(createdPaths.map((filePath) => rm(filePath, { force: true })));
+      await Promise.allSettled(
+        [...createdDirs].map((dirPath) => rm(dirPath, { recursive: true, force: true })),
+      );
     }
   }, 30_000);
 

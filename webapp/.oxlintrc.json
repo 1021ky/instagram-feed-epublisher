@@ -91,20 +91,20 @@
       {
         "category": "feature-hook",
         "pattern": [
-          "src/features/*/model/use*.ts",
-          "src/features/*/model/use*.tsx",
-          "webapp/src/features/*/model/use*.ts",
-          "webapp/src/features/*/model/use*.tsx"
+          "src/features/*/model/**/use[A-Z]*.ts",
+          "src/features/*/model/**/use[A-Z]*.tsx",
+          "webapp/src/features/*/model/**/use[A-Z]*.ts",
+          "webapp/src/features/*/model/**/use[A-Z]*.tsx"
         ],
         "exclusive": true
       },
       {
         "category": "feature-pure-model",
         "pattern": [
-          "src/features/*/model/*.ts",
-          "src/features/*/model/*.tsx",
-          "webapp/src/features/*/model/*.ts",
-          "webapp/src/features/*/model/*.tsx"
+          "src/features/*/model/**/*.ts",
+          "src/features/*/model/**/*.tsx",
+          "webapp/src/features/*/model/**/*.ts",
+          "webapp/src/features/*/model/**/*.tsx"
         ]
       }
     ]
@@ -142,7 +142,13 @@
             "default": "disallow",
             "checkAllOrigins": true,
             "checkUnknownLocals": true,
+            "checkInternals": true,
             "policies": [
+              {
+                "allow": {
+                  "dependency": { "relationship": { "to": "internal" } }
+                }
+              },
               {
                 "allow": {
                   "to": { "module": { "origin": "external" } }
@@ -371,7 +377,6 @@
                       }
                     }
                   },
-                  { "to": { "element": { "type": "lib-domain-internal" } } },
                   { "to": { "element": { "type": "lib-internal" } } },
                   {
                     "to": {
@@ -382,6 +387,25 @@
                     }
                   },
                   { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              {
+                "from": {
+                  "element": {
+                    "type": "lib-domain-internal",
+                    "captured": { "domain": "epub" }
+                  }
+                },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain-internal",
+                        "captured": { "domain": "instagram" },
+                        "fileInternalPath": "media-fetcher.ts"
+                      }
+                    }
+                  }
                 ]
               },
               {
@@ -438,9 +462,10 @@
                       "module": { "origin": "external", "source": ["react", "react-dom"] }
                     }
                   },
-                  { "to": { "element": { "type": ["atom", "molecule", "organism"] } } }
+                  { "to": { "element": { "type": ["atom", "molecule", "organism"] } } },
+                  { "to": { "element": { "type": "feature", "fileInternalPath": "ui/**" } } }
                 ],
-                "message": "Pure model files under `src/features/*/model/` (excluding `use*.ts`) must remain React- and UI-independent."
+                "message": "Pure model files under `src/features/*/model/` (excluding `use[A-Z]*.ts`) must remain React- and UI-independent."
               },
               {
                 "from": { "element": { "type": "atom" } },
