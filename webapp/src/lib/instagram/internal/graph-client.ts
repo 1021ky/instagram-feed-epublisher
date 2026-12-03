@@ -4,14 +4,14 @@
  * 共通通信基盤 (`meta-api-client.ts`) を利用し、`/me/media` 固有のカーソルページネーション、
  * 期間下限（指定期間 または 最大2年前）、最大スキャン件数（500件）、目標件数到達による早期終了を制御します。
  */
-import type { FeedFilter, InstagramMedia } from "@/lib/instagram/types";
+import { getLogger } from "@/lib/logger";
+import type { FeedFilter, InstagramMedia } from "../types";
 import {
   InstagramGraphApiError,
   type MetaApiRetryOptions,
   type MetaGraphErrorDetail,
   requestMetaGraphApi,
-} from "@/lib/instagram/meta-api-client";
-import { getLogger } from "@/lib/logger";
+} from "./meta-api-client";
 
 export { InstagramGraphApiError };
 

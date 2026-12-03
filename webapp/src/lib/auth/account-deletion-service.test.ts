@@ -5,7 +5,7 @@ import {
   clearBetterAuthCookies,
   getClearedBetterAuthCookieCount,
   isSecureRequest,
-} from "@/lib/auth/account-deletion-service";
+} from "./account-deletion-service";
 
 describe("退会時 Cookie 破棄サービス (account-deletion-service)", () => {
   it.each([

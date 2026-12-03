@@ -7,9 +7,9 @@ import path from "node:path";
 import React from "react";
 import satori from "satori";
 import sharp from "sharp";
-import { resolveCoverTheme } from "@/lib/epub/themes";
-import type { CoverThemeId, EpubMetadata } from "@/lib/epub/types";
 import { getLogger } from "@/lib/logger";
+import { resolveCoverTheme } from "../themes";
+import type { CoverThemeId, EpubMetadata } from "../types";
 
 const logger = getLogger("epub.cover-renderer");
 
@@ -20,6 +20,9 @@ const logger = getLogger("epub.cover-renderer");
  */
 export const COVER_JPEG_QUALITY = 80;
 
+/**
+ * 表紙生成用にメモリへ読み込んだ日本語フォントデータ。
+ */
 export interface LoadedFonts {
   bold: ArrayBuffer;
   regular: ArrayBuffer;

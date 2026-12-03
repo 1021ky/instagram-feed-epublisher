@@ -46,7 +46,7 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
         },
         {
           name: "lib 内から types を import することを許可する",
-          filename: "/repo/webapp/src/lib/epub/sort.ts",
+          filename: "/repo/webapp/src/lib/format/sort.ts",
           code: 'import type { EpubSortOrder } from "@/types/ui";',
         },
         {
@@ -90,7 +90,7 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
         },
         {
           name: "src/lib から components を import することを禁止する",
-          filename: "/repo/webapp/src/lib/epub/sort.ts",
+          filename: "/repo/webapp/src/lib/format/sort.ts",
           code: 'import { ActionButton } from "@/components/atoms";',
           errors: [{ message: /`src\/lib` must not import from `components`/ }],
         },
@@ -150,7 +150,7 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
         {
           name: "Feature から共通 components・lib を import することを許可する",
           filename: "/repo/webapp/src/features/epub-export/ui/ExportModal.tsx",
-          code: 'import { ModalDialog } from "@/components/molecules"; import { requestEpub } from "@/lib/client/instagram";',
+          code: 'import { ModalDialog } from "@/components/molecules"; import { requestEpub } from "@/lib/client/epub";',
         },
         {
           name: "app 層から複数の Feature を import することを許可する",
@@ -277,9 +277,14 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
           code: 'export { LoginCard, type LoginCardProps } from "./ui/LoginCard";',
         },
         {
-          name: "index.ts 以外のファイルは対象外とする",
+          name: "index.server.ts での明示的な名前付きエクスポートを許可する",
+          filename: "/repo/webapp/src/lib/epub/index.server.ts",
+          code: 'import "server-only"; export { generateFeedEpub } from "./composition";',
+        },
+        {
+          name: "index.ts / index.server.ts 以外のファイルは対象外とする",
           filename: "/repo/webapp/src/lib/client/instagram.ts",
-          code: 'export * from "@/lib/instagram/types";',
+          code: 'export * from "@/lib/instagram";',
         },
       ],
       invalid: [
@@ -287,6 +292,12 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
           name: "index.ts での export * from を禁止する",
           filename: "/repo/webapp/src/features/auth/index.ts",
           code: 'export * from "./model/profile";',
+          errors: [{ message: /Wildcard re-export \(`export \*`\) is forbidden/ }],
+        },
+        {
+          name: "index.server.ts での export * from を禁止する",
+          filename: "/repo/webapp/src/lib/instagram/index.server.ts",
+          code: 'export * from "./media-feed-service";',
           errors: [{ message: /Wildcard re-export \(`export \*`\) is forbidden/ }],
         },
       ],
@@ -475,9 +486,14 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
     {
       valid: [
         {
-          name: "BFF Route Handler がアプリケーションサービスと共通 HTTP ヘルパーのみを import することを許可する",
+          name: "BFF Route Handler がサーバー専用公開口 (index.server) のみを import することを許可する",
           filename: "/repo/webapp/app/api/instagram/media/route.ts",
-          code: 'import { NextResponse } from "next/server"; import { toApiErrorResponse } from "@/lib/http/error-response"; import { fetchFilteredInstagramMedia } from "@/lib/instagram/media-feed-service";',
+          code: 'import { NextResponse } from "next/server"; import { toApiErrorResponse } from "@/lib/http/index.server"; import { fetchFilteredInstagramMedia } from "@/lib/instagram/index.server";',
+        },
+        {
+          name: "BFF Route Handler が EPUB サーバー専用公開口 (index.server) を import することを許可する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { generateFeedEpub, parseEpubRequestPayload } from "@/lib/epub/index.server";',
         },
         {
           name: "src/lib 配下のサービス層では node:fs/promises の import を許可する",
@@ -504,67 +520,90 @@ describe("アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-arch
           errors: [{ message: /must not import low-level I\/O module "node:os"/ }],
         },
         {
-          name: "BFF Route Handler から epub-builder を直接 import することを禁止する",
+          name: "BFF Route Handler から epub/internal/epub-builder を直接 import することを禁止する",
           filename: "/repo/webapp/app/api/epub/route.ts",
-          code: 'import { buildEpub } from "@/lib/epub/epub-builder";',
+          code: 'import { buildEpub } from "@/lib/epub/internal/epub-builder";',
           errors: [
             {
               message:
-                /must not import low-level infrastructure module "@\/lib\/epub\/epub-builder"/,
+                /must not import low-level infrastructure module "@\/lib\/epub\/internal\/epub-builder"/,
             },
           ],
         },
         {
-          name: "BFF Route Handler から epub-material-preparer を直接 import することを禁止する",
+          name: "BFF Route Handler から epub/internal/epub-material-preparer を直接 import することを禁止する",
           filename: "/repo/webapp/app/api/epub/route.ts",
-          code: 'import { prepareEpubMaterials } from "@/lib/epub/epub-material-preparer";',
+          code: 'import { prepareEpubMaterials } from "@/lib/epub/internal/epub-material-preparer";',
           errors: [
             {
               message:
-                /must not import low-level infrastructure module "@\/lib\/epub\/epub-material-preparer"/,
+                /must not import low-level infrastructure module "@\/lib\/epub\/internal\/epub-material-preparer"/,
             },
           ],
         },
         {
-          name: "BFF Route Handler から chapter-preparer を直接 import することを禁止する",
+          name: "BFF Route Handler から epub/internal/chapter-preparer を直接 import することを禁止する",
           filename: "/repo/webapp/app/api/epub/demo/route.ts",
-          code: 'import { prepareChapters } from "@/lib/epub/chapter-preparer";',
+          code: 'import { prepareChapters } from "@/lib/epub/internal/chapter-preparer";',
           errors: [
             {
               message:
-                /must not import low-level infrastructure module "@\/lib\/epub\/chapter-preparer"/,
+                /must not import low-level infrastructure module "@\/lib\/epub\/internal\/chapter-preparer"/,
             },
           ],
         },
         {
-          name: "BFF Route Handler から concurrency を直接 import することを禁止する",
+          name: "BFF Route Handler から lib/internal/concurrency を直接 import することを禁止する",
           filename: "/repo/webapp/app/api/epub/route.ts",
-          code: 'import { mapWithConcurrency } from "@/lib/concurrency";',
-          errors: [
-            {
-              message: /must not import low-level infrastructure module "@\/lib\/concurrency"/,
-            },
-          ],
-        },
-        {
-          name: "BFF Route Handler から media-fetcher を直接 import することを禁止する",
-          filename: "/repo/webapp/app/api/epub/route.ts",
-          code: 'import { fetchMediaBinaries } from "@/lib/instagram/media-fetcher";',
+          code: 'import { mapWithConcurrency } from "@/lib/internal/concurrency";',
           errors: [
             {
               message:
-                /must not import low-level infrastructure module "@\/lib\/instagram\/media-fetcher"/,
+                /must not import low-level infrastructure module "@\/lib\/internal\/concurrency"/,
             },
           ],
         },
         {
-          name: "BFF Route Handler から meta-api-client を直接 import することを禁止する",
+          name: "BFF Route Handler から instagram/internal/media-fetcher を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { fetchMediaBinaries } from "@/lib/instagram/internal/media-fetcher";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "@\/lib\/instagram\/internal\/media-fetcher"/,
+            },
+          ],
+        },
+        {
+          name: "BFF Route Handler から instagram/internal/meta-api-client を直接 import することを禁止する",
           filename: "/repo/webapp/app/api/instagram/media/route.ts",
-          code: 'import { requestMetaGraphApi } from "@/lib/instagram/meta-api-client";',
+          code: 'import { requestMetaGraphApi } from "@/lib/instagram/internal/meta-api-client";',
           errors: [
             {
               message:
-                /must not import low-level infrastructure module "@\/lib\/instagram\/meta-api-client"/,
+                /must not import low-level infrastructure module "@\/lib\/instagram\/internal\/meta-api-client"/,
+            },
+          ],
+        },
+        {
+          name: "BFF Route Handler から instagram/internal/graph-client を直接 import することを禁止する",
+          filename: "/repo/webapp/app/api/instagram/media/route.ts",
+          code: 'import { fetchGraphMedia } from "@/lib/instagram/internal/graph-client";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "@\/lib\/instagram\/internal\/graph-client"/,
+            },
+          ],
+        },
+        {
+          name: "BFF Route Handler から相対パスで internal/ 配下を import することも禁止する",
+          filename: "/repo/webapp/app/api/epub/route.ts",
+          code: 'import { buildEpub } from "../../../src/lib/epub/internal/epub-builder";',
+          errors: [
+            {
+              message:
+                /must not import low-level infrastructure module "\.\.\/\.\.\/\.\.\/src\/lib\/epub\/internal\/epub-builder"/,
             },
           ],
         },

@@ -1,10 +1,10 @@
 /**
  * @file EPUB の初期設定・デモ設定・ユーザー名補完、および生成 API 向けリクエストペイロードとダウンロードファイル名を組み立てる。
  */
-import type { EpubRequest, FeedFilter } from "@/lib/client/instagram";
-import { DEFAULT_CHAPTER_TITLE_TEMPLATE } from "@/lib/epub/chapter-title";
-import { sortItemsByTimestamp } from "@/lib/epub/sort";
-import { detectBrowserTimeZone } from "@/lib/format/date";
+import type { EpubRequestBody } from "@/lib/client/epub";
+import type { FeedFilter } from "@/lib/client/instagram";
+import { DEFAULT_CHAPTER_TITLE_TEMPLATE } from "@/lib/epub";
+import { detectBrowserTimeZone } from "@/lib/format";
 import type { EpubCustomSettings, ExportProgress, FeedPostItem } from "@/types/ui";
 
 /** ユーザー名未設定時に使用する書籍タイトルの既定値 */
@@ -21,8 +21,6 @@ export const INITIAL_EXPORT_PROGRESS: ExportProgress = {
  * EPUB 生成リクエストのペイロード組み立てに必要な入力パラメータ。
  */
 export interface BuildEpubExportPayloadInput {
-  /** デモ体験モードで生成するか */
-  isDemoMode: boolean;
   /** 正規化済みのフィード絞り込み条件 */
   filter: FeedFilter;
   /** ユーザーが入力した装丁・メタデータ設定 */
@@ -113,23 +111,11 @@ export function resolveExportFilename(isDemoMode: boolean): string {
  * 選択済み投稿と装丁設定から EPUB 生成 API 用のリクエストペイロードを組み立てる。
  */
 export function buildEpubExportPayload({
-  isDemoMode,
   filter,
   settings,
   selectedPosts,
   timeZone,
-}: BuildEpubExportPayloadInput): EpubRequest {
-  const itemsForEpub = selectedPosts.map((post) => ({
-    id: post.id,
-    media_type: post.media_type,
-    media_url: post.media_url,
-    thumbnail_url: post.thumbnail_url,
-    children: post.children,
-    permalink: post.permalink,
-    caption: post.caption,
-    timestamp: post.timestamp,
-  }));
-
+}: BuildEpubExportPayloadInput): EpubRequestBody {
   const selectedCarouselChildren: Record<string, string[]> = {};
   for (const post of selectedPosts) {
     if (post.selectedChildIds !== undefined) {
@@ -138,12 +124,7 @@ export function buildEpubExportPayload({
   }
   const hasCarouselSelections = Object.keys(selectedCarouselChildren).length > 0;
 
-  const sortedItemsForEpub = isDemoMode
-    ? sortItemsByTimestamp(itemsForEpub, settings.sortOrder)
-    : undefined;
-
   return {
-    demoMode: isDemoMode,
     filter,
     metadata: {
       title: settings.title.trim(),
@@ -157,8 +138,7 @@ export function buildEpubExportPayload({
     sortOrder: settings.sortOrder,
     chapterTitleTemplate: settings.chapterTitleTemplate.trim(),
     timeZone: timeZone ?? detectBrowserTimeZone(),
-    selectedMediaIds: itemsForEpub.map((item) => item.id),
+    selectedMediaIds: selectedPosts.map((post) => post.id),
     ...(hasCarouselSelections ? { selectedCarouselChildren } : {}),
-    items: sortedItemsForEpub,
   };
 }

@@ -1,8 +1,8 @@
 /**
  * @file ユーザー退会（セッション破棄）向けクライアント API ラッパー。
  */
-import { type UserDeleteResponse, UserDeleteResponseSchema } from "@/lib/auth/user-delete.schema";
-import { extractApiErrorDetail, parseValidatedJsonResponse } from "@/lib/client/api-client";
+import { type UserDeleteResponse, UserDeleteResponseSchema } from "@/lib/auth";
+import { extractApiErrorDetail, parseValidatedJsonResponse } from "./api-client";
 
 export type { UserDeleteResponse };
 

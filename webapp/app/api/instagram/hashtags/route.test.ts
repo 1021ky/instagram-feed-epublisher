@@ -2,15 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertValidOpenApiSchema } from "../../../../scripts/openapi-contract.mjs";
 import { buildBffOpenApiDocument } from "../../../../scripts/openapi/bff-document";
 import { createMockInstagramHandler } from "../../../../scripts/mock-instagram-server.mjs";
-import { ApiUnauthorizedError } from "@/lib/http/errors";
-import type { HashtagSuggestion } from "@/lib/instagram/types";
+import { ApiUnauthorizedError } from "@/lib/http";
+import type { HashtagSuggestion } from "@/lib/instagram";
 
 vi.mock("@/lib/auth/session-service", () => ({
   resolveInstagramAccessToken: vi.fn(),
 }));
 
-vi.mock("@/lib/instagram/graph-client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/instagram/graph-client")>();
+vi.mock("@/lib/instagram/internal/graph-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/instagram/internal/graph-client")>();
   return {
     ...actual,
     fetchGraphMedia: vi.fn(actual.fetchGraphMedia),
@@ -19,7 +19,7 @@ vi.mock("@/lib/instagram/graph-client", async (importOriginal) => {
 
 import { GET } from "./route";
 import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
-import { fetchGraphMedia, InstagramGraphApiError } from "@/lib/instagram/graph-client";
+import { fetchGraphMedia, InstagramGraphApiError } from "@/lib/instagram/internal/graph-client";
 
 /** テスト実行後にグローバル fetch を復元するための退避参照 */
 const originalFetch = globalThis.fetch;

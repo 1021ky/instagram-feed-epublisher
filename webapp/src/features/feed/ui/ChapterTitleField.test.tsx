@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CHAPTER_TITLE_TEMPLATE } from "@/lib/epub/chapter-title";
+import { DEFAULT_CHAPTER_TITLE_TEMPLATE } from "@/lib/epub";
 import { ChapterTitleField } from "./ChapterTitleField";
 
 describe("各ページのタイトル一括設定フィールド (ChapterTitleField)", () => {

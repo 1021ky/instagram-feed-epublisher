@@ -1,5 +1,5 @@
 /**
- * @file EPUB 並び順ユーティリティの単体テスト
+ * @file タイムスタンプによる投稿並び替えユーティリティの単体テスト。
  */
 import { describe, expect, it } from "vitest";
 import { sortItemsByTimestamp } from "./sort";

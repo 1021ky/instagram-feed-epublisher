@@ -1,10 +1,12 @@
 /**
  * @file デモ用EPUB生成API。
  */
-import { generateDemoEpub } from "@/lib/epub/epub-generation-service";
-import { parseEpubDemoRequestPayload } from "@/lib/epub/epub-request.schema";
-import { createEpubDownloadResponse } from "@/lib/epub/http-response";
-import { toApiErrorResponse } from "@/lib/http/error-response";
+import {
+  createEpubDownloadResponse,
+  generateDemoEpub,
+  parseEpubRequestPayload,
+} from "@/lib/epub/index.server";
+import { toApiErrorResponse } from "@/lib/http/index.server";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger("api.epub.demo");
@@ -14,14 +16,15 @@ const logger = getLogger("api.epub.demo");
  */
 export async function POST(request: Request) {
   try {
-    const payload = parseEpubDemoRequestPayload(await request.json());
+    const payload = parseEpubRequestPayload(await request.json());
 
     logger.debug("Demo EPUB generation requested", {
       filter: payload.filter,
       title: payload.metadata.title,
-      itemCount: payload.items?.length ?? 0,
+      selectedCount: payload.selectedMediaIds?.length ?? 0,
       coverTheme: payload.coverTheme,
       sortOrder: payload.sortOrder,
+      timeZone: payload.timeZone,
     });
 
     const { buffer, itemCount } = await generateDemoEpub(payload);
