@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { PostCardViewModel } from "../model/post-presenter";
 import { PostCard } from "./PostCard";
@@ -25,13 +26,47 @@ const baseViewModel: PostCardViewModel = {
 };
 
 describe("投稿カードのクリック・イベント伝播制御 (PostCard)", () => {
-  it("カード本体をクリックすると onToggleSelect が 1 回呼ばれること", async () => {
+  it.each([
+    {
+      label: "キャプション本文",
+      clickTarget: async (screen: Awaited<ReturnType<typeof render>>) => {
+        await screen.getByText("カルーセル付き投稿のテスト").click();
+      },
+    },
+    {
+      label: "サムネイル画像",
+      clickTarget: async (screen: Awaited<ReturnType<typeof render>>) => {
+        await screen.getByRole("img", { name: "カルーセル付き投稿のテスト" }).click();
+      },
+    },
+    {
+      label: "投稿日時ヘッダー",
+      clickTarget: async (screen: Awaited<ReturnType<typeof render>>) => {
+        await screen.getByText("2026/09/20 19:30").click();
+      },
+    },
+    {
+      label: "収録ステータスフッター",
+      clickTarget: async (screen: Awaited<ReturnType<typeof render>>) => {
+        await screen.getByText("収録対象").click();
+      },
+    },
+    {
+      label: "単一 label コンテナ（サムネイルと本文の余白領域）",
+      clickTarget: async (screen: Awaited<ReturnType<typeof render>>) => {
+        const labels = screen.container.querySelectorAll("label");
+        expect(labels).toHaveLength(1);
+        expect(labels[0]?.hasAttribute("aria-label")).toBe(false);
+        (labels[0] as HTMLElement).click();
+      },
+    },
+  ])("$label をクリックすると onToggleSelect が 1 回呼ばれること", async ({ clickTarget }) => {
     const onToggleSelect = vi.fn();
     const screen = await render(
       <PostCard post={baseViewModel} onToggleSelect={onToggleSelect} index={1} />,
     );
 
-    await screen.getByText("カルーセル付き投稿のテスト").click();
+    await clickTarget(screen);
     expect(onToggleSelect).toHaveBeenCalledTimes(1);
     expect(onToggleSelect).toHaveBeenCalledWith("post-1");
   });
@@ -52,13 +87,36 @@ describe("投稿カードのクリック・イベント伝播制御 (PostCard)",
     expect(onToggleSelect).toHaveBeenCalledWith("post-1");
   });
 
-  it("元投稿への外部リンクをクリックしても親カードの選択状態が切り替わらないこと", async () => {
+  it.each([
+    { label: "Space キー", key: " " },
+    { label: "Enter キー", key: "{Enter}" },
+  ])(
+    "チェックボックスへフォーカスした状態で $label を押下すると onToggleSelect が 1 回呼ばれること",
+    async ({ key }) => {
+      const onToggleSelect = vi.fn();
+      const screen = await render(
+        <PostCard post={baseViewModel} onToggleSelect={onToggleSelect} index={1} />,
+      );
+
+      const checkbox = screen.getByRole("checkbox", { name: "この投稿をEPUBから除外" });
+      (checkbox.element() as HTMLElement).focus();
+      await userEvent.keyboard(key);
+
+      expect(onToggleSelect).toHaveBeenCalledTimes(1);
+      expect(onToggleSelect).toHaveBeenCalledWith("post-1");
+    },
+  );
+
+  it("元投稿への外部リンクは 44px 以上のタップ領域を持ち、クリックしても親カードの選択状態が切り替わらないこと", async () => {
     const onToggleSelect = vi.fn();
     const screen = await render(
       <PostCard post={baseViewModel} onToggleSelect={onToggleSelect} index={1} />,
     );
 
     const externalLink = screen.getByRole("link", { name: "Instagramで元の投稿を開く" });
+    const rect = externalLink.element().getBoundingClientRect();
+    expect(rect.width).toBeGreaterThanOrEqual(44);
+    expect(rect.height).toBeGreaterThanOrEqual(44);
     externalLink.element().addEventListener("click", (event) => event.preventDefault());
 
     await externalLink.click();

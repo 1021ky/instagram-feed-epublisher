@@ -64,7 +64,7 @@ flowchart TD
 
 ### 3. 単体テスト実装規約（`vitest-test-authoring` 準拠・完全コロケーション）
 
-Atoms、Molecules、および Organisms の全コンポーネントは、保守性と検索性を最大化するため**「1コンポーネント = 1テストファイル（`[ComponentName].test.tsx`）」の 1:1 コロケーション（同ディレクトリ同名配置）を必須（MUST）**とします。
+Atoms、Molecules、Organisms、および `features/*/ui/` の全実装 `.tsx` コンポーネントは、保守性と検索性を最大化するため**「1コンポーネント = 1テストファイル（`[ComponentName].test.tsx`）」の 1:1 コロケーション（同ディレクトリ同名配置）を必須（MUST）**とします（存在チェックは `pnpm test:small` の `webapp/scripts/ui-test-colocation.test.ts` で機械検証）。
 
 - **テストファイル配置（Colocation）**:
   - 各 `.tsx` コンポーネントファイルの真横に `[ComponentName].test.tsx` を配置する（例: `FilterChip.test.tsx`, `PostCard.test.tsx`, `Navbar.test.tsx` 等）。
@@ -79,6 +79,8 @@ Atoms、Molecules、および Organisms の全コンポーネントは、保守�
 ---
 
 ### 4. 機械的品質ゲートとセルフレビューチェックリスト
+
+依存境界・公開 API・TSDoc・基本的なアクセシビリティ（`jsx-a11y`、※Satori 表紙レンダラー `src/lib/epub/internal/cover-renderer.tsx` のみ JPEG 出力のため対象外）は `pnpm lint`（正本: `webapp/.oxlintrc.json`）で、UI コンポーネントの 1:1 `*.test.tsx` コロケーションは `pnpm test:small`（正本: `webapp/scripts/ui-test-colocation.test.ts`）で機械検証されます。
 
 変更作業を完了する前に、以下のコマンドを実行しすべて 0 件エラーで通過することを確認します。
 
@@ -98,8 +100,7 @@ pnpm typecheck
 
 #### セルフレビューチェックリスト
 
-- [ ] Atom にビジネスロジックやドメイン全体の型・ランタイム React 依存を持ち込んでいないか？（React はトップレベル `import type` のみ許可）
-- [ ] ボタン・チップ等の操作要素に 44px（`min-h-[44px]`）のタップ領域が確保されているか？
-- [ ] `aria-pressed`, `role="status"`, `role="alert"` などの WAI-ARIA 属性が適切に設定されているか？
-- [ ] 各ディレクトリの `index.ts` から公開され、`pnpm lint` がエラー 0 件で通るか？
+- [ ] Atom にビジネスロジックやドメイン全体の型を持ち込んでいないか？（React はトップレベル `import type` のみ許可）
+- [ ] ボタン・チップ等の操作要素に 44px（`min-h-[44px]`）のタップ領域・フォーカス可視化・文脈に即した WAI-ARIA 設計が担保されているか？
+- [ ] 操作・フォーカス・44px 実測を伴うコンポーネントに Medium テスト（`*.browser.test.tsx`）を併置しているか？
 - [ ] 既存の E2E ロケータ（Playwright POM）に破壊的変更を与えていないか？
