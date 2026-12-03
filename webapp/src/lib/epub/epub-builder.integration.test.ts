@@ -6,8 +6,8 @@ import path from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
-import { sampleDemoFeedData } from "@/lib/demo/sampleData";
-import { renderEpubToBuffer } from "@/lib/epub/epub-generation-service";
+import { sampleDemoFeedData } from "@/lib/demo";
+import { renderEpubToBuffer } from "./epub-generation-service";
 
 /** 元の fetch 実装をテスト後に復元するための退避参照 */
 const originalFetch = globalThis.fetch;

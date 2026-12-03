@@ -11,7 +11,7 @@ vi.mock("better-auth/next-js", () => ({
   toNextJsHandler: vi.fn(() => mockHandlers),
 }));
 
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/lib/auth/index.server", () => ({
   auth: {},
 }));
 

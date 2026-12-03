@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { InstagramMedia } from "@/lib/instagram/types";
+import type { InstagramMedia } from "@/lib/instagram";
 import {
   buildChapterTitleMap,
   DEFAULT_CHAPTER_TITLE_TEMPLATE,

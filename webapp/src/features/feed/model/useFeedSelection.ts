@@ -5,7 +5,7 @@
 
 import type * as React from "react";
 import { useCallback, useMemo, useState } from "react";
-import { sortItemsByTimestamp } from "@/lib/epub/sort";
+import { sortItemsByTimestamp } from "@/lib/format";
 import type { EpubSortOrder, FeedPostItem } from "@/types/ui";
 import {
   deselectAllPosts,

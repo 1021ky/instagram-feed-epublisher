@@ -308,6 +308,8 @@ describe("トップページ全体の結合振る舞い", () => {
       expect(sentBody.coverTheme).toBe("slate");
       expect(sentBody.metadata.title).toBe("100日チャレンジの記録");
       expect(sentBody.selectedMediaIds).toHaveLength(100);
+      expect("demoMode" in sentBody).toBe(false);
+      expect("items" in sentBody).toBe(false);
     });
 
     it("EPUB 生成完了モーダル表示中は背面が inert 化され、閉じた後も完了バナーから再表示できること", async () => {

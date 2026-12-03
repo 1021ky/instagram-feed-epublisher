@@ -1,19 +1,17 @@
 /**
  * @file 投稿リストの選定・ソート・カルーセル展開および並列メディア取得を行い、EPUBチャプター材料を準備するモジュール。
  */
-import { DEFAULT_CHAPTER_TITLE_TEMPLATE, resolveChapterTitle } from "@/lib/epub/chapter-title";
-import { saveMediaBinary } from "@/lib/epub/media-downloader";
-import { sortItemsByTimestamp } from "@/lib/epub/sort";
-import { type ChapterImage, renderChapterHtml } from "@/lib/epub/template-renderer";
-import type { EpubChapter, EpubSortOrder } from "@/lib/epub/types";
-import { DEFAULT_TIME_ZONE } from "@/lib/format/date";
+import { DEFAULT_TIME_ZONE, sortItemsByTimestamp } from "@/lib/format";
+import { type InstagramMedia, resolveMediaImagesForEpub } from "@/lib/instagram";
 import {
   fetchMediaBinaries,
   INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
-} from "@/lib/instagram/media-fetcher";
-import { resolveMediaImagesForEpub } from "@/lib/instagram/media-resolver";
-import type { InstagramMedia } from "@/lib/instagram/types";
+} from "@/lib/instagram/internal/media-fetcher";
 import { getLogger } from "@/lib/logger";
+import { DEFAULT_CHAPTER_TITLE_TEMPLATE, resolveChapterTitle } from "../chapter-title";
+import type { EpubChapter, EpubSortOrder } from "../types";
+import { saveMediaBinary } from "./media-downloader";
+import { type ChapterImage, renderChapterHtml } from "./template-renderer";
 
 const logger = getLogger("epub.chapter-preparer");
 

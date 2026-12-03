@@ -37,7 +37,7 @@ jobs:
 
       - parallel:
           - name: Lint code
-            run: pnpm lint
+            run: pnpm lint:code
 
           - name: Build webapp
             run: pnpm build

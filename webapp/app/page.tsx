@@ -21,7 +21,7 @@ import {
 } from "@/features/epub-export";
 import { PostListStep, useFeedSelection } from "@/features/feed";
 import { FeedFilterStep, useFeedFilter } from "@/features/feed-filter";
-import { sampleDemoFeedData } from "@/lib/demo/sampleData";
+import { sampleDemoFeedData } from "@/lib/demo";
 
 /**
  * メインページコンポーネント。

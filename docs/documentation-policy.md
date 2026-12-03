@@ -64,6 +64,9 @@
 プロジェクトルートで以下のコマンドを実行できます：
 
 ```bash
+# 全種別のリントチェック（コード + Markdown + OpenAPI）
+pnpm lint
+
 # Markdown のリントチェック
 pnpm lint:md
 
@@ -73,18 +76,26 @@ pnpm lint:md:fix
 # Markdown / ソースコードのフォーマット
 pnpm format
 
+# フォーマット・型・Mermaid の一括チェック
+pnpm check
+
 # フォーマットチェックのみ
 pnpm format:check
 
-# Mermaid 図面の変換チェック
+# Mermaid 図面の変換チェック（ブラウザ未検出時は日本語で導入・PUPPETEER_EXECUTABLE_PATH を案内）
 pnpm check:mermaid
+
+# 完了前フル検証ゲート（lint -> check -> build -> test）
+pnpm verify
 ```
 
 ---
 
-## 5. CI / コミットフックによる品質保証
+## 5. CI / Git フックによる品質保証
 
-- **Pre-commit Hooks (Husky + lint-staged)**:
+- **Pre-commit Hooks (`.husky/pre-commit` + `lint-staged`)**:
   コミット時にステージされた `.md` ファイルに対して `oxfmt` と `markdownlint-cli2 --fix` が自動実行され、`.mmd` ファイルに対して `check-mermaid.mjs` による検証が自動実行されます。
-- **GitHub Actions CI (`webapp-ci.yml`)**:
-  Pull Request および `main` への push 時に、Markdown リント・フォーマットチェックおよび Mermaid 構文検証が必須チェックとして自動実行されます。
+- **Pre-push Hooks (`.husky/pre-push`)**:
+  `git push` 前に `pnpm verify` が自動実行され、コード・ドキュメント・Mermaid・ビルド・全テストの通過を強制します。
+- **GitHub Actions CI (`document-ci.yml`)**:
+  Pull Request および `main` への push 時に、Markdown リント・フォーマットチェック・Mermaid 構文検証・OpenAPI リントが必須チェックとして自動実行されます。

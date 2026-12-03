@@ -7,21 +7,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
-import { sampleDemoFeedData } from "@/lib/demo/sampleData";
-import {
-  generateDemoEpub,
-  generateFeedEpub,
-  renderEpubToBuffer,
-  resolveAllowedDemoItems,
-  selectMediaItems,
-} from "@/lib/epub/epub-generation-service";
-import { EpubRequestValidationError } from "@/lib/epub/epub-request.schema";
-import { fetchGraphMedia } from "@/lib/instagram/graph-client";
-import type { InstagramMedia } from "@/lib/instagram/types";
-
-vi.mock("@/lib/instagram/graph-client", () => ({
-  fetchGraphMedia: vi.fn(),
-}));
+import type { InstagramMedia } from "@/lib/instagram";
+import { generateEpub, renderEpubToBuffer, selectMediaItems } from "./epub-generation-service";
+import { EpubRequestValidationError, type NormalizedEpubRequest } from "./epub-request.schema";
 
 /** 元の fetch 実装（テスト後に確実に復元する） */
 const originalFetch = globalThis.fetch;
@@ -49,6 +37,22 @@ const samplePosts: InstagramMedia[] = [
     timestamp: "2026-09-02T00:00:00.000Z",
   },
 ];
+
+/** `generateEpub` の検証で共通利用する正規化済みリクエストのベースフィクスチャ */
+const baseNormalizedPayload: NormalizedEpubRequest = {
+  filter: { hashtag: "#test", maxCount: 10 },
+  metadata: {
+    title: "Filtered Book",
+    author: "Author",
+    contact: "",
+    instagramUrl: "",
+    coverTheme: "ivory",
+  },
+  coverTheme: "ivory",
+  sortOrder: "asc",
+  chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
+  timeZone: "UTC",
+};
 
 /**
  * 外部画像 CDN 応答を模擬する Response を生成します。
@@ -161,7 +165,7 @@ describe("一時ディレクトリ管理付き EPUB 生成 (renderEpubToBuffer)"
   });
 });
 
-describe("フィードEPUB生成オーケストレーション (generateFeedEpub)", () => {
+describe("依存注入による共通 EPUB 生成パイプライン (generateEpub)", () => {
   let sampleImageBytes: Buffer;
 
   beforeEach(async () => {
@@ -177,144 +181,87 @@ describe("フィードEPUB生成オーケストレーション (generateFeedEpub
     vi.restoreAllMocks();
   });
 
-  it("対象投稿が 0 件になった場合に EpubRequestValidationError を送出すること", async () => {
-    vi.mocked(fetchGraphMedia).mockResolvedValueOnce(samplePosts);
+  it.each([
+    {
+      label: "selectedMediaIds で 1 件のみ抽出",
+      payload: { ...baseNormalizedPayload, selectedMediaIds: ["2"] },
+      expectedCount: 1,
+      presentChapter: "OEBPS/2.xhtml",
+      absentChapter: "OEBPS/1.xhtml",
+    },
+    {
+      label: "excludedMediaIds で 1 件を除外",
+      payload: { ...baseNormalizedPayload, excludedMediaIds: ["2"] },
+      expectedCount: 1,
+      presentChapter: "OEBPS/1.xhtml",
+      absentChapter: "OEBPS/2.xhtml",
+    },
+  ])(
+    "注入された fetchItems の結果へフィルタと選択条件 ($label) を適用して EPUB Buffer を返すこと",
+    async ({ payload, expectedCount, presentChapter, absentChapter }) => {
+      const tempPrefix = `epub-di-ok-${randomUUID()}-`;
+      const fetchItems = vi.fn().mockResolvedValueOnce(samplePosts);
 
-    await expect(
-      generateFeedEpub({
-        accessToken: "token",
-        payload: {
-          filter: { hashtag: "#nonexistent", maxCount: 10 },
-          metadata: {
-            title: "Book",
-            author: "",
-            contact: "",
-            instagramUrl: "",
-            coverTheme: "navy",
-          },
-          coverTheme: "navy",
-          sortOrder: "desc",
-          chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
-          timeZone: "UTC",
-        },
-      }),
-    ).rejects.toThrow(EpubRequestValidationError);
+      const { buffer, itemCount } = await generateEpub(payload, {
+        fetchItems,
+        tempPrefix,
+      });
 
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-  });
+      expect(fetchItems).toHaveBeenCalledWith(payload.filter);
+      expect(itemCount).toBe(expectedCount);
+      const entries = readEpubEntries(buffer);
+      expect(entries.get("mimetype")?.toString("utf8")).toBe("application/epub+zip");
+      expect(entries.has(presentChapter)).toBe(true);
+      expect(entries.has(absentChapter)).toBe(false);
 
-  it("フィルタ適用と選択投稿から有効な EPUB Buffer と収録件数を返すこと", async () => {
-    vi.mocked(fetchGraphMedia).mockResolvedValueOnce(samplePosts);
-
-    const { buffer, itemCount } = await generateFeedEpub({
-      accessToken: "token",
-      payload: {
-        filter: { hashtag: "#test", maxCount: 10 },
-        metadata: {
-          title: "Filtered Book",
-          author: "Author",
-          contact: "",
-          instagramUrl: "",
-          coverTheme: "ivory",
-        },
-        coverTheme: "ivory",
-        sortOrder: "asc",
-        chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
-        timeZone: "UTC",
-        selectedMediaIds: ["2"],
-      },
-    });
-
-    expect(itemCount).toBe(1);
-    const entries = readEpubEntries(buffer);
-    expect(entries.has("OEBPS/2.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/1.xhtml")).toBe(false);
-  });
-});
-
-describe("デモ用EPUB生成サービス (resolveAllowedDemoItems / generateDemoEpub)", () => {
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-    vi.restoreAllMocks();
-  });
-
-  it("同梱サンプルと一致するデモ投稿のみを正本データとして許可すること", () => {
-    const allowed = resolveAllowedDemoItems(sampleDemoFeedData.posts.slice(0, 2));
-    expect(allowed).toEqual(sampleDemoFeedData.posts.slice(0, 2));
-  });
+      const remainingDirs = (await readdir(os.tmpdir())).filter((name) =>
+        name.startsWith(tempPrefix),
+      );
+      expect(remainingDirs).toEqual([]);
+    },
+  );
 
   it.each([
     {
-      label: "存在しない ID",
-      item: {
-        ...sampleDemoFeedData.posts[0],
-        id: "unknown-demo-id",
+      label: "ハッシュタグ条件に一致する投稿が 0 件",
+      payload: {
+        ...baseNormalizedPayload,
+        filter: { hashtag: "#nonexistent", maxCount: 10 },
       },
     },
     {
-      label: "media_url の改ざん",
-      item: {
-        ...sampleDemoFeedData.posts[0],
-        media_url: "https://evil.example.com/fake.jpg",
+      label: "selectedMediaIds に一致する投稿が 0 件",
+      payload: {
+        ...baseNormalizedPayload,
+        selectedMediaIds: ["nonexistent-id"],
       },
     },
-    {
-      label: "caption の改ざん",
-      item: {
-        ...sampleDemoFeedData.posts[0],
-        caption: "改ざんされたキャプション",
-      },
+  ])(
+    "絞り込み後の対象投稿が 0 件 ($label) の場合に EpubRequestValidationError を送出すること",
+    async ({ payload }) => {
+      const fetchItems = vi.fn().mockResolvedValueOnce(samplePosts);
+
+      await expect(
+        generateEpub(payload, {
+          fetchItems,
+          tempPrefix: "epub-di-empty-",
+        }),
+      ).rejects.toThrow(EpubRequestValidationError);
+
+      expect(globalThis.fetch).not.toHaveBeenCalled();
     },
-  ])("不正なデモデータ ($label) で EpubRequestValidationError を送出すること", ({ item }) => {
-    expect(() => resolveAllowedDemoItems([item])).toThrow(EpubRequestValidationError);
-    expect(() => resolveAllowedDemoItems([item])).toThrow("許可されていないデモデータです。");
-  });
+  );
 
-  it("generateDemoEpub が許可済みデモ投稿から有効な EPUB Buffer と収録件数を返すこと", async () => {
-    const { buffer, itemCount } = await generateDemoEpub({
-      filter: { maxCount: 2 },
-      items: sampleDemoFeedData.posts.slice(0, 2),
-      metadata: {
-        title: "Demo Service Book",
-        author: "@demo",
-        contact: "",
-        instagramUrl: "https://instagram.com/demo",
-        coverTheme: "purple",
-      },
-      coverTheme: "purple",
-      sortOrder: "asc",
-      chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
-      timeZone: "UTC",
-    });
-
-    expect(itemCount).toBe(2);
-    const entries = readEpubEntries(buffer);
-    expect(entries.get("mimetype")?.toString("utf8")).toBe("application/epub+zip");
-    expect(entries.has("OEBPS/demo-001.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/demo-002.xhtml")).toBe(true);
-  });
-
-  it("generateDemoEpub が絞り込み結果 0 件時に EpubRequestValidationError を送出すること", async () => {
-    const fetchSpy = vi.fn();
-    globalThis.fetch = fetchSpy;
+  it("注入された fetchItems が例外を送出した場合にそのまま伝播すること", async () => {
+    const fetchItems = vi.fn().mockRejectedValueOnce(new Error("Upstream fetch failed"));
 
     await expect(
-      generateDemoEpub({
-        filter: { hashtag: "#nonexistent-demo-tag", maxCount: 10 },
-        metadata: {
-          title: "Demo Book",
-          author: "",
-          contact: "",
-          instagramUrl: "",
-          coverTheme: "navy",
-        },
-        coverTheme: "navy",
-        sortOrder: "desc",
-        chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
-        timeZone: "UTC",
+      generateEpub(baseNormalizedPayload, {
+        fetchItems,
+        tempPrefix: "epub-di-fail-",
       }),
-    ).rejects.toThrow(EpubRequestValidationError);
+    ).rejects.toThrow("Upstream fetch failed");
 
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });
