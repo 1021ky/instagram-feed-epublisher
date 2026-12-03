@@ -214,10 +214,10 @@ importers:
         version: 6.2.3(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       '@logtape/adaptor-winston':
         specifier: 2.3.6
-        version: 2.3.6(@logtape/logtape@2.3.6)(winston@3.19.0)
+        version: 2.3.6(@logtape/logtape@2.4.3)(winston@3.19.0)
       '@logtape/logtape':
-        specifier: 2.3.6
-        version: 2.3.6
+        specifier: 2.4.3
+        version: 2.4.3
       better-auth:
         specifier: 1.4.14
         version: 1.4.14(next@15.5.29(@babel/core@7.29.13(supports-color@7.2.0))(@playwright/test@1.63.0)(@types/node@25.9.8)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@4.1.11)
@@ -1105,8 +1105,8 @@ packages:
       '@logtape/logtape': ^2.3.6
       winston: ^3.17.0
 
-  '@logtape/logtape@2.3.6':
-    resolution: {integrity: sha512-1ajI6YRkq+gIpgYVhOcJ4Mn5QUarSvWnnuj8SNMjwrjIcOy1ANEIcZyaLN+vPtL2MCa845D8ghXR8xDA+c3Khg==}
+  '@logtape/logtape@2.4.3':
+    resolution: {integrity: sha512-EkXZ9QjKT3yTeA3HN3eCNlMJ0heTx3+WIC1RUAH68qvkqIZRwIbRSBzM7vBXSjtf4qSON9h0j9X1gvQeIywr+w==}
 
   '@mermaid-js/layout-elk@0.2.3':
     resolution: {integrity: sha512-m46RVGfvKK1PSMdAFGDz2nksI4jusEkFxvf0lb48bYWmqLQxZpjtpruiw29MbOy9rlWJtuMf9EzG9fAF8CVZbg==}
@@ -5212,12 +5212,12 @@ snapshots:
       - react-native-b4a
       - supports-color
 
-  '@logtape/adaptor-winston@2.3.6(@logtape/logtape@2.3.6)(winston@3.19.0)':
+  '@logtape/adaptor-winston@2.3.6(@logtape/logtape@2.4.3)(winston@3.19.0)':
     dependencies:
-      '@logtape/logtape': 2.3.6
+      '@logtape/logtape': 2.4.3
       winston: 3.19.0
 
-  '@logtape/logtape@2.3.6': {}
+  '@logtape/logtape@2.4.3': {}
 
   '@mermaid-js/layout-elk@0.2.3(mermaid@11.17.2)':
     dependencies:
