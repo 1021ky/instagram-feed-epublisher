@@ -46,19 +46,20 @@ describe("ハッシュタグクイック選択 (HashtagQuickSelect)", () => {
       unexpectedSubstrings: ["よく使うハッシュタグを集計中..."],
       expectEmptyHtml: false,
     },
-  ])("$label", ({ props, expectedSubstrings, unexpectedSubstrings, expectEmptyHtml }) => {
-    const html = renderToStaticMarkup(<HashtagQuickSelect {...props} />);
+  ])(
+    "ハッシュタグ候補状態ごとの描画: $label",
+    ({ props, expectedSubstrings, unexpectedSubstrings, expectEmptyHtml }) => {
+      const html = renderToStaticMarkup(<HashtagQuickSelect {...props} />);
 
-    if (expectEmptyHtml) {
-      expect(html).toBe("");
-    }
-    for (const expected of expectedSubstrings) {
-      expect(html).toContain(expected);
-    }
-    for (const unexpected of unexpectedSubstrings) {
-      expect(html).not.toContain(unexpected);
-    }
-  });
+      expect(html === "").toBe(expectEmptyHtml);
+      for (const expected of expectedSubstrings) {
+        expect(html).toContain(expected);
+      }
+      for (const unexpected of unexpectedSubstrings) {
+        expect(html).not.toContain(unexpected);
+      }
+    },
+  );
 
   it("候補が MAX_QUICK_SELECT_CHIPS (10件) を超える場合、上位10件のみチップ描画されること", () => {
     const manySuggestions = Array.from({ length: 15 }, (_, idx) => ({

@@ -25,10 +25,8 @@ describe("投稿フッターステータス (PostFooterStatus)", () => {
     );
 
     expect(html).toContain(expectedStatus);
-    if (expectedLike) {
-      expect(html).toContain(expectedLike);
-    } else {
-      expect(html).not.toContain("いいね:");
-    }
+    const hasLike = expectedLike !== undefined;
+    expect(html.includes("いいね:")).toBe(hasLike);
+    expect(html.includes(expectedLike ?? "いいね:")).toBe(hasLike);
   });
 });

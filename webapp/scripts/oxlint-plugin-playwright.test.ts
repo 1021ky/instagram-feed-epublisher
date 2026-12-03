@@ -5,6 +5,8 @@ import { RuleTester } from "oxlint/plugins-dev";
 import { describe, it } from "vitest";
 import { rules } from "./oxlint-plugin-playwright.mjs";
 
+/** RuleTester の動的スイート名を Vitest の describe へ委譲するためのエイリアス */
+const registerSuite = describe;
 RuleTester.describe = ((text: string, fn: () => void) => {
   const label =
     text === "valid"
@@ -12,7 +14,7 @@ RuleTester.describe = ((text: string, fn: () => void) => {
       : text === "invalid"
         ? "異常系（違反として検出されるコード）"
         : text;
-  return describe(label, fn);
+  return registerSuite(label, fn);
 }) as typeof RuleTester.describe;
 RuleTester.it = it;
 

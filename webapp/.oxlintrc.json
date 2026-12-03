@@ -558,6 +558,23 @@
       }
     },
     {
+      "files": ["**/*.test.{ts,tsx}"],
+      "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "vitest"],
+      "jsPlugins": ["./scripts/oxlint-plugin-testing.mjs"],
+      "rules": {
+        "vitest/no-focused-tests": "error",
+        "vitest/no-disabled-tests": "error",
+        "vitest/no-conditional-expect": "error",
+        "vitest/prefer-each": "error",
+        "vitest/no-identical-title": "error",
+        "vitest/expect-expect": "error",
+        "vitest/valid-title": "error",
+        "testing/require-japanese-test-title": "error",
+        "testing/no-temp-test-id": "error",
+        "testing/no-fs-promises-mock": "error"
+      }
+    },
+    {
       "files": ["e2e/**/*.ts"],
       "jsPlugins": ["./scripts/oxlint-plugin-playwright.mjs"],
       "plugins": ["eslint", "typescript", "unicorn", "oxc", "vitest"],
@@ -575,10 +592,15 @@
     },
     {
       "files": ["e2e/**/*.spec.ts"],
-      "jsPlugins": ["./scripts/oxlint-plugin-playwright.mjs"],
+      "jsPlugins": [
+        "./scripts/oxlint-plugin-playwright.mjs",
+        "./scripts/oxlint-plugin-testing.mjs"
+      ],
       "rules": {
         "playwright-best-practices/no-direct-locators-in-spec": "error",
-        "playwright-best-practices/require-custom-fixture-import": "error"
+        "playwright-best-practices/require-custom-fixture-import": "error",
+        "testing/require-japanese-test-title": "error",
+        "testing/no-temp-test-id": "error"
       }
     },
     {
