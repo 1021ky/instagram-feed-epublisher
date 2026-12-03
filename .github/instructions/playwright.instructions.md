@@ -17,10 +17,11 @@ applyTo:
 
 ## 2. 静的コード解析（`oxlint`）による機械的ゲート
 
-`webapp/.oxlintrc.json` および `webapp/scripts/oxlint-plugin-playwright.mjs` により、以下のルールが `pnpm lint`（ローカル・pre-commit・GitHub Actions CI）で強制されます：
+`webapp/.oxlintrc.json`（設定正本）により、以下のルールが `pnpm lint`（ローカル・pre-commit・GitHub Actions CI）で強制されます：
 
 - `.spec.ts` 内での直接ロケータ呼び出し（`page.getByRole`, `page.locator` 等）および `page.goto` の禁止（`e2e/pages/` の Page Object 経由を強制）
 - `.spec.ts` での `e2e/fixtures/test.ts` からの `{ test, expect }` インポート強制
+- `.spec.ts` での日本語テストタイトル必須および一時採番（`UT-`/`IT-`/`TC-`/`E2E-`）禁止
 - Page Object（`e2e/pages/*.ts`）内での `expect(...)` アサーション記述禁止
 - Page Object 内での脆弱な CSS クラス / ID / XPath セレクタ禁止（`getByRole`, `getByLabel`, `getByPlaceholder`, `getByText` を優先）
 - 非 Web-First アサーション（`expect(await locator.isVisible())` 等）の禁止と `await` 漏れ防止

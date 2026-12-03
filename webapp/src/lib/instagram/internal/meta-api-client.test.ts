@@ -289,10 +289,11 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
     expect(graphErr.fbtraceId).toBe("trace-auth-expired");
   });
 
-  it.each([
-    {
-      label: "リトライ不可の認証エラー",
-      payload: {
+  it("HTTP 200 JSON にリトライ不可の認証エラーが含まれる場合はリトライせず 401 認証エラーとして送出される", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
         error: {
           message: "Error validating access token: Session has expired",
           type: "OAuthException",
@@ -300,77 +301,65 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
           is_transient: false,
           fbtrace_id: "trace-auth-200",
         },
-      },
-      expectedKind: "auth",
-      expectedStatus: 401,
-      expectedCalls: 1,
-    },
-    {
-      label: "リトライ可能な一時エラー",
-      payload: {
-        error: {
-          message: "(#2) Service temporarily unavailable",
-          type: "OAuthException",
-          code: 2,
-          is_transient: true,
-          fbtrace_id: "trace-transient-200",
-        },
-      },
-      expectedKind: "upstream",
-      expectedStatus: 502,
-      expectedCalls: 2,
-    },
-  ])(
-    "HTTP 200 JSON に error が含まれる場合（$label）もエラー種別どおりに分類される",
-    async ({ payload, expectedKind, expectedStatus, expectedCalls }) => {
-      const successResponse = {
+      }),
+    } as Response);
+    globalThis.fetch = fetchMock;
+
+    await expect(
+      requestMetaGraphApi({
+        path: "/me",
+        accessToken: "valid-token",
+        retries: 3,
+        minRetryDelayMs: 1,
+        maxRetryDelayMs: 5,
+        randomizeRetry: false,
+      }),
+    ).rejects.toMatchObject({
+      kind: "auth",
+      status: 401,
+      code: 190,
+      recommendedHttpStatus: 401,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("HTTP 200 JSON にリトライ可能な一時エラーが含まれる場合はリトライ後に成功レスポンスを返す", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          error: {
+            message: "(#2) Service temporarily unavailable",
+            type: "OAuthException",
+            code: 2,
+            is_transient: true,
+            fbtrace_id: "trace-transient-200",
+          },
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
         ok: true,
         status: 200,
         json: async () => ({ id: "ok" }),
-      } as Response;
+      } as Response);
+    globalThis.fetch = fetchMock;
 
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 200,
-          json: async () => payload,
-        } as Response)
-        .mockResolvedValueOnce(successResponse);
-      globalThis.fetch = fetchMock;
+    await expect(
+      requestMetaGraphApi<{ id: string }>({
+        path: "/me",
+        accessToken: "valid-token",
+        retries: 3,
+        minRetryDelayMs: 1,
+        maxRetryDelayMs: 5,
+        randomizeRetry: false,
+      }),
+    ).resolves.toEqual({ id: "ok" });
 
-      if (expectedKind === "auth") {
-        await expect(
-          requestMetaGraphApi({
-            path: "/me",
-            accessToken: "valid-token",
-            retries: 3,
-            minRetryDelayMs: 1,
-            maxRetryDelayMs: 5,
-            randomizeRetry: false,
-          }),
-        ).rejects.toMatchObject({
-          kind: "auth",
-          status: expectedStatus,
-          code: 190,
-          recommendedHttpStatus: expectedStatus,
-        });
-      } else {
-        await expect(
-          requestMetaGraphApi<{ id: string }>({
-            path: "/me",
-            accessToken: "valid-token",
-            retries: 3,
-            minRetryDelayMs: 1,
-            maxRetryDelayMs: 5,
-            randomizeRetry: false,
-          }),
-        ).resolves.toEqual({ id: "ok" });
-      }
-
-      expect(fetchMock).toHaveBeenCalledTimes(expectedCalls);
-    },
-  );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 
   it("リクエストが timeoutMs を超過した場合に AbortSignal で中断されリトライされる", async () => {
     const fetchMock = vi

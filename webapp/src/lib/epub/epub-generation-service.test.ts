@@ -89,7 +89,7 @@ describe("投稿選択抽出 (selectMediaItems)", () => {
       excludedMediaIds: ["1"],
       expectedIds: ["2"],
     },
-  ])("$label", ({ selectedMediaIds, excludedMediaIds, expectedIds }) => {
+  ])("投稿選択抽出の条件: $label", ({ selectedMediaIds, excludedMediaIds, expectedIds }) => {
     const result = selectMediaItems(samplePosts, selectedMediaIds, excludedMediaIds);
     expect(result.map((item) => item.id)).toEqual(expectedIds);
   });

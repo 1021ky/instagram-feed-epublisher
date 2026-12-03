@@ -24,36 +24,54 @@ function extractLinks(element: ReactElement): string[] {
 }
 
 /**
+ * 単一のリンク URL が実在する内部ページまたは有効な外部・アンカーリンクかを検証し、
+ * 不正な場合はエラーメッセージを返す。
+ */
+function validateLink(href: string): string | null {
+  if (href.startsWith("/")) {
+    const cleanPath = href.split("?")[0].split("#")[0];
+    const targetPageFile =
+      cleanPath === "/"
+        ? resolve(process.cwd(), "app/page.tsx")
+        : resolve(process.cwd(), `app${cleanPath}/page.tsx`);
+
+    if (!existsSync(targetPageFile)) {
+      return `リンク切れが検出されました: href="${href}" に対応するページファイル (${targetPageFile}) が存在しません。`;
+    }
+    return null;
+  }
+
+  if (href.startsWith("http://") || href.startsWith("https://")) {
+    try {
+      const parsed = new URL(href);
+      if (parsed.hostname.length === 0 || !["http:", "https:"].includes(parsed.protocol)) {
+        return `無効な外部リンクが検出されました: "${href}"`;
+      }
+      return null;
+    } catch {
+      return `無効な外部リンクが検出されました: "${href}"`;
+    }
+  }
+
+  if (href.startsWith("#") || href.startsWith("mailto:")) {
+    return href.length > 1 ? null : `無効なリンクが検出されました: "${href}"`;
+  }
+
+  return `不正なリンク形式が検出されました: "${href}"`;
+}
+
+/**
  * 内部リンクが実在する App Router ページを指しているか、
  * および外部リンクが有効な URL 形式かを検証する。
  */
 function verifyLinks(links: string[]) {
   expect(links.length).toBeGreaterThan(0);
 
-  for (const href of links) {
-    if (href.startsWith("/")) {
-      const cleanPath = href.split("?")[0].split("#")[0];
-      const targetPageFile =
-        cleanPath === "/"
-          ? resolve(process.cwd(), "app/page.tsx")
-          : resolve(process.cwd(), `app${cleanPath}/page.tsx`);
+  const errors = links
+    .map((href) => validateLink(href))
+    .filter((message): message is string => message !== null);
 
-      const exists = existsSync(targetPageFile);
-      expect(
-        exists,
-        `リンク切れが検出されました: href="${href}" に対応するページファイル (${targetPageFile}) が存在しません。`,
-      ).toBe(true);
-    } else if (href.startsWith("http://") || href.startsWith("https://")) {
-      expect(() => new URL(href)).not.toThrow();
-      const parsed = new URL(href);
-      expect(parsed.hostname.length).toBeGreaterThan(0);
-      expect(["http:", "https:"]).toContain(parsed.protocol);
-    } else if (href.startsWith("#") || href.startsWith("mailto:")) {
-      expect(href.length).toBeGreaterThan(1);
-    } else {
-      throw new Error(`不正なリンク形式が検出されました: "${href}"`);
-    }
-  }
+  expect(errors, errors.join("\n")).toEqual([]);
 }
 
 describe("サイト内リンク切れ検証テスト", () => {

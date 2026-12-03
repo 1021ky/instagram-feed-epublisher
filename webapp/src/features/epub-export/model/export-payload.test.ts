@@ -151,11 +151,7 @@ describe("EPUB 装丁設定とペイロード組み立て (export-payload)", () 
     ])("$label に期待通り反映されること", ({ current, username, expectSameRef, expected }) => {
       const next = applyUsernameDefaultsToSettings(current, username);
 
-      if (expectSameRef) {
-        expect(next).toBe(current);
-      } else {
-        expect(next).not.toBe(current);
-      }
+      expect(next === current).toBe(expectSameRef);
 
       expect(next.title).toBe(expected.title);
       expect(next.author).toBe(expected.author);

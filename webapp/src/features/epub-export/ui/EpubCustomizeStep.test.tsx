@@ -100,20 +100,10 @@ describe("EPUB装丁設定ステップ (EpubCustomizeStep)", () => {
       expect(html).toContain('required=""');
       expect(html).toContain('aria-required="true"');
 
-      if (expectError) {
-        expect(html).toContain('role="alert"');
-        expect(html).toContain("書籍タイトルを入力してください");
-        expect(html).toContain('aria-invalid="true"');
-      } else {
-        expect(html).not.toContain('role="alert"');
-        expect(html).not.toContain('aria-invalid="true"');
-      }
-
-      if (expectRestoreButton) {
-        expect(html).toContain("推奨タイトルを入力");
-      } else {
-        expect(html).not.toContain("推奨タイトルを入力");
-      }
+      expect(html.includes('role="alert"')).toBe(expectError);
+      expect(html.includes("書籍タイトルを入力してください")).toBe(expectError);
+      expect(html.includes('aria-invalid="true"')).toBe(expectError);
+      expect(html.includes("推奨タイトルを入力")).toBe(expectRestoreButton);
     },
   );
 });
