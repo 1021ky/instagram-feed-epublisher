@@ -440,5 +440,30 @@ describe("サーバー構造化ロガー (logger)", () => {
         expect(fileEntry.method).toBe("GET");
       });
     });
+
+    it("logDir が未作成のネストされたディレクトリでも自動作成して日次ログファイルを出力すること", async () => {
+      await withTempLogDir(async (baseDir) => {
+        const nestedLogDir = path.join(baseDir, "nested", "logs");
+        const memoryStdout = createMemoryStdout();
+        const configured = configureServerLogger(
+          { NODE_ENV: "development", LOG_LEVEL: "info" },
+          { stdout: memoryStdout.stream, logDir: nestedLogDir },
+        );
+
+        try {
+          getLogger("api.auth").info("Nested log directory test", { ok: true });
+        } finally {
+          await configured.close();
+        }
+
+        const files = await readdir(nestedLogDir);
+        expect(files).toHaveLength(1);
+        expect(files[0]).toMatch(/^\d{4}-\d{2}-\d{2}\.log$/);
+        const content = await readFile(path.join(nestedLogDir, files[0]), "utf8");
+        const fileEntry = JSON.parse(content.trim()) as Record<string, unknown>;
+        expect(fileEntry.message).toBe("[api.auth] Nested log directory test");
+        expect(fileEntry.ok).toBe(true);
+      });
+    });
   });
 });

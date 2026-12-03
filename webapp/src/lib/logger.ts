@@ -4,6 +4,7 @@
  * 開発環境では人間可読なコンソール出力と日次ログファイル出力を行う。
  * `NODE_ENV=test` または `LOG_LEVEL=silent` の場合は stdout・ファイル出力を完全に抑止する。
  */
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { Writable } from "node:stream";
 import { inspect } from "node:util";
@@ -356,6 +357,7 @@ function createWinstonTransports(
   if (env.isDevelopment) {
     const today = new Date().toISOString().split("T")[0];
     const logDir = options.logDir ?? path.join(process.cwd(), "logs");
+    mkdirSync(logDir, { recursive: true });
     const logFilePath = path.join(logDir, `${today}.log`);
 
     transports.push(
