@@ -390,12 +390,12 @@ function closeWinstonLogger(winstonLogger: winston.Logger): Promise<void> {
 /**
  * サーバー側 LogTape + Winston ロガーを指定環境設定で構成（または再構成）する。
  *
- * @param envSource - 参照する環境変数マップ（省略時は `process.env`）
+ * @param envSource - 参照する環境変数マップ（省略時は `getLoggerEnv()` の既定値を使用）
  * @param options - 出力先ストリームやログディレクトリの差し替えオプション
  * @returns トランスポートを安全に閉じるためのハンドル
  */
 export function configureServerLogger(
-  envSource: Record<string, string | undefined> = process.env,
+  envSource?: Record<string, string | undefined>,
   options: ServerLoggerOptions = {},
 ): ConfiguredServerLogger {
   if (activeWinstonLogger) {
