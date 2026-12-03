@@ -47,9 +47,9 @@ Route Handler を HTTP 境界のみに限定し、業務ロジック・外部 AP
 **Constraints:**
 
 - 新規・変更した BFF エンドポイント（`/api/auth/[...all]` 除く）は必ず `webapp/scripts/openapi/bff-document.ts` に登録し、Node スクリプトから安全に読み込めるクライアント共用公開口（`@/lib/<domain>`）のみからスキーマを import すること（MUST）。
-- 本番サーバーに `/api/openapi.json` 等の仕様書配信エンドポイントは公開しないこと（MUST NOT — ADR-0002）。
+- 本番サーバーに `/api/openapi.json` 等の仕様書配信エンドポイントは公開しないこと（MUST NOT — ADR-0002、`pnpm test:small` で機械検証）。
 - 外部 Meta OAuth / Graph API 契約（`docs/openapi/instagram-graph-api.openapi.yaml`）に内部 BFF エンドポイントや BFF 専用スキーマを混在させてはならない（MUST NOT）。
-- `webapp/scripts/openapi/bff-document.test.ts` の自動ルート網羅テストおよび Route Handler 結合テスト（`assertValidOpenApiSchema(buildBffOpenApiDocument(), ...)`）で契約適合を検証すること（MUST）。
+- `webapp/scripts/openapi/bff-document.test.ts` の自動ルート網羅・非公開検証テストおよび Route Handler 結合テスト（`assertValidOpenApiSchema(buildBffOpenApiDocument(), ...)`）で契約適合を検証すること（MUST）。
 
 ### 4. クライアント API ラッパーと環境変数アクセサの整合
 
@@ -57,9 +57,9 @@ Route Handler を HTTP 境界のみに限定し、業務ロジック・外部 AP
 
 **Constraints:**
 
-- UI / Feature フックから BFF を呼ぶ際は `webapp/src/lib/client/` に専用ラッパー関数を配置し、`api-client.ts` の `extractApiErrorDetail` と `parseValidatedJsonResponse` を用いてエラー解析と Zod ランタイムレスポンス検証を行うこと（MUST）。
+- UI / Feature 層から直接 `fetch` を呼び出してはならない（MUST NOT — `pnpm lint` で機械検証）。BFF 呼び出しは `webapp/src/lib/client/` に専用ラッパー関数を配置し、`api-client.ts` の `extractApiErrorDetail` と `parseValidatedJsonResponse` を用いてエラー解析と Zod ランタイムレスポンス検証を行うこと（MUST）。
 - リクエスト／レスポンス型は Zod スキーマの推論型（`z.input` / `z.output`）と整合させること（MUST）。
-- `process.env` を各ファイルで直接参照せず、`webapp/src/lib/env.ts` の遅延評価型 Zod v4 アクセサ経由で取得・検証すること（MUST）。
+- `src/lib/env.ts` 以外のアプリケーションコードで `process.env` を直接参照してはならない（MUST NOT — `pnpm lint` で機械検証）。必ず `webapp/src/lib/env.ts` の遅延評価型 Zod v4 アクセサ経由で取得・検証すること（MUST）。
 
 ### 5. 機械的品質ゲートとセルフレビュー
 
@@ -77,13 +77,13 @@ pnpm build
 
 #### セルフレビューチェックリスト
 
-- [ ] Route Handler にビジネスロジック、一時リソース操作、手書きエラー JSON 構築が残っておらず、`@/lib/<domain>/index.server` 経由のみでドメインを呼び出しているか？
-- [ ] `index.server.ts` に `import "server-only";` が記述され、クライアント共用 `index.ts` にサーバー依存が混入していないか？
+> [!NOTE]
+> 依存境界・Node 標準モジュール直 import・手書きエラー JSON・`process.env` 直参照・フロントエンドからの `fetch` 直呼び出し（`pnpm lint`）、および BFF ルート網羅・`/api/openapi*` 非公開制約・`import "server-only"` ガード（`pnpm test:small`）は機械検証されます。目視セルフレビューでは意味的品質に集中してください。
+
+- [ ] Route Handler にビジネスロジックやドメイン判断が漏れ出ていないか？
 - [ ] クエリ・ボディ・レスポンスの Zod v4 スキーマに `.meta()` が付与され、不正入力で `400` が返るか？
-- [ ] `webapp/scripts/openapi/bff-document.ts` に全 BFF ルートが登録され、`pnpm lint:openapi` が警告・エラー 0 件で通るか？
 - [ ] `docs/openapi/instagram-graph-api.openapi.yaml` に内部 BFF 定義が混入していないか？
-- [ ] クライアント API ラッパーが共通エラー解析と Zod ランタイム検証を利用し、UI フォームと共通バリデーションを共有しているか？
-- [ ] `process.env` の直接参照が増えておらず、`src/lib/env.ts` 経由で検証されているか？
+- [ ] クライアント API ラッパーが共通エラー解析（`extractApiErrorDetail`）と Zod ランタイム検証（`parseValidatedJsonResponse`）を利用し、UI フォームと共通バリデーションを共有しているか？
 - [ ] `export` の有無を問わず全関数・型・インターフェース・クラス・コンストラクタに日本語 TSDoc が記載され、`architecture/require-jsdoc` の警告が変更対象ファイルで 0 件か？
 - [ ] 全テストが `vitest-test-authoring` SOP（日本語表記・`it.each` パラメータ化・Small/Medium 共通の古典派モック方針＝システム境界以外はモックしない）に準拠しているか？
 
