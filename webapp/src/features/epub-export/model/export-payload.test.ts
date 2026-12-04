@@ -151,11 +151,7 @@ describe("EPUB 装丁設定とペイロード組み立て (export-payload)", () 
     ])("$label に期待通り反映されること", ({ current, username, expectSameRef, expected }) => {
       const next = applyUsernameDefaultsToSettings(current, username);
 
-      if (expectSameRef) {
-        expect(next).toBe(current);
-      } else {
-        expect(next).not.toBe(current);
-      }
+      expect(next === current).toBe(expectSameRef);
 
       expect(next.title).toBe(expected.title);
       expect(next.author).toBe(expected.author);
@@ -175,35 +171,23 @@ describe("EPUB 装丁設定とペイロード組み立て (export-payload)", () 
   describe("EPUB リクエストペイロード組み立て (buildEpubExportPayload)", () => {
     it.each([
       {
-        label: "デモモード・昇順 (asc)",
-        isDemoMode: true,
+        label: "昇順 (asc)",
         sortOrder: "asc" as const,
-        expectedItemIds: ["post-old", "post-new"],
       },
       {
-        label: "デモモード・降順 (desc)",
-        isDemoMode: true,
+        label: "降順 (desc)",
         sortOrder: "desc" as const,
-        expectedItemIds: ["post-new", "post-old"],
-      },
-      {
-        label: "通常モード（items は未設定）",
-        isDemoMode: false,
-        sortOrder: "asc" as const,
-        expectedItemIds: undefined,
       },
     ])(
-      "$label の場合にタイトルのトリム・カルーセル選択・items 出力が期待通り組み立てられること",
-      ({ isDemoMode, sortOrder, expectedItemIds }) => {
+      "$label の場合にタイトルのトリム・選択ID・カルーセル選択が統一スキーマで組み立てられ、demoMode や items を含まないこと",
+      ({ sortOrder }) => {
         const payload = buildEpubExportPayload({
-          isDemoMode,
           filter: { ...baseFilter, sortOrder },
           settings: { ...baseSettings, sortOrder },
           selectedPosts: sampleSelectedPosts,
           timeZone: "Asia/Tokyo",
         });
 
-        expect(payload.demoMode).toBe(isDemoMode);
         expect(payload.metadata).toEqual({
           title: "旅の記録",
           subtitle: "2026 秋",
@@ -220,20 +204,13 @@ describe("EPUB 装丁設定とペイロード組み立て (export-payload)", () 
         expect(payload.selectedCarouselChildren).toEqual({
           "post-new": ["c1", "c3"],
         });
-
-        if (expectedItemIds) {
-          expect(payload.items?.map((item) => item.id)).toEqual(expectedItemIds);
-          expect("like_count" in (payload.items?.[0] ?? {})).toBe(false);
-          expect("selected" in (payload.items?.[0] ?? {})).toBe(false);
-        } else {
-          expect(payload.items).toBeUndefined();
-        }
+        expect("demoMode" in payload).toBe(false);
+        expect("items" in payload).toBe(false);
       },
     );
 
     it("カルーセル個別選択がない場合は selectedCarouselChildren プロパティを含めないこと", () => {
       const payload = buildEpubExportPayload({
-        isDemoMode: false,
         filter: baseFilter,
         settings: baseSettings,
         selectedPosts: [sampleSelectedPosts[1]],

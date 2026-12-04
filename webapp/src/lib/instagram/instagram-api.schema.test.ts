@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ApiValidationError } from "@/lib/http/errors";
+import { ApiValidationError } from "@/lib/http";
 import {
   DEFAULT_MEDIA_MAX_COUNT,
   parseInstagramHashtagsQuery,
   parseInstagramMediaQuery,
   validateFeedFilter,
-} from "@/lib/instagram/instagram-api.schema";
+} from "./instagram-api.schema";
 
 describe("Instagram フィード取得クエリ検証 (parseInstagramMediaQuery)", () => {
   it("クエリ未指定時はデフォルト maxCount=200 を補完すること", () => {

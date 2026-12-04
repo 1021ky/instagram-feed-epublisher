@@ -88,4 +88,29 @@ describe("投稿カード (PostCard)", () => {
     expect(html).toContain("収録する写真を選択（2/3枚）");
     expect(html).toContain("overflow-x-auto");
   });
+
+  it("単一の label htmlFor で選択チェックボックスへ紐付け、label に aria-label を付与しないこと", () => {
+    const html = renderToStaticMarkup(
+      <PostCard post={sampleViewModel} onToggleSelect={vi.fn()} index={1} />,
+    );
+
+    const labelOpenTags = html.match(/<label\b[^>]*>/g) ?? [];
+    expect(labelOpenTags).toHaveLength(1);
+    expect(labelOpenTags[0]).toContain('for="');
+    expect(labelOpenTags[0]).not.toContain("aria-label=");
+    expect(html).toContain("pr-16");
+  });
+
+  it("permalink が未設定のときは外部リンクを描画せず右余白予約も外すこと", () => {
+    const html = renderToStaticMarkup(
+      <PostCard
+        post={{ ...sampleViewModel, permalink: undefined }}
+        onToggleSelect={vi.fn()}
+        index={1}
+      />,
+    );
+
+    expect(html).not.toContain("Instagramで元の投稿を開く");
+    expect(html).not.toContain("pr-16");
+  });
 });

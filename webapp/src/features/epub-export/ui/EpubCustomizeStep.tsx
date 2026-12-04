@@ -6,7 +6,7 @@
 import type * as React from "react";
 import { FieldErrorMessage, FormInput } from "@/components/atoms";
 import { StepCardHeader } from "@/components/molecules";
-import { validateEpubTitle } from "@/lib/epub/epub-request.schema";
+import { validateEpubTitle } from "@/lib/epub";
 import type { EpubCustomSettings } from "@/types/ui";
 import { CoverThemeSelector } from "./CoverThemeSelector";
 
@@ -28,6 +28,10 @@ export interface EpubCustomizeStepProps {
 
 const TITLE_INPUT_ID = "epub-book-title-input";
 const TITLE_ERROR_ID = "epub-book-title-error";
+const SUBTITLE_INPUT_ID = "epub-book-subtitle-input";
+const AUTHOR_INPUT_ID = "epub-book-author-input";
+const CONTACT_INPUT_ID = "epub-book-contact-input";
+const INSTAGRAM_URL_INPUT_ID = "epub-book-instagram-url-input";
 
 /**
  * EPUB 書き出し向けの Step 3 装丁設定フォームを表示する。
@@ -89,42 +93,46 @@ export function EpubCustomizeStep({
           />
           <FieldErrorMessage id={TITLE_ERROR_ID} message={titleError} />
         </div>
-        <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
-          <span>サブタイトル</span>
+        <div className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
+          <label htmlFor={SUBTITLE_INPUT_ID}>サブタイトル</label>
           <FormInput
+            id={SUBTITLE_INPUT_ID}
             type="text"
             placeholder="100日チャレンジの振り返り"
             value={settings.subtitle ?? ""}
             onChange={(event) => update("subtitle", event.target.value)}
           />
-        </label>
-        <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
-          <span>著者名</span>
+        </div>
+        <div className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
+          <label htmlFor={AUTHOR_INPUT_ID}>著者名</label>
           <FormInput
+            id={AUTHOR_INPUT_ID}
             type="text"
             placeholder="@your_account"
             value={settings.author}
             onChange={(event) => update("author", event.target.value)}
           />
-        </label>
-        <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
-          <span>連絡先（メールなど）</span>
+        </div>
+        <div className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
+          <label htmlFor={CONTACT_INPUT_ID}>連絡先（メールなど）</label>
           <FormInput
+            id={CONTACT_INPUT_ID}
             type="text"
             placeholder="you@example.com"
             value={settings.contact ?? ""}
             onChange={(event) => update("contact", event.target.value)}
           />
-        </label>
-        <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">
-          <span>Instagram URL</span>
+        </div>
+        <div className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">
+          <label htmlFor={INSTAGRAM_URL_INPUT_ID}>Instagram URL</label>
           <FormInput
+            id={INSTAGRAM_URL_INPUT_ID}
             type="url"
             placeholder="https://instagram.com/your_account"
             value={settings.instagramUrl ?? ""}
             onChange={(event) => update("instagramUrl", event.target.value)}
           />
-        </label>
+        </div>
       </div>
 
       <div className="space-y-4 pt-1">

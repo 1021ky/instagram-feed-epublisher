@@ -16,7 +16,7 @@ describe("ハッシュタグ入力正規化とチップ選択ロジック (hasht
     { label: "全角 ＃ を除去", raw: "＃朝活", expected: "朝活" },
     { label: "記号なしはそのまま", raw: "旅行記録", expected: "旅行記録" },
     { label: "空文字はそのまま", raw: "", expected: "" },
-  ])("stripLeadingHash: $label", ({ raw, expected }) => {
+  ])("先頭シャープ除去 (stripLeadingHash): $label", ({ raw, expected }) => {
     expect(stripLeadingHash(raw)).toBe(expected);
   });
 
@@ -24,7 +24,7 @@ describe("ハッシュタグ入力正規化とチップ選択ロジック (hasht
     { label: "未定義", raw: undefined, expected: "" },
     { label: "大文字・先頭記号・空白を正規化", raw: " #Travel ", expected: "travel" },
     { label: "全角記号と NFD を NFC へ正規化", raw: "＃ふ\u309Aりん", expected: "ぷりん" },
-  ])("normalizeHashtagForComparison: $label", ({ raw, expected }) => {
+  ])("比較用ハッシュタグ正規化 (normalizeHashtagForComparison): $label", ({ raw, expected }) => {
     expect(normalizeHashtagForComparison(raw)).toBe(expected);
   });
 
@@ -62,7 +62,10 @@ describe("ハッシュタグ入力正規化とチップ選択ロジック (hasht
     { label: "空文字クリックで解除", current: "朝活", clicked: "", expected: undefined },
     { label: "空白のみクリックで解除", current: "朝活", clicked: "#   ", expected: undefined },
     { label: "全角＃のみクリックで解除", current: "朝活", clicked: "＃", expected: undefined },
-  ])("resolveNextHashtagOnChipClick: $label", ({ current, clicked, expected }) => {
-    expect(resolveNextHashtagOnChipClick(current, clicked)).toBe(expected);
-  });
+  ])(
+    "チップクリック時の次タグ解決 (resolveNextHashtagOnChipClick): $label",
+    ({ current, clicked, expected }) => {
+      expect(resolveNextHashtagOnChipClick(current, clicked)).toBe(expected);
+    },
+  );
 });

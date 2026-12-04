@@ -40,7 +40,7 @@ export function PostThumbnail({
     typeof selectedCarouselCount === "number";
 
   return (
-    <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-slate-100 shrink-0 border border-slate-200/80">
+    <span className="relative block w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-slate-100 shrink-0 border border-slate-200/80">
       {index !== undefined && (
         <span className="absolute top-1 left-1 z-10 px-1.5 py-0.5 bg-slate-900/70 text-white text-[10px] font-bold rounded-md backdrop-blur-xs">
           #{index}
@@ -67,11 +67,11 @@ export function PostThumbnail({
           unoptimized
         />
       ) : (
-        <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 p-2">
+        <span className="w-full h-full flex flex-col items-center justify-center text-slate-400 p-2">
           <ImageIcon className="w-6 h-6 mb-1" aria-hidden="true" />
           <span className="text-[10px] text-center">画像なし</span>
-        </div>
+        </span>
       )}
-    </div>
+    </span>
   );
 }

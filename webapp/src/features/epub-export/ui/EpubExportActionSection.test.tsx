@@ -61,19 +61,10 @@ describe("EPUB 生成アクションセクション (EpubExportActionSection)", 
       );
 
       expect(html).toContain(expectedLabel);
-      if (expectDisabled) {
-        expect(html).toContain('disabled=""');
-      } else {
-        expect(html).not.toContain('disabled=""');
-      }
-
-      if (expectCompletedBanner) {
-        expect(html).toContain('role="status"');
-        expect(html).toContain("EPUBの書き出しが完了しました");
-        expect(html).toContain("転送ガイド・ダウンロードを再表示");
-      } else {
-        expect(html).not.toContain("EPUBの書き出しが完了しました");
-      }
+      expect(html.includes('disabled=""')).toBe(expectDisabled);
+      expect(html.includes('role="status"')).toBe(expectCompletedBanner);
+      expect(html.includes("EPUBの書き出しが完了しました")).toBe(expectCompletedBanner);
+      expect(html.includes("転送ガイド・ダウンロードを再表示")).toBe(expectCompletedBanner);
     },
   );
 });

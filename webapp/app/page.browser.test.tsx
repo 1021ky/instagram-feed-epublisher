@@ -2,7 +2,7 @@
  * @file トップページの結合テスト。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "@vitest/browser/context";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 const authMocks = vi.hoisted(() => ({
@@ -82,59 +82,55 @@ describe("トップページ全体の結合振る舞い", () => {
   });
 
   describe("認証状態ごとの初期表示", () => {
-    it.each([
-      {
-        label: "ログアウト済みでセッション解決後",
-        session: { data: null, isPending: false },
-        expectLoginCard: true,
-        expectAppBody: false,
-        expectUsername: null,
-      },
-      {
-        label: "セッション解決中",
-        session: { data: null, isPending: true },
-        expectLoginCard: false,
-        expectAppBody: false,
-        expectUsername: null,
-      },
-      {
-        label: "ログイン済み",
-        session: createLoggedInSession("alice"),
-        expectLoginCard: false,
-        expectAppBody: true,
-        expectUsername: "@alice",
-      },
-    ])(
-      "$label の場合にログインカードとアプリ本体の表示状態が適切に切り替わること",
-      async ({ session, expectLoginCard, expectAppBody, expectUsername }) => {
-        authMocks.useSession.mockReturnValue(session);
-        globalThis.fetch = vi
-          .fn()
-          .mockResolvedValue(createJsonResponse({ hashtags: [], scannedPosts: 0 }));
+    /**
+     * 指定したセッション状態でトップページを描画し、ログインボタンと絞り込み領域のロケータを返す。
+     */
+    async function renderWithSession(session: {
+      data: { user?: { name?: string | null } } | null;
+      isPending: boolean;
+    }) {
+      authMocks.useSession.mockReturnValue(session);
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValue(createJsonResponse({ hashtags: [], scannedPosts: 0 }));
 
-        const screen = await render(<Page />);
-        const loginButton = screen.getByRole("button", { name: "Instagramでログイン" });
-        const filterRegion = screen.getByRole("region", { name: "フィード絞り込みフォーム" });
+      const screen = await render(<Page />);
+      return {
+        screen,
+        loginButton: screen.getByRole("button", { name: "Instagramでログイン" }),
+        filterRegion: screen.getByRole("region", { name: "フィード絞り込みフォーム" }),
+      };
+    }
 
-        if (expectLoginCard) {
-          await expect.element(loginButton).toBeVisible();
-        } else {
-          await expect.element(loginButton).not.toBeInTheDocument();
-        }
+    it("ログアウト済みでセッション解決後の場合にログインカードを表示しアプリ本体を非表示にすること", async () => {
+      const { loginButton, filterRegion } = await renderWithSession({
+        data: null,
+        isPending: false,
+      });
 
-        if (expectAppBody) {
-          await expect.element(filterRegion).toBeVisible();
-        } else {
-          await expect.element(filterRegion).not.toBeInTheDocument();
-        }
+      await expect.element(loginButton).toBeVisible();
+      await expect.element(filterRegion).not.toBeInTheDocument();
+    });
 
-        if (expectUsername) {
-          await expect
-            .element(screen.getByRole("navigation").getByText(expectUsername))
-            .toBeVisible();
-        }
-      },
-    );
+    it("セッション解決中の場合にログインカードもアプリ本体も描画しないこと", async () => {
+      const { loginButton, filterRegion } = await renderWithSession({
+        data: null,
+        isPending: true,
+      });
+
+      await expect.element(loginButton).not.toBeInTheDocument();
+      await expect.element(filterRegion).not.toBeInTheDocument();
+    });
+
+    it("ログイン済みの場合にアプリ本体とナビゲーションのユーザー名を表示すること", async () => {
+      const { screen, loginButton, filterRegion } = await renderWithSession(
+        createLoggedInSession("alice"),
+      );
+
+      await expect.element(loginButton).not.toBeInTheDocument();
+      await expect.element(filterRegion).toBeVisible();
+      await expect.element(screen.getByRole("navigation").getByText("@alice")).toBeVisible();
+    });
   });
 
   describe("デモ体験モードの画面操作と投稿選択", () => {
@@ -308,6 +304,8 @@ describe("トップページ全体の結合振る舞い", () => {
       expect(sentBody.coverTheme).toBe("slate");
       expect(sentBody.metadata.title).toBe("100日チャレンジの記録");
       expect(sentBody.selectedMediaIds).toHaveLength(100);
+      expect("demoMode" in sentBody).toBe(false);
+      expect("items" in sentBody).toBe(false);
     });
 
     it("EPUB 生成完了モーダル表示中は背面が inert 化され、閉じた後も完了バナーから再表示できること", async () => {

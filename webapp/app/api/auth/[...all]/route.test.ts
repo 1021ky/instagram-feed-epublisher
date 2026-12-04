@@ -1,5 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { configureSync, type LogRecord } from "@logtape/logtape";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { configureServerLogger } from "@/lib/logger";
 
+/** Better Auth の GET / POST ハンドラを差し替えるためのテスト用モック */
 const { mockHandlers } = vi.hoisted(() => ({
   mockHandlers: {
     GET: vi.fn(),
@@ -11,7 +14,7 @@ vi.mock("better-auth/next-js", () => ({
   toNextJsHandler: vi.fn(() => mockHandlers),
 }));
 
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/lib/auth/index.server", () => ({
   auth: {},
 }));
 
@@ -20,6 +23,10 @@ import { GET, POST } from "./route";
 describe("認証ルートハンドラ (/api/auth/[...all])", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    configureServerLogger();
   });
 
   describe("GET ハンドラ", () => {
@@ -34,12 +41,24 @@ describe("認証ルートハンドラ (/api/auth/[...all])", () => {
       expect(response).toBe(expectedResponse);
     });
 
-    it("サインインまたはコールバック URL のセンシティブパラメータをマスクしてログ出力すること", async () => {
-      const consoleInfoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    it("サインインまたはコールバック URL のセンシティブパラメータをマスクして構造化ログ出力すること", async () => {
+      const records: LogRecord[] = [];
+      configureSync({
+        reset: true,
+        sinks: {
+          capture: (record) => {
+            records.push(record);
+          },
+        },
+        loggers: [
+          { category: [], lowestLevel: "debug", sinks: ["capture"] },
+          { category: ["logtape", "meta"], lowestLevel: null, sinks: [] },
+        ],
+      });
       mockHandlers.GET.mockResolvedValue(new Response("ok"));
 
       const request = new Request(
-        "https://localhost/api/auth/callback/instagram?code=secret12345&state=mystate&other=public",
+        "https://localhost/api/auth/callback/instagram?code=secret12345&state=mystate&Access_Token=tok999&other=public",
         {
           method: "GET",
           headers: {
@@ -51,22 +70,25 @@ describe("認証ルートハンドラ (/api/auth/[...all])", () => {
 
       await GET(request);
 
-      expect(consoleInfoSpy).toHaveBeenCalledWith(
-        "[auth] request",
+      expect(records).toEqual([
         expect.objectContaining({
-          method: "GET",
-          pathname: "/api/auth/callback/instagram",
-          params: {
-            code: "***(11)",
-            state: "***(7)",
-            other: "public",
-          },
-          host: "localhost",
-          proto: "https",
+          category: ["api.auth"],
+          level: "info",
+          rawMessage: "Auth request",
+          properties: expect.objectContaining({
+            method: "GET",
+            pathname: "/api/auth/callback/instagram",
+            params: {
+              code: "***(11)",
+              state: "***(7)",
+              Access_Token: "***(6)",
+              other: "public",
+            },
+            host: "localhost",
+            proto: "https",
+          }),
         }),
-      );
-
-      consoleInfoSpy.mockRestore();
+      ]);
     });
   });
 

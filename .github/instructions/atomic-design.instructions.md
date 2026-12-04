@@ -45,4 +45,7 @@ Next.js App Router（`webapp/app/` = Pages）を前提とし、**汎用UI（`src
 - 上位層が下位層から UI や `use*` 以外の純粋関数を import している場合は、「モジュール間の橋渡しか、下位の内部詳細漏れか」を必ず点検し、内部詳細の漏れは下位側へ閉じ込める（ただし橋渡しのためだけに中身のない薄いラッパーや偽 `use*` フックを量産しない）。
 - 実装ファイルの先頭には役割・振る舞いを具体的に 1 文で示す `@file` を記載し、すべての `function` / `interface` / `type` には、`export` の有無を問わず（非公開のものも含め）何を表すものかを説明する JSDoc / TSDoc を必ず記載する。一方でディレクトリ名やコードから自明な冗長コメント（`(Atom)` / `(Molecule)` 表記、`@file ... の単体テスト` 等）は書かない。
 - 全コンポーネント（Atoms / Molecules / Organisms / `features/*/ui/`）およびプレゼンターの作成・更新時は、同ディレクトリに 1:1 コロケーションで `*.test.tsx` / `*.test.ts` を配置し、`it.each` を用いた網羅的な単体テスト（日本語表記）を作成する。
-- 変更完了前に `pnpm test`, `pnpm lint`, `pnpm format:check`, `pnpm --filter instagram-feed-epublisher-webapp exec tsc --noEmit` を実行してエラー 0 件を確認する。
+- 機械検証の正本と注意点:
+  - **静的解析 (`pnpm lint` / 正本: `webapp/.oxlintrc.json`)**: 依存境界・公開 API・循環依存・TSDoc・基本的なアクセシビリティ（`jsx-a11y`）を強制する。※Atoms で React の型を参照する場合はトップレベル `import type` を使用すること。※EPUB 組版のうち Satori 表紙レンダラー（`src/lib/epub/internal/cover-renderer.tsx`）のみ、最終的に静止 JPEG へラスタライズされるため `jsx-a11y` 対象外としている（本文 XHTML を生成する `template-renderer.tsx` は対象）。
+  - **1:1 テストコロケーション (`pnpm test:small` / 正本: `webapp/scripts/ui-test-colocation.test.ts`)**: `src/components/{atoms,molecules,organisms}` および `src/features/*/ui` 配下の全実装 `.tsx` に対する同名 `*.test.tsx` の存在を検証する。
+- 変更完了前に `pnpm verify`（または `pnpm test`, `pnpm lint`, `pnpm format:check`, `pnpm typecheck`）を実行してエラー 0 件を確認する。

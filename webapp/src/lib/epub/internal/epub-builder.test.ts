@@ -7,9 +7,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
-import { buildEpub, EPUB_TOC_TITLE } from "@/lib/epub/epub-builder";
-import { renderCoverJpg } from "@/lib/epub/cover-renderer";
-import type { EpubBuildMaterials } from "@/lib/epub/types";
+import type { EpubBuildMaterials } from "../types";
+import { renderCoverJpg } from "./cover-renderer";
+import { buildEpub, EPUB_TOC_TITLE } from "./epub-builder";
 
 /** テスト用の実サンプル画像パス */
 const sampleImagePath = path.resolve(

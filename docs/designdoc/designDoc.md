@@ -83,12 +83,12 @@
 
 ### 5.3 モジュール構成
 
-- 認証: `webapp/src/lib/auth.ts`
-- セッション解決: `webapp/src/lib/auth/session-service.ts`
-- Meta API 共通通信基盤: `webapp/src/lib/instagram/meta-api-client.ts`
-- Graph API メディア取得: `webapp/src/lib/instagram/graph-client.ts`
-- ハッシュタグ抽出・集計: `webapp/src/lib/instagram/hashtag-service.ts`
-- 章タイトル展開・EPUB TSX 描画: `webapp/src/lib/epub/chapter-title.ts`、`webapp/src/lib/epub/template-renderer.tsx`、`webapp/src/lib/epub/epub-builder.ts`
+- 認証・セッション管理（公開口: `webapp/src/lib/auth/index.ts`, `index.server.ts`）: `webapp/src/lib/auth/better-auth.ts`、`webapp/src/lib/auth/session-service.ts`、`webapp/src/lib/auth/account-deletion-service.ts`
+- Instagram 連携・集計（公開口: `webapp/src/lib/instagram/index.ts`, `index.server.ts`）: `webapp/src/lib/instagram/media-feed-service.ts`、`webapp/src/lib/instagram/hashtag-service.ts`、内部通信基盤 `webapp/src/lib/instagram/internal/`（`meta-api-client.ts`, `graph-client.ts`, `media-fetcher.ts`）
+- EPUB 生成・組版（公開口: `webapp/src/lib/epub/index.ts`, `index.server.ts`）: `webapp/src/lib/epub/epub-generation-service.ts`（引数渡し DI）、`webapp/src/lib/epub/composition.ts`（通常・デモ別の具象依存配線）、`webapp/src/lib/epub/chapter-title.ts`、内部組版基盤 `webapp/src/lib/epub/internal/`（`epub-builder.ts`, `epub-material-preparer.ts`, `chapter-preparer.ts`, `media-downloader.ts`, `cover-renderer.tsx`, `template-renderer.tsx`, `jsx-renderer.ts`）
+- 汎用内部基盤・フォーマット・HTTP 契約: `webapp/src/lib/internal/concurrency.ts`、`webapp/src/lib/format/`（`date.ts`, `sort.ts`, `index.ts`）、`webapp/src/lib/http/`（`index.ts`, `index.server.ts`）
+- クライアント API ラッパー: `webapp/src/lib/client/api-client.ts`、`webapp/src/lib/client/instagram.ts`、`webapp/src/lib/client/epub.ts`、`webapp/src/lib/client/user.ts`
+- ロギング基盤: サーバー側 `webapp/src/lib/logger.ts`（LogTape + Winston、本番 Cloud Logging 1 行 JSON 出力・`LOG_LEVEL=silent` 抑止）、クライアント側 `webapp/src/lib/client/logger.ts`（LogTape + `getConsoleSink`、ブラウザ安全・本番既定 `warn`・`NEXT_PUBLIC_LOG_LEVEL` 制御）
 - UI: `webapp/app/page.tsx`、`webapp/src/features/feed/`、`webapp/src/features/feed-filter/`、`webapp/src/features/epub-export/`
 
 ## 6. 設計の経緯
@@ -130,6 +130,7 @@
 
 - `BETTER_AUTH_URL` はHTTPSを指定
 - `INSTAGRAM_CLIENT_ID` / `INSTAGRAM_CLIENT_SECRET`
+- `LOG_LEVEL`（任意・サーバー側ログレベル、`silent` 指定で E2E 等の出力を抑止） / `NEXT_PUBLIC_LOG_LEVEL`（任意・ブラウザ側ログレベル、本番既定 `warn`）
 
 ### 8.3 テスト
 
@@ -277,20 +278,23 @@
 
 ## 13. BFF API 責務分離・Zod v4 契約管理・環境変数検証標準
 
-[ADR-0002](../adr/0002-api-validation-and-openapi-architecture.md) に基づき、全 BFF エンドポイントおよび周辺クライアント・環境変数管理に以下の設計標準を適用している（詳細は `.github/instructions/api-bff.instructions.md` および `.agent/skills/bff-api-architecture/SKILL.md` を参照）。
+[ADR-0002](../adr/0002-api-validation-and-openapi-architecture.md) および [ADR-0004](../adr/0004-bff-route-service-di-and-composition-root.md) に基づき、全 BFF エンドポイントおよび周辺クライアント・環境変数管理に以下の設計標準を適用している（詳細は `.github/instructions/api-bff.instructions.md` および `.agent/skills/bff-api-architecture/SKILL.md` を参照）。
 
-1. **薄層 Route Handler とアプリケーションサービス分離**:
-   - `webapp/app/api/**/route.ts`（Better Auth 管理下の `/api/auth/[...all]` を除く）は入力パース・認証・サービス呼出・HTTP 応答変換のみを担い、ビジネスロジックや一時リソース／Cookie 破棄処理は `webapp/src/lib/` へ分離する。
-   - Oxlint カスタムルール（`architecture/no-low-level-io-in-api-route`, `architecture/no-raw-error-json-in-api-route`）により、低レベル I/O の直接 import および `catch` 内での生エラー JSON 構築を静的に禁止する。
+1. **薄層 Route Handler・公開境界（`index.ts` / `index.server.ts`）・`internal/` 分離・引数渡し DI**:
+   - `webapp/app/api/**/route.ts`（Better Auth 管理下の `/api/auth/[...all]` を除く）は入力パース・認証・配線済みユースケース呼出・HTTP 応答変換のみを担い、ドメインへの呼び出しは `index.server.ts`（先頭に `import "server-only";` を付与）経由に統一する。
+   - 低レベル実装・外部通信クライアント・EPUB 組版内部モジュール・汎用並列制御は `internal/` サブディレクトリ（`src/lib/internal/`, `src/lib/epub/internal/`, `src/lib/instagram/internal/`）へ分離し、クライアント共用スキーマ・純粋関数は `index.ts` から明示的名前付きエクスポートで公開する。
+   - データ取得元など用途別に差し替わる外部依存を持つサービスは、引数渡し DI（`fn(payload, deps)`）で疎結合化し、具象依存の配線は `webapp/src/lib/<domain>/composition.ts`（Composition Root）へ集約する（例: `webapp/src/lib/epub/composition.ts` の `generateFeedEpub` / `generateDemoEpub`）。
+   - アーキテクチャ境界・循環依存・Node 標準モジュール制限・`process.env` 直参照禁止・UI からの `fetch` 直呼び出し禁止・AST 規約・`jsx-a11y` 静的アクセシビリティ検査（静止 JPEG 出力の Satori 表紙レンダラー `cover-renderer.tsx` のみ対象外）・テスト品質および表記規約（日本語タイトル・一時採番禁止・`node:fs/promises` モック禁止）は Oxlint および実 CLI スモークテストで機械強制する（詳細設定は `webapp/.oxlintrc.json` を参照）。また UI コンポーネント（`src/components/{atoms,molecules,organisms}`・`src/features/*/ui`）の 1:1 `*.test.tsx` コロケーションは `webapp/scripts/ui-test-colocation.test.ts`（`pnpm test:small`）で検証し、Client Component へのサーバー実装誤混入は `import "server-only"` により `pnpm build` と Vitest `medium` ブラウザテストで検知する。
 2. **Zod v4（`.meta()`）単一ソース化と厳格バリデーション**:
-   - クエリ・リクエストボディ・レスポンスおよび共通エラー（`BffErrorResponse`）を Zod v4 スキーマから単一ソース化し、不正クエリ（範囲外・小数・日付逆転等）は HTTP `400` として厳格に拒否する。
-   - 書籍タイトル必須チェック（`validateEpubTitle`）や絞り込み期間チェック（`validateFeedFilter`）はクライアント UI と同一 Zod スキーマを共有する。
+   - クエリ・リクエストボディ・レスポンスおよび共通エラー（`BffErrorResponse`）を Zod v4 スキーマから単一ソース化し、不正クエリ（範囲外・小数・日付逆転等）は HTTP `400` として厳格に拒否する。`/api/epub` と `/api/epub/demo` も共通の `EpubRequestBodySchema` へ統一し、デモ時はサーバー側正本から選択抽出する。
+   - 書籍タイトル必須チェック（`validateEpubTitle`）や絞り込み期間チェック（`validateFeedFilter`）はクライアント UI と同一 Zod スキーマを `index.ts` 経由で共有する。
 3. **共通 HTTP エラーマッピングと非公開 OpenAPI 3.1 生成**:
-   - `@/lib/http/error-response`（`toApiErrorResponse`）と `@/lib/http/errors`（`ApiValidationError` / `ApiUnauthorizedError`）により、全 BFF ルートのステータスコードを `400` / `401` / `InstagramGraphApiError.recommendedHttpStatus` / `500` に統一する。
-   - `webapp/scripts/openapi/bff-document.ts` に全 5 BFF エンドポイントを統合し、`bff-document.test.ts` の自動ルート網羅テストと `pnpm lint:openapi`（Redocly CLI）で仕様の健全性を常時検証する（`/api/openapi.json` は非公開方針を維持）。
-4. **クライアント API ラッパーのランタイム検証と遅延評価型環境変数検証**:
-   - `webapp/src/lib/client/`（`api-client.ts`, `instagram.ts`, `user.ts`）にエラー詳細抽出と Zod ランタイムレスポンス検証を集約する。
-   - `webapp/src/lib/env.ts` に遅延評価型 Zod v4 アクセサを集約し、ビルドやテストを阻害せずに URL・`LOG_LEVEL` 等の環境変数を実行時検証する。
+   - `@/lib/http/index.server`（`toApiErrorResponse`）と `@/lib/http`（`ApiValidationError` / `ApiUnauthorizedError` / `ApiErrorResponseSchema`）により、全 BFF ルートのステータスコードを `400` / `401` / `InstagramGraphApiError.recommendedHttpStatus` / `500` に統一する。
+   - `webapp/scripts/openapi/bff-document.ts` に全 5 BFF エンドポイントを統合し（スキーマはクライアント共用 `index.ts` から参照）、`bff-document.test.ts` の自動ルート網羅・`/api/openapi*` 非公開テストと `pnpm lint:openapi`（Redocly CLI）で仕様の健全性および非公開方針（ADR-0002）を常時検証する。
+4. **ドメイン別クライアント API ラッパー・構造化ロギングと遅延評価型環境変数検証**:
+   - `webapp/src/lib/client/`（`api-client.ts`, `epub.ts`, `instagram.ts`, `user.ts`, `logger.ts`）にドメイン別の API 呼び出し・エラー詳細抽出・Zod ランタイムレスポンス検証およびブラウザ向け構造化ロガーを集約する（フロントエンド層からの `fetch` 直呼び出しは `pnpm lint` で禁止）。
+   - `webapp/src/lib/env.ts` に遅延評価型 Zod v4 アクセサを集約し、ビルドやテストを阻害せずに URL・`LOG_LEVEL`（`silent` 対応）・`NEXT_PUBLIC_LOG_LEVEL` 等の環境変数を実行時検証する（`src/lib/env.ts` 以外のアプリコードでの `process.env` 直参照は `pnpm lint` で禁止）。
+   - `webapp/.oxlintrc.json` の `eslint/no-console: "error"` により `app/**`・`src/**` の `console.*` 直書きを禁止し、サーバーは `@/lib/logger`（LogTape + Winston、本番 Cloud Logging 1 行 JSON、`import "server-only"`）、クライアントは `@/lib/client/logger`（LogTape + `getConsoleSink`）へ統一する。
 
 ---
 
@@ -301,3 +305,4 @@
 - [ADR-0001: Instagram OAuth ログイン時の再認証制御とアカウント切り替え導線の設計](../adr/0001-instagram-oauth-login-and-account-switching.md)
 - [ADR-0002: Next.js Route Handler の責務分離と Zod v4 ＋ `zod-openapi` による BFF 契約管理](../adr/0002-api-validation-and-openapi-architecture.md)
 - [ADR-0003: EPUB 各ページタイトルの一括テンプレート設計と TSX 章レンダリングへの移行](../adr/0003-chapter-title-template-and-epub-tsx-rendering.md)
+- [ADR-0004: BFF Route Handler の責務と「引数渡し DI ＋ `composition.ts`」によるサービス疎結合化](../adr/0004-bff-route-service-di-and-composition-root.md)

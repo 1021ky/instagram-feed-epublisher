@@ -2,16 +2,14 @@
  * @file Instagram ハッシュタグ候補取得 API ルート (`GET /api/instagram/hashtags`)。
  */
 import { NextResponse } from "next/server";
-import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
-import { toApiErrorResponse } from "@/lib/http/error-response";
-import { parseInstagramHashtagsQuery } from "@/lib/instagram/instagram-api.schema";
+import { resolveInstagramAccessToken } from "@/lib/auth/index.server";
+import { toApiErrorResponse } from "@/lib/http/index.server";
 import {
   fetchHashtagSuggestionsForUser,
   HASHTAG_SCAN_MAX_POSTS,
-} from "@/lib/instagram/media-feed-service";
+  parseInstagramHashtagsQuery,
+} from "@/lib/instagram/index.server";
 import { getLogger } from "@/lib/logger";
-
-export { HASHTAG_SCAN_MAX_POSTS };
 
 const logger = getLogger("api.instagram.hashtags");
 

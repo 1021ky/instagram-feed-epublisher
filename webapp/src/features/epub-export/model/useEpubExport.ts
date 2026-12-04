@@ -5,8 +5,10 @@
 
 import type * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { requestEpub, type FeedFilter } from "@/lib/client/instagram";
-import { validateChapterTitleTemplate, validateEpubTitle } from "@/lib/epub/epub-request.schema";
+import { requestEpub } from "@/lib/client/epub";
+import type { FeedFilter } from "@/lib/client/instagram";
+import { getClientLogger } from "@/lib/client/logger";
+import { validateChapterTitleTemplate, validateEpubTitle } from "@/lib/epub";
 import type { EpubCustomSettings, EpubSortOrder, ExportProgress, FeedPostItem } from "@/types/ui";
 import {
   applyUsernameDefaultsToSettings,
@@ -17,6 +19,8 @@ import {
   resolveExportFilename,
   resolveRecommendedBookTitle,
 } from "./export-payload";
+
+const logger = getClientLogger("features.epub-export");
 
 /**
  * EPUB 書き出し管理フックが受け取る外部状態および連携コールバック。
@@ -207,13 +211,12 @@ export function useEpubExport({
 
       try {
         const payload = buildEpubExportPayload({
-          isDemoMode,
           filter,
           settings: customSettings,
           selectedPosts,
         });
 
-        const epubBlob = await requestEpub(payload);
+        const epubBlob = await requestEpub(payload, { demoMode: isDemoMode });
 
         setExportProgress({
           status: "generating",
@@ -233,7 +236,7 @@ export function useEpubExport({
         });
         setIsModalOpen(true);
       } catch (e) {
-        console.error(e);
+        logger.error("EPUB生成に失敗しました", { error: e });
         const message = e instanceof Error ? e.message : "EPUB生成に失敗しました";
         onError(message);
         setExportProgress({

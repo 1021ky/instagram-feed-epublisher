@@ -5,7 +5,10 @@
 
 import { useCallback, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { getClientLogger } from "@/lib/client/logger";
 import { requestAccountDeletion } from "@/lib/client/user";
+
+const logger = getClientLogger("features.auth.account-deletion");
 
 /**
  * 退会モーダルの表示ステップ。
@@ -82,13 +85,13 @@ export function useAccountDeletion({
       try {
         await authClient.signOut();
       } catch (authError) {
-        console.warn("クライアント サインアウトで例外が発生しました:", authError);
+        logger.warn("クライアント サインアウトで例外が発生しました", { error: authError });
       }
 
       onDeleted();
       setStep("completed");
     } catch (e) {
-      console.error("退会処理でエラーが発生しました:", e);
+      logger.error("退会処理でエラーが発生しました", { error: e });
       setError(e instanceof Error ? e.message : "退会処理に失敗しました");
     } finally {
       setIsDeleting(false);

@@ -7,6 +7,9 @@ import * as React from "react";
 import { X } from "lucide-react";
 import { IconButton } from "@/components/atoms";
 
+/**
+ * 汎用モーダルダイアログコンポーネントのプロパティ。
+ */
 export interface ModalDialogProps {
   /** モーダルの開閉状態 */
   isOpen: boolean;
@@ -28,6 +31,9 @@ export interface ModalDialogProps {
   children: React.ReactNode;
 }
 
+/**
+ * WAI-ARIA ダイアログ属性と Escape キー・背景クリックによる閉じ制御を備えた汎用モーダルシェル。
+ */
 export function ModalDialog({
   isOpen,
   onClose,
@@ -58,11 +64,17 @@ export function ModalDialog({
     return null;
   }
 
+  const handleBackdropClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!closeDisabled && event.target === event.currentTarget) {
+      onClose();
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
       role="presentation"
-      onClick={closeDisabled ? undefined : onClose}
+      onClick={handleBackdropClick}
     >
       <div
         className={`bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl p-6 sm:p-7 w-full max-w-lg mx-auto relative my-8 ${cardClassName}`.trim()}
@@ -70,7 +82,6 @@ export function ModalDialog({
         aria-modal="true"
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
-        onClick={(event) => event.stopPropagation()}
       >
         {showCloseButton && (
           <IconButton

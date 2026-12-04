@@ -29,15 +29,16 @@
   "dependencies": {
     "@lesjoursfr/html-to-epub": "6.2.3",
     "@logtape/adaptor-winston": "2.3.6",
-    "@logtape/logtape": "2.3.6",
+    "@logtape/logtape": "2.4.3",
     "better-auth": "1.7.7",
     "linkedom": "0.18.13",
     "lucide-react": "1.47.0",
-    "next": "16.3.6",
+    "next": "15.5.29",
     "p-retry": "8.0.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "satori": "0.33.5",
+    "server-only": "0.0.1",
     "sharp": "0.35.4",
     "winston": "3.19.0",
     "zod": "4.6.7"
@@ -51,7 +52,10 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "5.2.0",
-    "@vitest/browser": "3.2.7",
+    "@vitest/browser": "4.1.11",
+    "@vitest/browser-playwright": "4.1.11",
+    "eslint-import-resolver-typescript": "4.4.5",
+    "eslint-plugin-boundaries": "7.4.5",
     "husky": "9.1.7",
     "lint-staged": "16.4.0",
     "markdownlint-cli2": "0.23.3",
@@ -60,9 +64,9 @@
     "playwright": "1.63.0",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
-    "vitest": "3.2.7",
+    "vitest": "4.1.11",
     "vitest-browser-react": "1.0.1",
-    "zod-openapi": "6.0.2"
+    "zod-openapi": "6.0.3"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx}": [
@@ -73,5 +77,5 @@
   "engines": {
     "node": ">=24.12.0"
   },
-  "packageManager": "pnpm@10.26.0"
+  "packageManager": "pnpm@12.25.1"
 }

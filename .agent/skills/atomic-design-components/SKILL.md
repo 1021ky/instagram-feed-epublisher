@@ -44,7 +44,7 @@ flowchart TD
      - **Atom 側の責務**: 最小タップ領域（`min-h-[44px]` / `min-w-[44px]`）、フォーカス表示（`focus-visible:outline-none focus-visible:ring-2`）、必須の WAI-ARIA 属性（例: `IconButton` における `aria-label` の型レベル必須化）、基本レイアウト・カーソル・無効化状態の統一。
      - **呼び出し側の責務**: 親コンテナ内での位置調整用マージン・絶対配置（`-mr-1.5`, `absolute top-3 right-3` 等）、およびコンテキストに応じたカラーバリアントや幅指定。
    - **制約**:
-     - **ドメイン知識を持たない（MUST）**: 特定のビジネスモデル（`FeedPostItem` や `EpubCustomSettings` など）に依存した Props を受け取らないこと。汎用的なプリミティブ型（`string`, `number`, `boolean`, コールバック関数等）のみを受け取る。
+     - **ドメイン知識を持たない（MUST）**: 特定のビジネスモデル（`FeedPostItem` や `EpubCustomSettings` など）に依存した Props を受け取らないこと。汎用的なプリミティブ型（`string`, `number`, `boolean`, コールバック関数等）のみを受け取る。React からの import はトップレベル `import type` による型参照のみ許可される（ランタイム React 依存は `pnpm lint` で禁止）。
      - **セマンティクスとアクセシビリティの完結（MUST）**: `aria-pressed`, `role="status"`, `role="checkbox"` 等の WAI-ARIA 属性を適切にカプセル化する。
      - **タップ領域（MUST）**: モバイル操作を前提とし、インタラクティブ要素は最低 44px（`min-h-[44px]`）のタップ領域を確保する。
 
@@ -91,7 +91,7 @@ flowchart TD
 
 ### 3. 単体テスト実装規約（`vitest-test-authoring` 準拠・完全コロケーション）
 
-Atoms、Molecules、および Organisms の全コンポーネントは、保守性と検索性を最大化するため**「1コンポーネント = 1テストファイル（`[ComponentName].test.tsx`）」の 1:1 コロケーション（同ディレクトリ同名配置）を必須（MUST）**とします。
+Atoms、Molecules、Organisms、および `features/*/ui/` の全実装 `.tsx` コンポーネントは、保守性と検索性を最大化するため**「1コンポーネント = 1テストファイル（`[ComponentName].test.tsx`）」の 1:1 コロケーション（同ディレクトリ同名配置）を必須（MUST）**とします（存在チェックは `pnpm test:small` の `webapp/scripts/ui-test-colocation.test.ts` で機械検証）。
 
 - **テストファイル配置（Colocation）**:
   - 各 `.tsx` コンポーネントファイルの真横に `[ComponentName].test.tsx`（Small: `renderToStaticMarkup` によるマークアップ・ARIA・バリエーション検証）を配置する（例: `FilterChip.test.tsx`, `PostCard.test.tsx`, `Navbar.test.tsx` 等）。
@@ -107,6 +107,11 @@ Atoms、Molecules、および Organisms の全コンポーネントは、保守�
 ---
 
 ### 4. 機械的品質ゲートとセルフレビューチェックリスト
+
+以下の機械チェックは CI・ローカルコマンドで自動検証されるため、セルフレビューでは機械判定できない文脈・設計品質に集中します。
+
+- **`pnpm lint`（正本: `webapp/.oxlintrc.json`）**: 依存境界・公開 API・循環依存・TSDoc・基本的なアクセシビリティ（`jsx-a11y`）を強制。※Satori 表紙レンダラー（`src/lib/epub/internal/cover-renderer.tsx`）のみ、最終的に静止 JPEG へラスタライズされるため `jsx-a11y` 対象外（本文 XHTML を生成する `template-renderer.tsx` は対象）。
+- **`pnpm test:small`（正本: `webapp/scripts/ui-test-colocation.test.ts`）**: `src/components/{atoms,molecules,organisms}`・`src/features/*/ui` 配下の 1:1 `*.test.tsx` コロケーションを検証。
 
 変更作業を完了する前に、以下のコマンドを実行しすべて 0 件エラーで通過することを確認します。
 
@@ -131,20 +136,18 @@ pnpm typecheck
 
 - **Atoms**:
   - [ ] ドメイン知識や API 型に依存せず、汎用的な Props のみで構成されているか？
-  - [ ] 操作要素のアクセシビリティ（十分なタップ領域・フォーカス可視化・適切な WAI-ARIA 属性）を Atom 側で担保し、配置余白やコンテキスト別バリアントは呼び出し側へ委譲できているか？
+  - [ ] 静的解析では測れない操作品質（44px 以上のタップ領域・フォーカス可視化・文脈に即した WAI-ARIA 設計）を Atom 側で担保し、配置余白やコンテキスト別バリアントは呼び出し側へ委譲できているか？
 - **Molecules**:
   - [ ] 特定ドメインに依存せず、単一目的の複合 UI パーツとして責務が閉じているか？（機能固有のものは `features/` へ配置）
 - **Features (`features/<domain>/`)**:
   - [ ] ロジック／ViewModel 変換（`model/`）と意味単位の UI 部品（`ui/`）が分離され、外部からは `index.ts` の Public API のみ公開されているか？
   - [ ] 計算・変換・状態遷移・リクエスト組み立て等のロジック本体が React 非依存（`from "react"` なし）の純粋 `.ts` へ切り出され、`use*.ts` は React の state / effect へ繋ぐ薄いアダプターに留まっているか？
   - [ ] `ui/` 内の React Hooks（`useState` / `useId` 等）がコンポーネント内で完結するローカル UI 状態に限定されているか？
-  - [ ] 下位層（`components/`・`lib/`）から `features/` への逆方向依存が発生していないか？
 - **Organisms / Pages**:
   - [ ] `Organisms` は複数機能で共有するレイアウトブロックに留まり、`Pages`（`app/`）はオーケストレーションに専念しているか？
   - [ ] `Pages`（`app/`）で単一の汎用 Atom / Molecule（`AlertBanner`, `InAppBrowserAlert` 等）をそのまま配置する箇所に中身のないラッパーを量産しておらず、一方で複数部品の合成やドメイン固有の条件分岐・文言組み立てを行う UI は該当の `features/<domain>/ui/` へ切り出されているか？
 - **公開境界・モジュールカプセル化・テスト・ドキュメント・互換性**:
-  - [ ] 各層の `index.ts` は外部利用される Public API のみを最小公開（テスト専用の内部ヘルパーをバレルから垂れ流さず、`export *` を使わない）し、1:1 コロケーションテスト（Small / 必要に応じた Medium）が揃っているか？
-  - [ ] **全層共通のモジュール境界チェック**: 上位層（Pages / Features / Organisms 等）が下位層（Features / Organisms / Molecules / Atoms）から UI や `use*` 以外の純粋関数・ヘルパーを import している場合、それは本当にモジュール間の橋渡し（または共通型・定数）か？特定コンポーネント／特定 Feature 内で完結する内部詳細（表示文言整形・表示条件判定・イベント制御等）が漏れているなら下位側へ閉じ込め、逆にルールを守るためだけに中身のない薄いラッパーや state を持たない偽 `use*` フックを量産していないか？
-  - [ ] すべての実装ファイル先頭に役割・振る舞いを具体的に示す `@file`、および全 `function` / `interface` / `type`（非公開のものを含む）に簡潔な TSDoc / JSDoc が記載され、`(Atom)` / `(Molecule)` や自明なテスト表記などの冗長コメントが紛れ込んでいないか？
+  - [ ] 各層の `index.ts` は外部利用される Public API のみを最小公開し（テスト専用の内部ヘルパー公開を避ける）、操作・フォーカス・44px 実測が必要なコンポーネントには Medium テスト（`*.browser.test.tsx`）も併置されているか？
+  - [ ] **全層共通のモジュール境界チェック**: 上位層が下位層から UI や `use*` 以外の純粋関数・ヘルパーを import している場合、それは本当にモジュール間の橋渡し（または共通型・定数）か？特定コンポーネント／特定 Feature 内で完結する内部詳細が漏れているなら下位側へ閉じ込め、逆にルールを守るためだけに中身のない薄いラッパーや state を持たない偽 `use*` フックを量産していないか？
+  - [ ] `@file` や TSDoc / JSDoc に `(Atom)` / `(Molecule)` や自明なテスト表記などの冗長コメントが紛れ込んでいないか？
   - [ ] 既存の E2E ロケータ（Playwright POM）やアクセシビリティ制御（`inert`・フォーカス誘導等）に破壊的変更を与えていないか？
-  - [ ] 機械判定できる構造制約（逆方向依存・Public API バイパス・Cross-import・循環依存・純粋 `model/` の React 依存等）は `pnpm lint`（Oxlint）で担保し、セルフレビューでは上記の文脈・設計判断に集中できているか？

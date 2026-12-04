@@ -3,7 +3,7 @@
 # 1. Base stage
 FROM node:24-bookworm-slim AS base
 WORKDIR /app
-RUN npm install -g pnpm@10.26.0
+RUN npm install -g pnpm@12.25.1
 
 # 2. Dependencies stage
 FROM base AS deps

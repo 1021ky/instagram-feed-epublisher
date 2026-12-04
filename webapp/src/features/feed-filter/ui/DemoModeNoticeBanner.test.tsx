@@ -26,11 +26,7 @@ describe("デモ体験モード案内バナー (DemoModeNoticeBanner)", () => {
 
       expect(html).toContain('role="status"');
       expect(html).toContain(expectedText);
-      if (expectDismissButton) {
-        expect(html).toContain('aria-label="案内を閉じる"');
-      } else {
-        expect(html).not.toContain('aria-label="案内を閉じる"');
-      }
+      expect(html.includes('aria-label="案内を閉じる"')).toBe(expectDismissButton);
     },
   );
 });

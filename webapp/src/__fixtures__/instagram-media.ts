@@ -1,7 +1,7 @@
 /**
  * @file Instagram Media テスト用フィクスチャ
  */
-import type { InstagramMedia } from "@/lib/instagram/types";
+import type { InstagramMedia } from "@/lib/instagram";
 
 /**
  * 基本的な InstagramMedia モックデータ

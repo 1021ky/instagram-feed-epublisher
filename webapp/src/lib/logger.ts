@@ -1,93 +1,469 @@
 /**
- * @file Logging infrastructure using LogTape + Winston.
+ * @file LogTape と Winston を組み合わせたサーバーサイド構造化ロガー基盤。
+ * 本番環境 (`NODE_ENV=production`) では Cloud Run / Cloud Logging 互換の ANSI なし 1 行 JSON を stdout へ出力し、
+ * 開発環境では人間可読なコンソール出力と日次ログファイル出力を行う。
+ * `NODE_ENV=test` または `LOG_LEVEL=silent` の場合は stdout・ファイル出力を完全に抑止する。
  */
-import { configure, getLogger as getLogTapeLogger, type LoggerConfig } from "@logtape/logtape";
-import { getWinstonSink } from "@logtape/adaptor-winston";
-import winston from "winston";
+import "server-only";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { getLoggerEnv } from "@/lib/env";
+import type { Writable } from "node:stream";
+import { inspect } from "node:util";
+import {
+  configureSync,
+  getLogger as getLogTapeLogger,
+  type LoggerConfig,
+  type LogLevel,
+  type LogRecord,
+  type Sink,
+} from "@logtape/logtape";
+import winston from "winston";
+import { type EnvLogLevel, getLoggerEnv } from "@/lib/env";
 
-const { isTest, logLevel, isDevelopment } = getLoggerEnv();
+/**
+ * Google Cloud Logging が認識する構造化ログの重要度 (`severity`) 種別。
+ */
+export type CloudLoggingSeverity = "DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL";
 
-// Winston transports
-const transports: winston.transport[] = [];
+/**
+ * サーバーロガー初期化時の差し替えオプション（主にテスト時の出力先分離に使用）。
+ */
+export interface ServerLoggerOptions {
+  /** stdout の代わりにログを書き込む出力ストリーム（未指定時は `winston.transports.Console` を使用） */
+  stdout?: Writable;
+  /** 開発環境向け日次ログファイルの出力ディレクトリ（未指定時は `process.cwd()/logs`） */
+  logDir?: string;
+}
 
-// Don't add console transport in test environment
-if (!isTest) {
-  transports.push(
-    new winston.transports.Console({
-      format: winston.format.combine(
-        winston.format.timestamp(),
+/**
+ * 初期化済みサーバーロガーの終了ハンドル。
+ */
+export interface ConfiguredServerLogger {
+  /** 内部の Winston トランスポート（ファイルストリーム等）をフラッシュして閉じる */
+  close: () => Promise<void>;
+}
+
+/**
+ * LogTape レコード由来の権威ある構造化エンベロープ情報。
+ * 呼び出し元メタデータによる予約フィールド上書きを防ぐため内部 Symbol 経由で受け渡す。
+ */
+interface CloudLoggingEnvelope {
+  /** Cloud Logging の重要度 (`severity`) */
+  severity: CloudLoggingSeverity;
+  /** ISO-8601 形式のタイムスタンプ */
+  timestamp: string;
+  /** ドット区切りのロガーカテゴリ */
+  category: string;
+  /** ANSI コードを含まないプレーン本文 */
+  message: string;
+  /** 呼び出し元から渡された構造化プロパティ */
+  properties: Record<string, unknown>;
+}
+
+/** Cloud Logging の予約トップレベルフィールドと衝突させないための内部 Symbol キー */
+const CLOUD_ENVELOPE_KEY = Symbol("cloudLoggingEnvelope");
+
+/** 呼び出し元メタデータで上書きさせてはならない Cloud Logging 予約フィールド名 */
+const RESERVED_CLOUD_FIELDS = new Set(["severity", "timestamp", "category", "message", "level"]);
+
+/** 開発環境ファイル出力で上書きさせてはならない基本フィールド名 */
+const RESERVED_DEV_FIELDS = new Set(["level", "message", "timestamp"]);
+
+/** LogTape レベルから Google Cloud Logging の `severity` への対応表 */
+const CLOUD_LOGGING_SEVERITY_MAP: Record<LogLevel, CloudLoggingSeverity> = {
+  trace: "DEBUG",
+  debug: "DEBUG",
+  info: "INFO",
+  warning: "WARNING",
+  error: "ERROR",
+  fatal: "CRITICAL",
+};
+
+/** サーバーログ環境変数レベルから Winston の npm レベルへの対応表 */
+const WINSTON_LEVEL_MAP: Record<EnvLogLevel, string> = {
+  trace: "silly",
+  debug: "debug",
+  info: "info",
+  warning: "warn",
+  error: "error",
+  fatal: "error",
+  silent: "error",
+};
+
+/** 再構成時に前回インスタンスのファイルハンドルを解放するための保持参照 */
+let activeWinstonLogger: winston.Logger | null = null;
+
+/**
+ * LogTape のログレベルを Google Cloud Logging 互換の `severity` 文字列へ変換する。
+ */
+export function toCloudLoggingSeverity(level: LogLevel): CloudLoggingSeverity {
+  return CLOUD_LOGGING_SEVERITY_MAP[level];
+}
+
+/**
+ * Winston のレベル文字列からフォールバック用の Cloud Logging `severity` を導出する。
+ */
+function mapWinstonLevelToCloudSeverity(level: string): CloudLoggingSeverity {
+  switch (level) {
+    case "silly":
+    case "debug":
+    case "verbose":
+      return "DEBUG";
+    case "warn":
+      return "WARNING";
+    case "error":
+      return "ERROR";
+    default:
+      return "INFO";
+  }
+}
+
+/**
+ * 構造化メタデータ内の値を JSON シリアライズ可能な形式へ安全に正規化する。
+ * 循環参照を回避しつつ、`Error`（`cause`・独自列挙プロパティ含む）・`Date`・`URL`・`RegExp`・`Set`・`Map`・`bigint` を展開する。
+ */
+function normalizeLogValue(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (typeof value === "bigint") {
+    return value.toString();
+  }
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  if (value instanceof URL) {
+    return value.href;
+  }
+  if (value instanceof RegExp) {
+    return value.toString();
+  }
+  if (seen.has(value)) {
+    return "[Circular]";
+  }
+
+  seen.add(value);
+  try {
+    if (value instanceof Error) {
+      const normalizedError: Record<string, unknown> = {
+        name: value.name,
+        message: value.message,
+      };
+      if (value.stack) {
+        normalizedError.stack = value.stack;
+      }
+      if (value.cause !== undefined) {
+        normalizedError.cause = normalizeLogValue(value.cause, seen);
+      }
+      for (const [key, entryValue] of Object.entries(value)) {
+        if (entryValue !== undefined && !(key in normalizedError)) {
+          normalizedError[key] = normalizeLogValue(entryValue, seen);
+        }
+      }
+      return normalizedError;
+    }
+
+    if (Array.isArray(value)) {
+      return value.map((item) => normalizeLogValue(item, seen));
+    }
+
+    if (value instanceof Set) {
+      return Array.from(value, (item) => normalizeLogValue(item, seen));
+    }
+
+    if (value instanceof Map) {
+      return Object.fromEntries(
+        Array.from(value.entries(), ([entryKey, entryValue]) => [
+          String(entryKey),
+          normalizeLogValue(entryValue, seen),
+        ]),
+      );
+    }
+
+    const normalized: Record<string, unknown> = {};
+    for (const [key, entryValue] of Object.entries(value)) {
+      if (entryValue !== undefined) {
+        normalized[key] = normalizeLogValue(entryValue, seen);
+      }
+    }
+    return normalized;
+  } finally {
+    seen.delete(value);
+  }
+}
+
+/**
+ * 呼び出し元メタデータをトップレベル項目と予約キー衝突分へ分離して格納する。
+ * 予約キーと衝突した項目は欠落させず `meta`（既に `meta` が存在する場合は `reservedMeta`）へ退避する。
+ */
+function appendSafeMetadata(
+  target: Record<string, unknown>,
+  properties: Record<string, unknown>,
+  reservedKeys: ReadonlySet<string>,
+): void {
+  const collidingFields: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(properties)) {
+    if (value === undefined) {
+      continue;
+    }
+    const normalized = normalizeLogValue(value);
+    if (reservedKeys.has(key)) {
+      collidingFields[key] = normalized;
+    } else {
+      target[key] = normalized;
+    }
+  }
+
+  if (Object.keys(collidingFields).length > 0) {
+    const bucketKey = "meta" in target ? "reservedMeta" : "meta";
+    target[bucketKey] = collidingFields;
+  }
+}
+
+/**
+ * Winston の TransformableInfo を Cloud Logging 互換の 1 行 JSON 文字列へ整形する。
+ */
+function formatCloudLoggingJson(info: winston.Logform.TransformableInfo): string {
+  const envelope = info[CLOUD_ENVELOPE_KEY] as CloudLoggingEnvelope | undefined;
+
+  if (envelope) {
+    const payload: Record<string, unknown> = {
+      severity: envelope.severity,
+      timestamp: envelope.timestamp,
+      ...(envelope.category.length > 0 ? { category: envelope.category } : {}),
+      message: envelope.message,
+    };
+    appendSafeMetadata(payload, envelope.properties, RESERVED_CLOUD_FIELDS);
+    return JSON.stringify(payload);
+  }
+
+  const { level, message, timestamp, category, severity, ...rest } = info;
+  const payload: Record<string, unknown> = {
+    severity:
+      typeof severity === "string"
+        ? severity
+        : mapWinstonLevelToCloudSeverity(String(level ?? "info")),
+    timestamp:
+      typeof timestamp === "string" && timestamp.length > 0 ? timestamp : new Date().toISOString(),
+    ...(typeof category === "string" && category.length > 0 ? { category } : {}),
+    message: typeof message === "string" ? message : String(message ?? ""),
+  };
+  appendSafeMetadata(payload, rest, RESERVED_CLOUD_FIELDS);
+  return JSON.stringify(payload);
+}
+
+/**
+ * LogTape のメッセージ補間値を ANSI カラーコードなしの文字列へ変換する。
+ */
+function formatPlainInterpolatedValue(value: unknown): string {
+  return typeof value === "string" ? value : inspect(value, { colors: false });
+}
+
+/**
+ * LogTape のメッセージセグメント配列からプレーンテキスト本文を組み立てる。
+ */
+function formatLogTapeMessage(record: LogRecord): string {
+  let message = "";
+  for (let i = 0; i < record.message.length; i += 2) {
+    message += String(record.message[i] ?? "");
+    if (i + 1 < record.message.length) {
+      message += formatPlainInterpolatedValue(record.message[i + 1]);
+    }
+  }
+  return message;
+}
+
+/**
+ * Winston ロガーへ LogTape レコードを転送するシンクを生成する。
+ * `@logtape/adaptor-winston` の `getWinstonSink` は Winston の 2 引数形式 (`logger[level](message, properties)`)
+ * を呼び出すため、`%s`/`%d`/`%%` やパーセントエンコード URL (`%c3`/`%d0`/`%f0`) を含む本文でメタデータが欠落し、
+ * また `properties.message` が本文を書き換える問題がある。
+ * これを回避するため 1 引数オブジェクト形式 (`winstonLogger.log(entry)`) を直接呼び出す。
+ */
+function createLogTapeWinstonSink(
+  winstonLogger: winston.Logger,
+  options: { isProduction: boolean },
+): Sink {
+  return (record: LogRecord) => {
+    const level = WINSTON_LEVEL_MAP[record.level];
+    const plainMessage = formatLogTapeMessage(record);
+    const category = record.category.join(".");
+    const timestamp = new Date(record.timestamp).toISOString();
+
+    if (options.isProduction) {
+      const envelope: CloudLoggingEnvelope = {
+        severity: toCloudLoggingSeverity(record.level),
+        timestamp,
+        category,
+        message: plainMessage,
+        properties: record.properties,
+      };
+      winstonLogger.log({
+        level,
+        message: plainMessage,
+        [CLOUD_ENVELOPE_KEY]: envelope,
+      });
+      return;
+    }
+
+    const devMessage = category.length > 0 ? `[${category}] ${plainMessage}` : plainMessage;
+    const devPayload: Record<string, unknown> = {};
+    appendSafeMetadata(devPayload, record.properties, RESERVED_DEV_FIELDS);
+    winstonLogger.log({
+      ...devPayload,
+      level,
+      message: devMessage,
+      timestamp,
+    });
+  };
+}
+
+/**
+ * 指定された環境変数および出力先オプションを用いて Winston トランスポート群を構築する。
+ */
+function createWinstonTransports(
+  env: ReturnType<typeof getLoggerEnv>,
+  options: ServerLoggerOptions,
+): winston.transport[] {
+  if (env.isSilent) {
+    return [];
+  }
+
+  const transports: winston.transport[] = [];
+  const consoleFormat = env.isProduction
+    ? winston.format.printf((info) => formatCloudLoggingJson(info))
+    : winston.format.combine(
         winston.format.colorize(),
         winston.format.printf(({ timestamp, level, message }) => {
           return `${timestamp} ${level}: ${message}`;
         }),
-      ),
-    }),
-  );
-}
+      );
 
-// Add file transport for development (but not test)
-if (isDevelopment && !isTest) {
-  const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
-  const logFilePath = path.join(process.cwd(), "logs", `${today}.log`);
-
-  transports.push(
-    new winston.transports.File({
-      filename: logFilePath,
-      format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
-    }),
-  );
-}
-
-// Create Winston logger
-const winstonLogger = winston.createLogger({
-  level: logLevel === "warning" ? "warn" : logLevel,
-  transports,
-});
-
-// LogTapeの設定が既に行われているかを追跡するフラグ
-let isLogTapeConfigured = false;
-
-// Configure LogTape with Winston sink (テスト環境で複数回実行されないように)
-if (!isLogTapeConfigured) {
-  const loggers: LoggerConfig<string, string>[] = [
-    {
-      category: [],
-      lowestLevel: logLevel,
-      sinks: ["winston"],
-    },
-  ];
-
-  // Suppress LogTape meta logger in test environment
-  if (isTest) {
-    loggers.push({
-      category: ["logtape", "meta"],
-      lowestLevel: "fatal",
-      sinks: ["winston"],
-    });
+  if (options.stdout) {
+    transports.push(
+      new winston.transports.Stream({
+        stream: options.stdout,
+        format: consoleFormat,
+      }),
+    );
+  } else {
+    transports.push(
+      new winston.transports.Console({
+        format: consoleFormat,
+      }),
+    );
   }
 
-  await configure({
-    sinks: {
-      winston: getWinstonSink(winstonLogger, {
-        category: {
-          separator: ".",
-          position: "start",
-          decorator: "[]",
-        },
+  if (env.isDevelopment) {
+    const today = new Date().toISOString().split("T")[0];
+    const logDir = options.logDir ?? path.join(process.cwd(), "logs");
+    mkdirSync(logDir, { recursive: true });
+    const logFilePath = path.join(logDir, `${today}.log`);
+
+    transports.push(
+      new winston.transports.File({
+        filename: logFilePath,
+        format: winston.format.json(),
       }),
-    },
-    loggers,
-  });
-  isLogTapeConfigured = true;
+    );
+  }
+
+  return transports;
 }
 
 /**
- * Get a logger instance for the specified category.
+ * Winston ロガーの全トランスポートを確実にフラッシュ・終了させる。
+ */
+function closeWinstonLogger(winstonLogger: winston.Logger): Promise<void> {
+  return new Promise((resolve) => {
+    if (winstonLogger.transports.length === 0) {
+      winstonLogger.close();
+      resolve();
+      return;
+    }
+    winstonLogger.once("finish", () => resolve());
+    winstonLogger.end();
+  });
+}
+
+/**
+ * サーバー側 LogTape + Winston ロガーを指定環境設定で構成（または再構成）する。
  *
- * @param category - Logger category (e.g., "instagram.graph-client")
- * @returns Logger instance
+ * @param envSource - 参照する環境変数マップ（省略時は `getLoggerEnv()` の既定値を使用）
+ * @param options - 出力先ストリームやログディレクトリの差し替えオプション
+ * @returns トランスポートを安全に閉じるためのハンドル
+ */
+export function configureServerLogger(
+  envSource?: Record<string, string | undefined>,
+  options: ServerLoggerOptions = {},
+): ConfiguredServerLogger {
+  if (activeWinstonLogger) {
+    activeWinstonLogger.close();
+    activeWinstonLogger = null;
+  }
+
+  const env = getLoggerEnv(envSource);
+  const transports = createWinstonTransports(env, options);
+  const winstonLogger = winston.createLogger({
+    level: WINSTON_LEVEL_MAP[env.logLevel],
+    silent: env.isSilent,
+    transports,
+  });
+  activeWinstonLogger = winstonLogger;
+
+  const loggers: LoggerConfig<string, string>[] = env.isSilent
+    ? [
+        {
+          category: [],
+          lowestLevel: null,
+          sinks: [],
+        },
+        {
+          category: ["logtape", "meta"],
+          lowestLevel: null,
+          sinks: [],
+        },
+      ]
+    : [
+        {
+          category: [],
+          lowestLevel: env.logLevel as LogLevel,
+          sinks: ["winston"],
+        },
+        {
+          category: ["logtape", "meta"],
+          lowestLevel: "warning",
+          sinks: ["winston"],
+        },
+      ];
+
+  configureSync({
+    reset: true,
+    sinks: {
+      winston: createLogTapeWinstonSink(winstonLogger, { isProduction: env.isProduction }),
+    },
+    loggers,
+  });
+
+  return {
+    close: async () => {
+      if (activeWinstonLogger === winstonLogger) {
+        activeWinstonLogger = null;
+      }
+      await closeWinstonLogger(winstonLogger);
+    },
+  };
+}
+
+// モジュール初回読み込み時に現在の環境変数でサーバーロガーを初期化する
+configureServerLogger();
+
+/**
+ * 指定カテゴリのサーバー用ロガーインスタンスを取得する。
+ *
+ * @param category - ロガーカテゴリ（例: `"instagram.graph-client"` / `["api", "epub"]`）
+ * @returns LogTape ロガーインスタンス
  */
 export function getLogger(category: string | string[]) {
   const categoryArray = typeof category === "string" ? [category] : category;

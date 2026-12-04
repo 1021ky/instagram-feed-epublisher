@@ -8,30 +8,23 @@ import {
 } from "./date";
 
 describe("日時フォーマット処理 (formatDateTimeJP)", () => {
+  it("有効な ISO 8601 日時文字列を YYYY/MM/DD HH:mm 形式へ整形すること", () => {
+    expect(formatDateTimeJP("2026-09-20T10:30:00Z")).toMatch(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/);
+  });
+
   it.each([
-    {
-      label: "有効な ISO 8601 日時文字列",
-      input: "2026-09-20T10:30:00Z",
-      matchesPattern: /^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/,
-    },
     {
       label: "不正な日時文字列（フォールバック）",
       input: "invalid-date",
-      expectedExact: "invalid-date",
+      expected: "invalid-date",
     },
     {
       label: "空文字列（フォールバック）",
       input: "",
-      expectedExact: "",
+      expected: "",
     },
-  ])("$label を期待通りに整形すること", ({ input, matchesPattern, expectedExact }) => {
-    const formatted = formatDateTimeJP(input);
-    if (matchesPattern) {
-      expect(formatted).toMatch(matchesPattern);
-    }
-    if (expectedExact !== undefined) {
-      expect(formatted).toBe(expectedExact);
-    }
+  ])("$label は元の文字列をそのまま返すこと", ({ input, expected }) => {
+    expect(formatDateTimeJP(input)).toBe(expected);
   });
 });
 

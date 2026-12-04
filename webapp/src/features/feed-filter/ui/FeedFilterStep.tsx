@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { ChevronUp, Filter, Loader2 } from "lucide-react";
 import { ActionButton } from "@/components/atoms";
 import { AlertBanner, StepCardHeader } from "@/components/molecules";
-import { validateFeedFilter } from "@/lib/instagram/instagram-api.schema";
+import { validateFeedFilter } from "@/lib/instagram";
 import type { FeedFilterOptions, HashtagSuggestion } from "@/types/ui";
 import {
   calculatePresetDates,

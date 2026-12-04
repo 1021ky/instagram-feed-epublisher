@@ -5,9 +5,12 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { authClient, signInWithInstagram } from "@/lib/auth-client";
-import { sampleDemoFeedData } from "@/lib/demo/sampleData";
+import { getClientLogger } from "@/lib/client/logger";
+import { sampleDemoFeedData } from "@/lib/demo";
 import type { AppMode, UserProfile } from "@/types/ui";
 import { createDemoUserProfile, normalizeUsername, toLoggedInUserProfile } from "./profile";
+
+const logger = getClientLogger("features.auth.flow");
 
 /**
  * 認証・デモモード遷移フックが受け取る外部連携コールバック。
@@ -87,7 +90,7 @@ export function useAuthFlow({
     try {
       await signInWithInstagram();
     } catch (e) {
-      console.error(e);
+      logger.error("ログインに失敗しました", { error: e });
       onError(e instanceof Error ? e.message : "ログインに失敗しました");
       setLoadingLogin(false);
     }

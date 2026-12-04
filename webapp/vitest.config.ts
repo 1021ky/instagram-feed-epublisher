@@ -1,6 +1,12 @@
-import { defineConfig } from "vitest/config";
-import react from "@vitejs/plugin-react";
+import { createRequire } from "node:module";
 import path from "path";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+import { playwright } from "@vitest/browser-playwright";
+
+const require = createRequire(import.meta.url);
+const serverOnlyPackageDir = path.dirname(require.resolve("server-only"));
+const serverOnlyReactServerEntry = path.join(serverOnlyPackageDir, "empty.js");
 
 const commonAlias = {
   "@": path.resolve(__dirname, "./src"),
@@ -11,7 +17,16 @@ export default defineConfig({
     projects: [
       {
         resolve: {
-          alias: commonAlias,
+          alias: {
+            ...commonAlias,
+            // small プロジェクトでは Route Handler / サーバー層テストと Client Component の renderToStaticMarkup テストが同居する。
+            // Node 環境の Vitest 3.2 では外部依存の server-only が Vite の resolve.conditions を経由せず Node 側で解決される一方、
+            // ssr.resolve.conditions へ react-server を設定すると React 19 のクライアントフック（useState 等）が無効化されるため、
+            // resolve.conditions: ["react-server"] とあわせて server-only のみ react-server エントリ（empty.js）へ明示解決する。
+            // medium ブラウザプロジェクトには設定しないことで Client Component への誤混入検知を維持する。
+            "server-only": serverOnlyReactServerEntry,
+          },
+          conditions: ["react-server"],
         },
         esbuild: {
           jsx: "automatic",
@@ -30,6 +45,25 @@ export default defineConfig({
       },
       {
         plugins: [react()],
+        optimizeDeps: {
+          include: ["@logtape/logtape", "server-only"],
+          // server-only 境界テストで index.server.ts / logger.ts の拒否を検証する際、
+          // サーバー専用依存の遅延プリバンドルによるテスト途中リロードを防ぐ
+          exclude: [
+            "@lesjoursfr/html-to-epub",
+            "@logtape/adaptor-winston",
+            "better-auth",
+            "better-auth/next-js",
+            "better-auth/plugins",
+            "linkedom",
+            "next/server",
+            "p-retry",
+            "react-dom/server",
+            "satori",
+            "sharp",
+            "winston",
+          ],
+        },
         resolve: {
           alias: {
             ...commonAlias,
@@ -45,7 +79,7 @@ export default defineConfig({
           setupFiles: ["./vitest.browser.setup.ts"],
           browser: {
             enabled: true,
-            provider: "playwright",
+            provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
           },

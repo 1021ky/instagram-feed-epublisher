@@ -3,7 +3,7 @@ FROM node:24-alpine
 WORKDIR /app
 
 RUN apk add --no-cache libc6-compat
-RUN npm install -g pnpm@10.26.0
+RUN npm install -g pnpm@12.25.1
 
 # 依存関係定義ファイルのコピー
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CHAPTER_TITLE_TEMPLATE } from "@/lib/epub/chapter-title";
+import { DEFAULT_CHAPTER_TITLE_TEMPLATE } from "@/lib/epub";
 import { ChapterTitleField } from "./ChapterTitleField";
 
 describe("各ページのタイトル一括設定フィールド (ChapterTitleField)", () => {
@@ -71,35 +71,23 @@ describe("各ページのタイトル一括設定フィールド (ChapterTitleFi
       expect(html).toContain("投稿日 {YYYY/MM/DD}");
       expect(html).toContain('aria-required="true"');
 
-      if (expectError) {
-        expect(html).toContain('role="alert"');
-        expect(html).toContain(expectError);
-        expect(html).toContain('aria-invalid="true"');
-      } else {
-        expect(html).not.toContain('role="alert"');
-        expect(html).toContain('aria-invalid="false"');
-      }
+      const hasError = expectError !== null;
+      const alertMatch = /role="alert"[^>]*>([^<]+)</.exec(html);
+      expect(html.includes('role="alert"')).toBe(hasError);
+      expect(alertMatch?.[1] ?? null).toBe(expectError);
+      expect(html).toContain(hasError ? 'aria-invalid="true"' : 'aria-invalid="false"');
 
-      if (expectWarning) {
-        expect(html).toContain('role="status"');
-        expect(html).toContain("変数が含まれていないため、全ページ同じタイトルになります");
-        expect(html).toContain("border-amber-300");
-      } else {
-        expect(html).not.toContain("全ページ同じタイトルになります");
-      }
+      expect(html.includes('role="status"')).toBe(expectWarning);
+      expect(html.includes("変数が含まれていないため、全ページ同じタイトルになります")).toBe(
+        expectWarning,
+      );
+      expect(html.includes("border-amber-300")).toBe(expectWarning);
 
-      if (expectResetButton) {
-        expect(html).toContain("デフォルトに戻す");
-      } else {
-        expect(html).not.toContain("デフォルトに戻す");
-      }
+      expect(html.includes("デフォルトに戻す")).toBe(expectResetButton);
 
-      if (expectPreview) {
-        expect(html).toContain("プレビュー:");
-        expect(html).toContain(previewTitle);
-      } else {
-        expect(html).not.toContain("プレビュー:");
-      }
+      expect(html.includes("プレビュー:")).toBe(expectPreview);
+      const previewMatch = /プレビュー:\s*<\/span><span[^>]*>([^<]*)</.exec(html);
+      expect(previewMatch?.[1] ?? null).toBe(expectPreview ? previewTitle : null);
     },
   );
 });

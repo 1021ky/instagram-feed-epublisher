@@ -19,8 +19,10 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 
 ```text
 .
-├── .agent/skills/        # AIエージェント向けスキル定義・標準作業手順書 (Agent-SOP)
+├── .agent/skills/        # AIエージェント向けスキル定義・標準作業手順書 (Agent-SOP / verification-gate 等)
 ├── .github/              # GitHub Actions CI ワークフロー、エージェント向け指示定義
+├── .husky/               # Git フック（pre-commit: lint-staged / pre-push: pnpm verify）
+├── AGENTS.md             # AIエージェント向け共通ガイドライン・完了前検証ゲート参照
 ├── book_layout/          # EPUB 生成時の CSS レイアウトスタイル
 ├── docs/                 # 設計資産・ドキュメント更新ポリシー
 │   ├── adr/              # アーキテクチャ決定記録 (ADR)
@@ -67,6 +69,7 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
   - [ADR-0001: Instagram OAuth ログイン時の再認証制御とログアウト通知の設計](docs/adr/0001-instagram-oauth-login-and-account-switching.md)
   - [ADR-0002: Next.js Route Handler の責務分離と Zod v4 ＋ `zod-openapi` による BFF 契約管理](docs/adr/0002-api-validation-and-openapi-architecture.md)
   - [ADR-0003: EPUB 各ページタイトルの一括テンプレート設計と TSX 章レンダリングへの移行](docs/adr/0003-chapter-title-template-and-epub-tsx-rendering.md)
+  - [ADR-0004: BFF Route Handler の責務と「引数渡し DI ＋ `composition.ts`」によるサービス疎結合化](docs/adr/0004-bff-route-service-di-and-composition-root.md)
 
 ---
 
@@ -143,17 +146,23 @@ BETTER_AUTH_URL=https://localhost:3000
 
 # 法的ページ等のお問い合わせ窓口フォーム（任意・未設定時は GitHub Issues）
 # NEXT_PUBLIC_CONTACT_FORM_URL=https://forms.gle/xxxxxx
+
+# ログ出力レベル設定（任意）
+# LOG_LEVEL=debug
+# NEXT_PUBLIC_LOG_LEVEL=debug
 ```
 
 #### 各環境変数の取得元・注意点
 
-| 環境変数名                     | 取得元 / 設定方法                                                                                | 説明・注意点                                                                                                                                                                                                             |
-| :----------------------------- | :----------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INSTAGRAM_CLIENT_ID`          | [Meta for Developers](https://developers.facebook.com/apps/) ➔ アプリ ➔「Instagram」➔「API設定」 | **Instagram アプリ ID**（数値）。<br>⚠️ 親の Meta (Facebook) アプリID（「ベーシック」に表示されるID）を設定すると `Invalid platform app` エラーになります。必ず **Instagram API 設定側** の ID を指定してください。      |
-| `INSTAGRAM_CLIENT_SECRET`      | 同上（「Instagram」➔「API設定」）                                                                | **Instagram アプリシークレット**。「表示」を押してコピーします。                                                                                                                                                         |
-| `BETTER_AUTH_SECRET`           | ローカルで生成                                                                                   | ターミナルで `openssl rand -base64 32` を実行して得られた文字列を設定します。                                                                                                                                            |
-| `BETTER_AUTH_URL`              | 固定値                                                                                           | ローカル開発時は `https://localhost:3000` を設定します。                                                                                                                                                                 |
-| `NEXT_PUBLIC_CONTACT_FORM_URL` | Googleフォーム等のURL（任意）                                                                    | 法的・ポリシーページに表示するお問い合わせフォームのURL。未設定時はリポジトリの GitHub Issues がフォールバックされます（本番環境では GitHub Actions の Repository Variables に設定することでビルド時に埋め込まれます）。 |
+| 環境変数名                     | 取得元 / 設定方法                                                                                | 説明・注意点                                                                                                                                                                                                                 |
+| :----------------------------- | :----------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INSTAGRAM_CLIENT_ID`          | [Meta for Developers](https://developers.facebook.com/apps/) ➔ アプリ ➔「Instagram」➔「API設定」 | **Instagram アプリ ID**（数値）。<br>⚠️ 親の Meta (Facebook) アプリID（「ベーシック」に表示されるID）を設定すると `Invalid platform app` エラーになります。必ず **Instagram API 設定側** の ID を指定してください。          |
+| `INSTAGRAM_CLIENT_SECRET`      | 同上（「Instagram」➔「API設定」）                                                                | **Instagram アプリシークレット**。「表示」を押してコピーします。                                                                                                                                                             |
+| `BETTER_AUTH_SECRET`           | ローカルで生成                                                                                   | ターミナルで `openssl rand -base64 32` を実行して得られた文字列を設定します。                                                                                                                                                |
+| `BETTER_AUTH_URL`              | 固定値                                                                                           | ローカル開発時は `https://localhost:3000` を設定します。                                                                                                                                                                     |
+| `NEXT_PUBLIC_CONTACT_FORM_URL` | Googleフォーム等のURL（任意）                                                                    | 法的・ポリシーページに表示するお問い合わせフォームのURL。未設定時はリポジトリの GitHub Issues がフォールバックされます（本番環境では GitHub Actions の Repository Variables に設定することでビルド時に埋め込まれます）。     |
+| `LOG_LEVEL`                    | `trace` / `debug` / `info` / `warning` / `error` / `fatal` / `silent`（任意）                    | サーバー側ロガー（`webapp/src/lib/logger.ts`）の最小出力レベル。未設定時は `info`（テスト時は `silent`）。本番環境では Cloud Logging 互換の 1 行 JSON を stdout 出力し、`silent` 指定時は stdout・ファイル出力を抑止します。 |
+| `NEXT_PUBLIC_LOG_LEVEL`        | `debug` / `info` / `warn` / `error` / `silent`（任意）                                           | ブラウザ側ロガー（`webapp/src/lib/client/logger.ts`）の最小出力レベル。未設定時は本番 `warn`・開発 `debug`・テスト `silent`。Playwright E2E 実行時は自動で `silent` が注入されます。                                         |
 
 ### ステップ 5: 開発サーバーの起動
 
@@ -181,14 +190,22 @@ docker compose up
 
 ## 6. コード品質と開発コマンド
 
-### Pre-commit Hooks
+### Git Hooks（Pre-commit / Pre-push）
 
-このリポジトリでは Husky + lint-staged を設定しており、コミット時にステージされたファイルに対して自動的にフォーマットと検証が実行されます：
+このリポジトリでは Husky を設定しており、コミット時およびプッシュ時に品質チェックが自動実行されます：
+
+#### Pre-commit（`.husky/pre-commit` + `lint-staged`）
+
+コミット時にステージされたファイルに対して自動的にフォーマットと検証が実行されます：
 
 - **TypeScript / JavaScript** (`*.{js,jsx,ts,tsx}`): `oxlint --fix` による静的解析自動修正 ＋ `oxfmt --write` によるコード整形
 - **Markdown** (`*.md`): `oxfmt --write` による整形 ＋ `markdownlint-cli2 --fix` による構文チェック・自動修正
 - **Mermaid 図面** (`*.mmd`): `scripts/check-mermaid.mjs`（`mmdc`）による構文解析・画像変換検証
 - **Terraform** (`*.tf`): `terraform fmt` によるインフラコードの自動整形
+
+#### Pre-push（`.husky/pre-push`）
+
+`git push` の直前に `pnpm verify`（全 Lint・フォーマット・型チェック・Mermaid 検証・本番ビルド・Small/Medium/Large 全テスト）が自動実行されます。検証に失敗した場合はプッシュがブロックされます。
 
 ### 主な開発コマンド
 
@@ -198,30 +215,32 @@ docker compose up
 # 開発サーバー起動 (HTTPS: https://localhost:3000)
 pnpm dev
 
-# Next.js ビルドキャッシュ (.next) の削除
+# Next.js ビルドキャッシュ (.next / .next-e2e) の削除
 pnpm clean
 
 # 本番用ビルド（クリーンビルドは pnpm build:clean）
 pnpm build
 
-# コードの Lint 実行 (oxlint)
+# 完了前フル検証ゲート（lint -> check -> build -> test の全件実行）
+pnpm verify
+
+# 全種別の Lint 実行（lint:code && lint:md && lint:openapi）
 pnpm lint
 
-# 型チェック実行 (next typegen + tsc --noEmit)
-pnpm typecheck
+# 個別 Lint 実行
+pnpm lint:code    # webapp のコード静的解析 (oxlint)
+pnpm lint:md      # Markdown の Lint 実行 (markdownlint-cli2)
+pnpm lint:md:fix  # Markdown の Lint 自動修正
+pnpm lint:openapi # OpenAPI 3.1 仕様書の妥当性検証 (redocly lint)
 
-# Markdown の Lint 実行 (markdownlint-cli2)
-pnpm lint:md
+# フォーマット・型・Mermaid の一括チェック（format:check && typecheck && check:mermaid）
+pnpm check
 
-# Markdown の Lint 自動修正
-pnpm lint:md:fix
-
-# コード・Markdown のフォーマット実行 (oxfmt)
-pnpm format
-pnpm format:check
-
-# Mermaid 図面の変換チェック (mmdc)
-pnpm check:mermaid
+# 個別チェック・フォーマット実行
+pnpm format        # コード・Markdown のフォーマット実行 (oxfmt)
+pnpm format:check  # フォーマットチェックのみ
+pnpm typecheck     # 型チェック実行 (next typegen + tsc --noEmit)
+pnpm check:mermaid # Mermaid 図面の変換チェック (mmdc / 必要時は PUPPETEER_EXECUTABLE_PATH を指定)
 
 # Terraform のフォーマット・構文検証
 pnpm terraform:fmt
@@ -234,11 +253,10 @@ pnpm test
 # 粒度別テスト実行
 pnpm test:small   # Small テスト (Node / Vitest)
 pnpm test:medium  # Medium テスト (Browser Mode / Vitest)
-pnpm test:large   # Large テスト (Playwright E2E + OpenAPI ローカルモックサーバー)
+pnpm test:large   # Large テスト (Playwright E2E + OpenAPI ローカルモックサーバー / NEXT_DIST_DIR=.next-e2e)
 
-# BFF API OpenAPI 仕様書 (JSON / Redocly 静的 HTML) の生成・OpenAPI Lint 検証
+# BFF API OpenAPI 仕様書 (JSON / Redocly 静的 HTML) の生成
 pnpm doc:apischema
-pnpm lint:openapi
 ```
 
 ---

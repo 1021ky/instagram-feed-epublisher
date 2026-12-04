@@ -38,12 +38,8 @@ describe("ハッシュタグ絞り込み入力セクション (HashtagFilterFiel
       expect(html).toContain('list="hashtag-suggestions"');
       expect(html).toContain('<datalist id="hashtag-suggestions">');
       expect(html).not.toContain('disabled=""');
-      if (expectReadOnly) {
-        expect(html).toMatch(/readonly/i);
-        expect(html).toContain("cursor-not-allowed");
-      } else {
-        expect(html).not.toMatch(/readonly/i);
-      }
+      expect(/readonly/i.test(html)).toBe(expectReadOnly);
+      expect(html.includes("cursor-not-allowed")).toBe(expectReadOnly);
     },
   );
 });

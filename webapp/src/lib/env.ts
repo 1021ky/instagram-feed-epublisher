@@ -13,12 +13,19 @@ export const DEFAULT_INSTAGRAM_OAUTH_TOKEN_URL = "https://api.instagram.com/oaut
 export const DEFAULT_CONTACT_FORM_URL =
   "https://github.com/1021ky/instagram-feed-epublisher/issues";
 
-const LOG_LEVELS = ["trace", "debug", "info", "warning", "error", "fatal"] as const;
+const LOG_LEVELS = ["trace", "debug", "info", "warning", "error", "fatal", "silent"] as const;
 
 /**
- * サポートされるログレベル種別。
+ * サポートされるサーバーログレベル種別。
  */
 export type EnvLogLevel = (typeof LOG_LEVELS)[number];
+
+const CLIENT_LOG_LEVELS = ["debug", "info", "warn", "error", "silent"] as const;
+
+/**
+ * サポートされるクライアントログレベル種別。
+ */
+export type ClientLogLevel = (typeof CLIENT_LOG_LEVELS)[number];
 
 /**
  * 空文字・空白・スラッシュのみを `undefined` へ正規化し、指定時は有効な HTTP(S) URL を検証するスキーマ。
@@ -50,6 +57,14 @@ const OptionalLogLevelSchema = z.preprocess((raw) => {
   return trimmed.length > 0 ? trimmed : undefined;
 }, z.enum(LOG_LEVELS).optional());
 
+const OptionalClientLogLevelSchema = z.preprocess((raw) => {
+  if (typeof raw !== "string") {
+    return undefined;
+  }
+  const trimmed = raw.trim().toLowerCase();
+  return trimmed.length > 0 ? trimmed : undefined;
+}, z.enum(CLIENT_LOG_LEVELS).optional());
+
 const AuthEnvSchema = z.object({
   BETTER_AUTH_SECRET: OptionalNonEmptyStringSchema,
   BETTER_AUTH_URL: OptionalNormalizedUrlSchema,
@@ -70,6 +85,8 @@ const LoggerEnvSchema = z.object({
 
 const PublicEnvSchema = z.object({
   NEXT_PUBLIC_CONTACT_FORM_URL: OptionalNormalizedUrlSchema,
+  NEXT_PUBLIC_LOG_LEVEL: OptionalClientLogLevelSchema,
+  NODE_ENV: OptionalNonEmptyStringSchema,
 });
 
 const ProductionRequiredAuthEnvSchema = z.object({
@@ -110,31 +127,41 @@ export function getMetaApiEnv(source: Record<string, string | undefined> = proce
 
 /**
  * ロガー設定関連の環境変数を検証・正規化して返す。
+ * `NODE_ENV=test` または `LOG_LEVEL=silent` の場合は `isSilent: true` となる。
  */
 export function getLoggerEnv(source: Record<string, string | undefined> = process.env) {
   const parsed = LoggerEnvSchema.parse(source);
   const isTest = parsed.NODE_ENV === "test";
-  const isDevelopment = parsed.NODE_ENV !== "production";
-  const logLevel: EnvLogLevel = parsed.LOG_LEVEL ?? (isTest ? "fatal" : "info");
+  const isProduction = parsed.NODE_ENV === "production";
+  const isDevelopment = !isProduction && !isTest;
+  const logLevel: EnvLogLevel = parsed.LOG_LEVEL ?? (isTest ? "silent" : "info");
+  const isSilent = isTest || logLevel === "silent";
   return {
     isTest,
+    isProduction,
     isDevelopment,
+    isSilent,
     logLevel,
   };
 }
 
 /**
  * クライアント公開環境変数を検証・正規化して返す。
- * Next.js のビルド時静的置換が確実に機能するよう `process.env.NEXT_PUBLIC_*` を明示参照する。
+ * Next.js のビルド時静的置換が確実に機能するよう `process.env.NEXT_PUBLIC_*` および `process.env.NODE_ENV` を明示参照する。
  */
 export function getPublicEnv(
   source: Record<string, string | undefined> = {
     NEXT_PUBLIC_CONTACT_FORM_URL: process.env.NEXT_PUBLIC_CONTACT_FORM_URL,
+    NEXT_PUBLIC_LOG_LEVEL: process.env.NEXT_PUBLIC_LOG_LEVEL,
+    NODE_ENV: process.env.NODE_ENV,
   },
 ) {
   const parsed = PublicEnvSchema.parse(source);
+  const defaultLogLevel: ClientLogLevel =
+    parsed.NODE_ENV === "test" ? "silent" : parsed.NODE_ENV === "production" ? "warn" : "debug";
   return {
     contactFormUrl: parsed.NEXT_PUBLIC_CONTACT_FORM_URL ?? DEFAULT_CONTACT_FORM_URL,
+    logLevel: parsed.NEXT_PUBLIC_LOG_LEVEL ?? defaultLogLevel,
   };
 }
 

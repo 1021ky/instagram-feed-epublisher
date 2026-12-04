@@ -1,5 +1,10 @@
 /**
  * @file Satoriとsharpを使ってJPG表紙を高速・軽量に生成する表紙レンダラー。
+ *
+ * 本ファイルの JSX はブラウザ DOM や EPUB XHTML ではなく、Satori + sharp により
+ * ラスタライズされた静止 JPEG 画像（`cover.jpg`）として出力される。
+ * 将来装飾用 `<img>` 等を追加した際に意味のない `alt` や `oxlint-disable` ノイズが生じるのを避けるため、
+ * `webapp/.oxlintrc.json` では本ファイルのみ `jsx-a11y` 静的検査の対象外としている。
  */
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -7,9 +12,9 @@ import path from "node:path";
 import React from "react";
 import satori from "satori";
 import sharp from "sharp";
-import { resolveCoverTheme } from "@/lib/epub/themes";
-import type { CoverThemeId, EpubMetadata } from "@/lib/epub/types";
 import { getLogger } from "@/lib/logger";
+import { resolveCoverTheme } from "../themes";
+import type { CoverThemeId, EpubMetadata } from "../types";
 
 const logger = getLogger("epub.cover-renderer");
 
@@ -20,6 +25,9 @@ const logger = getLogger("epub.cover-renderer");
  */
 export const COVER_JPEG_QUALITY = 80;
 
+/**
+ * 表紙生成用にメモリへ読み込んだ日本語フォントデータ。
+ */
 export interface LoadedFonts {
   bold: ArrayBuffer;
   regular: ArrayBuffer;
