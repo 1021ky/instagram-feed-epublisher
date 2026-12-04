@@ -53,7 +53,7 @@ export default defineConfig({
         {
           command: "node scripts/mock-instagram-server.mjs",
           url: `${mockInstagramUrl}/health`,
-          reuseExistingServer: process.env.CI !== "true",
+          reuseExistingServer: false,
           timeout: 30_000,
           env: {
             ...process.env,
@@ -64,7 +64,7 @@ export default defineConfig({
         {
           command: `node ./node_modules/next/dist/bin/next dev --port ${e2eAppPort} --hostname localhost`,
           url: baseURL,
-          reuseExistingServer: process.env.CI !== "true",
+          reuseExistingServer: false,
           timeout: 180_000,
           env: {
             ...process.env,
