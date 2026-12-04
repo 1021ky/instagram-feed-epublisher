@@ -6,7 +6,7 @@
  * 2. Boot an isolated Next.js HTTP server (`localhost:3100`) with `NEXT_DIST_DIR=".next-e2e"` wired to
  *    the mock server via `META_GRAPH_API_BASE_URL` and `INSTAGRAM_OAUTH_*` environment variables so
  *    zero requests ever hit live Instagram servers and `.next/dev` never locks against `pnpm dev`
- *    (`https://localhost:3000`).
+ *    (`https://127.0.0.1:3000`).
  */
 import { defineConfig } from "@playwright/test";
 

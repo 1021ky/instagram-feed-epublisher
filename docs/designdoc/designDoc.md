@@ -101,8 +101,9 @@
 
 ### 7.1 OAuthリダイレクトURI
 
-- 実際のコールバックは `/api/auth/oauth2/callback/instagram` だったため、Metaの設定と不一致。
-- 対策: MetaのリダイレクトURIに実際のURLを登録。
+- Better Auth 1.7でGeneric OAuthが標準social providerフローへ統合され、コールバックは `/api/auth/callback/instagram` になった。
+- 対策: クライアントログインを`signIn.social`へ移行し、MetaのリダイレクトURIに同じURLを登録する。
+- PKCEは有効のままとし、カスタムトークン交換でBetter Authから渡される`code_verifier`をInstagramへ転送する。
 
 ### 7.2 HTTPS
 

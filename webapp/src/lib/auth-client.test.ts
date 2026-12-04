@@ -13,11 +13,11 @@ describe("Instagram クライアントログインヘルパー (signInWithInstag
     vi.restoreAllMocks();
   });
 
-  it("通常ログイン時に /api/auth/sign-in/oauth2 へ Instagram OAuth リクエストを送信すること", async () => {
+  it("通常ログイン時に social provider API で Instagram OAuth リクエストを送信すること", async () => {
     vi.stubGlobal("window", {
       location: {
-        origin: "http://localhost:3000",
-        href: "http://localhost:3000/",
+        origin: "https://127.0.0.1:3000",
+        href: "https://127.0.0.1:3000/",
       },
     });
     vi.resetModules();
@@ -39,10 +39,10 @@ describe("Instagram クライアントログインヘルパー (signInWithInstag
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit];
     const parsed = new URL(calledUrl);
-    expect(`${parsed.pathname}${parsed.search}`).toBe("/api/auth/sign-in/oauth2");
+    expect(`${parsed.pathname}${parsed.search}`).toBe("/api/auth/sign-in/social");
     expect(calledInit.method).toBe("POST");
     expect(JSON.parse(String(calledInit.body))).toEqual({
-      providerId: "instagram",
+      provider: "instagram",
       callbackURL: "/?scroll=filters",
     });
   });

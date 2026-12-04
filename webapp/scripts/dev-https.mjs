@@ -91,7 +91,7 @@ export function registerGracefulShutdown({
 
 export async function startDevHttpsServer() {
   const port = Number(process.env.HTTPS_PORT ?? 3000);
-  const hostname = process.env.HTTPS_HOST ?? "localhost";
+  const hostname = process.env.HTTPS_HOST ?? "127.0.0.1";
   const certFile = process.env.HTTPS_CERT_FILE ?? path.join(rootDir, "certs", "localhost.pem");
   const keyFile = process.env.HTTPS_KEY_FILE ?? path.join(rootDir, "certs", "localhost-key.pem");
 

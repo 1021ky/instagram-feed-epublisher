@@ -103,7 +103,7 @@ pnpm install
 
 ### ステップ 2: ローカル HTTPS 証明書の作成 (mkcert)
 
-Instagram OAuth では、ローカル開発環境（localhost）であっても HTTPS 通信が必須となります。
+Instagram OAuth では、ローカル開発環境（127.0.0.1）であっても HTTPS 通信が必須となります。
 
 ```bash
 # mkcert が未導入の場合 (macOS 例)
@@ -112,10 +112,10 @@ brew install mkcert
 # ローカル認証局のインストール（初回のみ）
 mkcert -install
 
-# webapp/certs に localhost 用証明書を生成
+# webapp/certs に 127.0.0.1 と localhost 用証明書を生成
 cd webapp
 mkdir -p certs
-mkcert -cert-file certs/localhost.pem -key-file certs/localhost-key.pem localhost
+mkcert -cert-file certs/localhost.pem -key-file certs/localhost-key.pem 127.0.0.1 localhost
 ```
 
 ### ステップ 3: Meta for Developers（Instagram ログイン）の設定
@@ -124,7 +124,7 @@ mkcert -cert-file certs/localhost.pem -key-file certs/localhost-key.pem localhos
    - [Meta for Developers](https://developers.facebook.com/apps/) にアクセスし、アプリを作成します（タイプは **ビジネス** を推奨）。
    - 左メニューから「Instagram（Instagram API with Instagram Login）」を追加します。
 2. **有効な OAuth リダイレクト URI の登録**:
-   以下の両方の画面で、`https://localhost:3000/api/auth/oauth2/callback/instagram` を追加して保存します：
+   以下の両方の画面で、`https://127.0.0.1:3000/api/auth/callback/instagram` を追加して保存します：
    - 「Instagram」➔「API設定」➔「有効なOAuthリダイレクトURI」
    - 「Facebookログイン」➔「設定」➔「有効なOAuthリダイレクトURI」
 3. **Instagram テスターの追加（開発モード時）**:
@@ -142,7 +142,7 @@ INSTAGRAM_CLIENT_SECRET=あなたのInstagramアプリシークレット
 
 # Better Auth の設定
 BETTER_AUTH_SECRET=32文字以上のランダム文字列（例: openssl rand -base64 32 で生成）
-BETTER_AUTH_URL=https://localhost:3000
+BETTER_AUTH_URL=https://127.0.0.1:3000
 
 # 法的ページ等のお問い合わせ窓口フォーム（任意・未設定時は GitHub Issues）
 # NEXT_PUBLIC_CONTACT_FORM_URL=https://forms.gle/xxxxxx
@@ -159,14 +159,14 @@ BETTER_AUTH_URL=https://localhost:3000
 | `INSTAGRAM_CLIENT_ID`          | [Meta for Developers](https://developers.facebook.com/apps/) ➔ アプリ ➔「Instagram」➔「API設定」 | **Instagram アプリ ID**（数値）。<br>⚠️ 親の Meta (Facebook) アプリID（「ベーシック」に表示されるID）を設定すると `Invalid platform app` エラーになります。必ず **Instagram API 設定側** の ID を指定してください。          |
 | `INSTAGRAM_CLIENT_SECRET`      | 同上（「Instagram」➔「API設定」）                                                                | **Instagram アプリシークレット**。「表示」を押してコピーします。                                                                                                                                                             |
 | `BETTER_AUTH_SECRET`           | ローカルで生成                                                                                   | ターミナルで `openssl rand -base64 32` を実行して得られた文字列を設定します。                                                                                                                                                |
-| `BETTER_AUTH_URL`              | 固定値                                                                                           | ローカル開発時は `https://localhost:3000` を設定します。                                                                                                                                                                     |
+| `BETTER_AUTH_URL`              | 固定値                                                                                           | ローカル開発時は `https://127.0.0.1:3000` を設定します。                                                                                                                                                                     |
 | `NEXT_PUBLIC_CONTACT_FORM_URL` | Googleフォーム等のURL（任意）                                                                    | 法的・ポリシーページに表示するお問い合わせフォームのURL。未設定時はリポジトリの GitHub Issues がフォールバックされます（本番環境では GitHub Actions の Repository Variables に設定することでビルド時に埋め込まれます）。     |
 | `LOG_LEVEL`                    | `trace` / `debug` / `info` / `warning` / `error` / `fatal` / `silent`（任意）                    | サーバー側ロガー（`webapp/src/lib/logger.ts`）の最小出力レベル。未設定時は `info`（テスト時は `silent`）。本番環境では Cloud Logging 互換の 1 行 JSON を stdout 出力し、`silent` 指定時は stdout・ファイル出力を抑止します。 |
 | `NEXT_PUBLIC_LOG_LEVEL`        | `debug` / `info` / `warn` / `error` / `silent`（任意）                                           | ブラウザ側ロガー（`webapp/src/lib/client/logger.ts`）の最小出力レベル。未設定時は本番 `warn`・開発 `debug`・テスト `silent`。Playwright E2E 実行時は自動で `silent` が注入されます。                                         |
 
 ### ステップ 5: 開発サーバーの起動
 
-開発サーバーの起動方法は、**ローカル環境（ホスト）直実行** または **Docker Compose** のいずれかを選択できます。どちらも HTTPS（`https://localhost:3000`）およびホットリロード（Fast Refresh）に対応しています。
+開発サーバーの起動方法は、**ローカル環境（ホスト）直実行** または **Docker Compose** のいずれかを選択できます。どちらも HTTPS（`https://127.0.0.1:3000`）およびホットリロード（Fast Refresh）に対応しています。
 
 #### パターン A: ローカル環境で直接起動
 
@@ -184,7 +184,7 @@ pnpm dev
 docker compose up
 ```
 
-起動後、ブラウザで **`https://localhost:3000`** にアクセスし、「Instagramでログイン」から動作確認を行ってください。
+起動後、ブラウザで **`https://127.0.0.1:3000`** にアクセスし、「Instagramでログイン」から動作確認を行ってください。
 
 ---
 
@@ -212,7 +212,7 @@ docker compose up
 すべてのコマンドは **プロジェクトルート** から直接実行できます：
 
 ```bash
-# 開発サーバー起動 (HTTPS: https://localhost:3000)
+# 開発サーバー起動 (HTTPS: https://127.0.0.1:3000)
 pnpm dev
 
 # Next.js ビルドキャッシュ (.next / .next-e2e) の削除

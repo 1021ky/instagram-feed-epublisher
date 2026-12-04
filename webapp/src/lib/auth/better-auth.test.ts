@@ -1,7 +1,22 @@
 /**
  * @file Unit tests for Instagram OAuth endpoint URL resolution (`better-auth.ts`).
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+
+const originalAuthEnv = vi.hoisted(() => {
+  const original = {
+    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
+    INSTAGRAM_CLIENT_ID: process.env.INSTAGRAM_CLIENT_ID,
+    INSTAGRAM_CLIENT_SECRET: process.env.INSTAGRAM_CLIENT_SECRET,
+  };
+  process.env.BETTER_AUTH_SECRET = "test-better-auth-secret";
+  process.env.BETTER_AUTH_URL = "https://127.0.0.1:3000";
+  process.env.INSTAGRAM_CLIENT_ID = "test-instagram-client-id";
+  process.env.INSTAGRAM_CLIENT_SECRET = "test-instagram-client-secret";
+  return original;
+});
+
 import {
   DEFAULT_INSTAGRAM_OAUTH_AUTHORIZE_URL,
   DEFAULT_INSTAGRAM_OAUTH_TOKEN_URL,
@@ -13,6 +28,16 @@ import {
 
 const originalAuthorizeEnv = process.env.INSTAGRAM_OAUTH_AUTHORIZE_URL;
 const originalTokenEnv = process.env.INSTAGRAM_OAUTH_TOKEN_URL;
+
+afterAll(() => {
+  for (const [key, value] of Object.entries(originalAuthEnv)) {
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
+  }
+});
 
 afterEach(() => {
   if (originalAuthorizeEnv === undefined) {
@@ -122,7 +147,8 @@ describe("Instagram OAuth トークン交換・プロファイル取得 (exchang
 
     const result = await exchangeInstagramToken({
       code: "code_abc",
-      redirectURI: "https://localhost:3000/api/auth/oauth2/callback/instagram",
+      redirectURI: "https://127.0.0.1:3000/api/auth/callback/instagram",
+      codeVerifier: "pkce_verifier_123",
     });
 
     expect(result.accessToken).toBe("long_token_456");
@@ -134,6 +160,9 @@ describe("Instagram OAuth トークン交換・プロファイル取得 (exchang
         },
       }),
     );
+    const shortTokenRequest = fetchMock.mock.calls[0] as [string, RequestInit];
+    const shortTokenBody = new URLSearchParams(String(shortTokenRequest[1].body));
+    expect(shortTokenBody.get("code_verifier")).toBe("pkce_verifier_123");
     // 短期トークンPOSTおよび長期トークン・ユーザー情報GETが行われること
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
@@ -192,13 +221,14 @@ describe("Instagram OAuth トークン交換・プロファイル取得 (exchang
 describe("通常ログイン時の Instagram OAuth 認可 URL 生成の振る舞い", () => {
   it("通常ログインでは force_authentication や force_reauth を付与せず認可 URL を生成すること", async () => {
     const response = await auth.handler(
-      new Request("https://localhost:3000/api/auth/sign-in/oauth2", {
+      new Request("https://127.0.0.1:3000/api/auth/sign-in/social", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Origin: "https://127.0.0.1:3000",
         },
         body: JSON.stringify({
-          providerId: "instagram",
+          provider: "instagram",
           callbackURL: "/?scroll=filters",
         }),
       }),
@@ -217,8 +247,10 @@ describe("通常ログイン時の Instagram OAuth 認可 URL 生成の振る舞
     expect(authorizeUrl.searchParams.has("force_reauth")).toBe(false);
     expect(authorizeUrl.searchParams.get("enable_fb_login")).toBe("0");
     expect(authorizeUrl.searchParams.get("scope")).toContain("instagram_business_basic");
+    expect(authorizeUrl.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(authorizeUrl.searchParams.get("code_challenge")).toBeTruthy();
     expect(authorizeUrl.searchParams.get("redirect_uri")).toMatch(
-      /\/api\/auth\/oauth2\/callback\/instagram$/,
+      /\/api\/auth\/callback\/instagram$/,
     );
   });
 });
