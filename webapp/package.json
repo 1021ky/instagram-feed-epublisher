@@ -30,7 +30,7 @@
     "@lesjoursfr/html-to-epub": "6.2.3",
     "@logtape/adaptor-winston": "2.3.6",
     "@logtape/logtape": "2.4.3",
-    "better-auth": "1.4.14",
+    "better-auth": "1.7.7",
     "linkedom": "0.18.13",
     "lucide-react": "1.47.0",
     "next": "15.5.29",

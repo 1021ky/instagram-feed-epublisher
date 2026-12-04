@@ -9,6 +9,7 @@
  * Every response payload is runtime-validated against `docs/openapi/instagram-graph-api.openapi.yaml`.
  */
 import http from "node:http";
+import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { assertValidOpenApiSchema, loadInstagramOpenApiSpec } from "./openapi-contract.mjs";
 
@@ -153,6 +154,7 @@ function buildValidatedJsonResponse(status, spec, schemaName, payload) {
 export function createMockInstagramHandler(options = {}) {
   const spec = loadInstagramOpenApiSpec();
   const mediaItems = buildDeterministicMockMedia(options.baseDate);
+  const pkceChallenges = new Map();
 
   return async function handleMockInstagramRequest(request) {
     const url = new URL(request.url);
@@ -166,8 +168,10 @@ export function createMockInstagramHandler(options = {}) {
       const clientId = url.searchParams.get("client_id");
       const redirectUri = url.searchParams.get("redirect_uri");
       const state = url.searchParams.get("state");
+      const codeChallenge = url.searchParams.get("code_challenge");
+      const codeChallengeMethod = url.searchParams.get("code_challenge_method");
 
-      if (!clientId || !redirectUri) {
+      if (!clientId || !redirectUri || !codeChallenge || codeChallengeMethod !== "S256") {
         return buildValidatedJsonResponse(400, spec, "GraphErrorResponse", {
           error: {
             message: "Missing required OAuth query parameters",
@@ -179,7 +183,9 @@ export function createMockInstagramHandler(options = {}) {
       }
 
       const callbackUrl = new URL(redirectUri);
-      callbackUrl.searchParams.set("code", "mock_ig_auth_code_e2e");
+      const code = `mock_ig_auth_code_${state ?? "e2e"}`;
+      pkceChallenges.set(code, codeChallenge);
+      callbackUrl.searchParams.set("code", code);
       if (state) {
         callbackUrl.searchParams.set("state", state);
       }
@@ -195,17 +201,23 @@ export function createMockInstagramHandler(options = {}) {
       const bodyText = await request.text();
       const params = new URLSearchParams(bodyText);
       const code = params.get("code");
+      const codeVerifier = params.get("code_verifier");
 
-      if (!code) {
+      const expectedCodeChallenge = code ? pkceChallenges.get(code) : undefined;
+      const actualCodeChallenge = codeVerifier
+        ? createHash("sha256").update(codeVerifier).digest("base64url")
+        : undefined;
+      if (!code || !expectedCodeChallenge || actualCodeChallenge !== expectedCodeChallenge) {
         return buildValidatedJsonResponse(400, spec, "GraphErrorResponse", {
           error: {
-            message: "Missing authorization code",
+            message: "Invalid authorization code or PKCE verifier",
             type: "OAuthException",
             code: 100,
             is_transient: false,
           },
         });
       }
+      pkceChallenges.delete(code);
 
       return buildValidatedJsonResponse(200, spec, "OAuthShortTokenResponse", {
         access_token: "mock_short_lived_token_e2e",

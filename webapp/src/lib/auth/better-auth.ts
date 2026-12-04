@@ -38,9 +38,11 @@ const { authorizeUrl: instagramAuthorizeUrl, tokenUrl: instagramTokenUrl } =
 export async function exchangeInstagramToken({
   code,
   redirectURI,
+  codeVerifier,
 }: {
   code: string;
   redirectURI: string;
+  codeVerifier?: string;
 }) {
   const { instagramClientId, instagramClientSecret } = getAuthEnv();
   const form = new URLSearchParams({
@@ -50,6 +52,9 @@ export async function exchangeInstagramToken({
     redirect_uri: redirectURI,
     code,
   });
+  if (codeVerifier) {
+    form.set("code_verifier", codeVerifier);
+  }
 
   const { tokenUrl } = resolveInstagramOAuthUrls();
   const shortResponse = await fetch(tokenUrl, {

@@ -3,6 +3,9 @@
  */
 import { auth } from "./better-auth";
 import { ApiUnauthorizedError } from "@/lib/http";
+import { getLogger } from "@/lib/logger";
+
+const logger = getLogger("auth.session");
 
 /**
  * Resolves the Instagram access token from the current session.
@@ -28,21 +31,19 @@ export async function resolveInstagramAccessToken(request: Request): Promise<str
           getAccessToken: (options: {
             headers: Headers;
             body: {
-              providerId: string;
               useAccountCookie?: boolean;
-              accountId?: string;
             };
           }) => Promise<{ accessToken?: string } | null>;
         }
       ).getAccessToken({
         headers: request.headers,
-        body: { providerId: "instagram", useAccountCookie: true },
+        body: { useAccountCookie: true },
       });
       if (tokenResult?.accessToken) {
         return tokenResult.accessToken;
       }
-    } catch {
-      // 取得失敗時は後続の listUserAccounts を試行
+    } catch (error) {
+      logger.warn("Access token lookup from account cookie failed", { error });
     }
   }
 

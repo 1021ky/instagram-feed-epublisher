@@ -7,7 +7,10 @@ sequenceDiagram
     participant EP as EPUB Builder (server)
     U->>FE: Open app
     U->>FE: Click Instagram SSO
-    FE->>BA: Start OAuth dance
+    FE->>BA: POST /api/auth/sign-in/social (provider=instagram)
+    BA->>IG: GET /oauth/authorize (PKCE code_challenge)
+    IG-->>BA: GET /api/auth/callback/instagram (code, state)
+    BA->>IG: POST /oauth/access_token (code_verifier)
     BA-->>FE: Encrypted session & access token cookies
     FE-->>U: Logged-in session
     FE->>IG: GET /me/media (via /api/instagram/hashtags)

@@ -2,6 +2,7 @@
  * @file 外部 Meta Graph API の OpenAPI 3.1 契約仕様およびローカルモックサーバーの単体・契約テスト。
  */
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import {
   assertValidOpenApiSchema,
   loadInstagramOpenApiSpec,
@@ -47,21 +48,25 @@ describe("外部 Meta Graph API OpenAPI 3.1 契約仕様およびスキーマ検
     const healthRes = await handler(new Request(`${baseUrl}/health`));
     expect(healthRes.status).toBe(200);
 
+    const codeVerifier = "mock_pkce_verifier_e2e";
+    const codeChallenge = createHash("sha256").update(codeVerifier).digest("base64url");
     const authRes = await handler(
       new Request(
-        `${baseUrl}/oauth/authorize?client_id=test&redirect_uri=${encodeURIComponent("http://localhost:3100/callback")}&response_type=code&state=xyz`,
+        `${baseUrl}/oauth/authorize?client_id=test&redirect_uri=${encodeURIComponent("http://localhost:3100/callback")}&response_type=code&state=xyz&code_challenge=${codeChallenge}&code_challenge_method=S256`,
       ),
     );
     expect(authRes.status).toBe(302);
-    expect(authRes.headers.get("location")).toBe(
-      "http://localhost:3100/callback?code=mock_ig_auth_code_e2e&state=xyz",
-    );
+    const callbackUrl = new URL(authRes.headers.get("location") ?? "");
+    expect(callbackUrl.origin + callbackUrl.pathname).toBe("http://localhost:3100/callback");
+    expect(callbackUrl.searchParams.get("state")).toBe("xyz");
+    const authorizationCode = callbackUrl.searchParams.get("code");
+    expect(authorizationCode).toBeTruthy();
 
     const shortRes = await handler(
       new Request(`${baseUrl}/oauth/access_token`, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: "code=mock_ig_auth_code_e2e&grant_type=authorization_code",
+        body: `code=${authorizationCode}&grant_type=authorization_code&code_verifier=${codeVerifier}`,
       }),
     );
     expect(shortRes.status).toBe(200);

@@ -14,7 +14,7 @@ Next.js (App Router) + TypeScript + Better Auth を採用しています。
 
 | コマンド             | 説明                                                                                                                                                                   |
 | :------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`           | 開発サーバー起動（ローカル HTTPS: `https://localhost:3000`）                                                                                                           |
+| `pnpm dev`           | 開発サーバー起動（ローカル HTTPS: `https://127.0.0.1:3000`）                                                                                                           |
 | `pnpm clean`         | Next.js ビルドキャッシュ（`.next` / `.next-e2e`）の削除                                                                                                                |
 | `pnpm build`         | Next.js 本番用ビルド                                                                                                                                                   |
 | `pnpm build:clean`   | ビルドキャッシュ削除後のクリーンビルド                                                                                                                                 |
@@ -92,7 +92,7 @@ webapp/
 - ブラウザ目視実行（実ウィンドウ表示・1ワーカー・500ms スロー再生）: `pnpm e2etest:headed`
 - インタラクティブ UI モード: `pnpm e2etest:ui`
 - レポート出力付き実行（サーバーを常駐させず `webapp/playwright-report/` 配下に `index.html`・`summary.md`・`results.json`・動画・スクリーンショットを静的出力して終了）: `pnpm e2etest:report`
-- デフォルトの E2E `baseURL`: `http://localhost:3100`（ローカル開発用の `https://localhost:3000` とポート競合しない独立プロセスで自動起動）
+- デフォルトの E2E `baseURL`: `http://localhost:3100`（ローカル開発用の `https://127.0.0.1:3000` とポート競合しない独立プロセスで自動起動）
 - ビルド出力先（`distDir`）の分離とログ抑止: E2E 用 `next dev` は `NEXT_DIST_DIR=".next-e2e"`・`LOG_LEVEL="silent"`・`NEXT_PUBLIC_LOG_LEVEL="silent"` で起動するため、`pnpm dev`（`.next`）を起動したままでも `.next/dev` ロック競合や `stale` キャッシュ汚染・異常系テスト時の警告スタックトレースノイズなしで E2E を実行できます（`pnpm clean` で `.next` / `.next-e2e` の両方を削除可能）。
 - 外部通信の安全性: `docs/openapi/instagram-graph-api.openapi.yaml` に準拠したローカルモックサーバー（`127.0.0.1:4010`）が自動起動し、本番 Instagram API へ一切アクセスせずに OAuth ログイン〜BFF API〜UI 操作を一気通貫で検証します。
 - コード品質ガード: `webapp/e2e/AGENTS.md` および `scripts/oxlint-plugin-playwright.mjs` により、POM 構造・User-Facing ロケータ・Web-First Assertions が `pnpm lint:code`（およびルート `pnpm lint` / `pnpm verify`）で機械的に強制されます。
