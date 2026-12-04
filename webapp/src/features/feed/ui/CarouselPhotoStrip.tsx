@@ -1,5 +1,5 @@
 /**
- * @file 2枚以上の画像を持つカルーセル投稿向けに、収録写真の枚数表示と横スクロール式の個別選択チェックリストを描画し、親カードへのクリック伝播を抑止する。
+ * @file 2枚以上の画像を持つカルーセル投稿向けに、収録写真の枚数表示と横スクロール式の個別選択チェックリストを描画する。
  */
 "use client";
 
@@ -28,10 +28,7 @@ export function CarouselPhotoStrip({ photos, onTogglePhoto }: CarouselPhotoStrip
   const selectedCount = photos.filter((photo) => photo.selected).length;
 
   return (
-    <div
-      className="pt-2 mt-2 border-t border-slate-100 space-y-1.5"
-      onClick={(e) => e.stopPropagation()}
-    >
+    <div className="pt-2 mt-2 border-t border-slate-100 space-y-1.5">
       <p className="text-[11px] font-semibold text-slate-500 m-0">
         収録する写真を選択（{selectedCount}/{photos.length}枚）
       </p>

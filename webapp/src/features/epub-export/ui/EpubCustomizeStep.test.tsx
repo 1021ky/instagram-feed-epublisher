@@ -42,11 +42,21 @@ describe("EPUB装丁設定ステップ (EpubCustomizeStep)", () => {
       expect(html).toContain(expectedNote);
       expect(html).toContain("表紙テーマ");
       expect(html).toContain("書籍タイトル");
+      expect(html).toContain('for="epub-book-title-input"');
+      expect(html).toContain('id="epub-book-title-input"');
       expect(html).toContain("必須");
       expect(html).toContain("サブタイトル");
+      expect(html).toContain('for="epub-book-subtitle-input"');
+      expect(html).toContain('id="epub-book-subtitle-input"');
       expect(html).toContain("著者名");
+      expect(html).toContain('for="epub-book-author-input"');
+      expect(html).toContain('id="epub-book-author-input"');
       expect(html).toContain("連絡先（メールなど）");
+      expect(html).toContain('for="epub-book-contact-input"');
+      expect(html).toContain('id="epub-book-contact-input"');
       expect(html).toContain("Instagram URL");
+      expect(html).toContain('for="epub-book-instagram-url-input"');
+      expect(html).toContain('id="epub-book-instagram-url-input"');
     },
   );
 
