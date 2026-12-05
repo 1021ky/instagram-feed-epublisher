@@ -13,7 +13,6 @@
     "isolatedModules": true,
     "noUncheckedSideEffectImports": true,
     "jsx": "preserve",
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*", "./app/*"]
     },
