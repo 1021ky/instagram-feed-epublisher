@@ -16,7 +16,7 @@ import ts from "typescript";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const webappDir = path.resolve(__dirname, "..", "..");
+const webappDir = path.resolve(import.meta.dirname, "..", "..");
 const repoRoot = path.resolve(webappDir, "..");
 const srcDir = path.join(webappDir, "src");
 
@@ -116,7 +116,7 @@ export async function createBffOpenApiJson() {
   ensureTsLoaderHooks();
 
   const bffDocumentModule = await import(
-    pathToFileURL(path.join(__dirname, "bff-document.ts")).href
+    pathToFileURL(path.join(import.meta.dirname, "bff-document.ts")).href
   );
 
   const document = bffDocumentModule.buildBffOpenApiDocument();

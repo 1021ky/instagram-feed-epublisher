@@ -6,7 +6,7 @@ import next from "next";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const rootDir = path.resolve(__dirname, "..");
+const rootDir = path.resolve(import.meta.dirname, "..");
 const shutdownTimeoutMs = 10000;
 
 function isMainModule() {

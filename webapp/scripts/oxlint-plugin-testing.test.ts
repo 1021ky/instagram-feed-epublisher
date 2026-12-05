@@ -16,7 +16,7 @@ const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 /** `webapp/` ディレクトリの絶対パス */
-const webappDir = path.resolve(__dirname, "..");
+const webappDir = path.resolve(import.meta.dirname, "..");
 /** リポジトリルートの絶対パス */
 const repoRootDir = path.resolve(webappDir, "..");
 /** 実 CLI スモークテストで使用する `oxlint` 実行バイナリパス */

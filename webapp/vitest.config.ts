@@ -70,8 +70,8 @@ export default defineConfig({
         resolve: {
           alias: {
             ...commonAlias,
-            "next/link": path.resolve(__dirname, "./test-fakes/next-link.tsx"),
-            "next/image": path.resolve(__dirname, "./test-fakes/next-image.tsx"),
+            "next/link": path.resolve(import.meta.dirname, "./test-fakes/next-link.tsx"),
+            "next/image": path.resolve(import.meta.dirname, "./test-fakes/next-image.tsx"),
           },
         },
         test: {

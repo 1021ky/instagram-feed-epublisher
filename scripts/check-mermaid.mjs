@@ -11,7 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(__dirname, "..");
+const repoRoot = resolve(import.meta.dirname, "..");
 const webappDir = join(repoRoot, "webapp");
 
 /** OS ごとの標準 Chrome / Chromium 実行ファイル候補パス一覧 */
