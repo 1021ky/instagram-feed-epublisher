@@ -16,6 +16,7 @@ export default defineConfig({
   test: {
     projects: [
       {
+        plugins: [react()],
         resolve: {
           alias: {
             ...commonAlias,
@@ -28,8 +29,10 @@ export default defineConfig({
           },
           conditions: ["react-server"],
         },
-        esbuild: {
-          jsx: "automatic",
+        oxc: {
+          jsx: {
+            runtime: "automatic",
+          },
         },
         test: {
           name: "small",
