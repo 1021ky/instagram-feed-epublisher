@@ -43,6 +43,7 @@ export default defineConfig({
           setupFiles: ["./vitest.setup.ts"],
           env: {
             NODE_ENV: "test",
+            BETTER_AUTH_URL: "http://localhost:3000",
           },
         },
       },
