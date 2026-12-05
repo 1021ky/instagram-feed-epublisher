@@ -9,7 +9,7 @@ const serverOnlyPackageDir = path.dirname(require.resolve("server-only"));
 const serverOnlyReactServerEntry = path.join(serverOnlyPackageDir, "empty.js");
 
 const commonAlias = {
-  "@": path.resolve(__dirname, "./src"),
+  "@": path.resolve(import.meta.dirname, "./src"),
 };
 
 export default defineConfig({
