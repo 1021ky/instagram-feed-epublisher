@@ -14,8 +14,8 @@ const ANSI_ESCAPE_PATTERN = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 
 /**
  * Strips ANSI color sequences from Playwright error messages.
  *
- * @param {string} text
- * @returns {string}
+ * @param {string} text - ANSI エスケープを含む生メッセージ文字列
+ * @returns {string} ANSI エスケープを除去した文字列
  */
 export function stripAnsi(text) {
   return text.replace(ANSI_ESCAPE_PATTERN, "");
@@ -24,8 +24,8 @@ export function stripAnsi(text) {
 /**
  * Formats a test outcome status into a concise label.
  *
- * @param {string} status
- * @returns {string}
+ * @param {string} status - Playwright テスト結果ステータス文字列
+ * @returns {string} サマリー表に表示するステータスラベル
  */
 function formatStatusBadge(status) {
   switch (status) {
@@ -45,8 +45,8 @@ function formatStatusBadge(status) {
 /**
  * Escapes pipe characters and newlines for Markdown table cells.
  *
- * @param {string} value
- * @returns {string}
+ * @param {string} value - セルへ埋め込む生文字列
+ * @returns {string} Markdown 表向けにエスケープ済みの文字列
  */
 function escapeTableCell(value) {
   return value.replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
@@ -54,7 +54,7 @@ function escapeTableCell(value) {
 
 export default class PlaywrightSummaryReporter {
   /**
-   * @param {{ outputFile?: string; printSummary?: boolean }} [options]
+   * @param {{ outputFile?: string; printSummary?: boolean }} [options] - 出力先ファイルパスと標準出力表示の有無
    */
   constructor(options = {}) {
     this.outputFile = options.outputFile ?? "playwright-report/summary.md";
@@ -66,7 +66,7 @@ export default class PlaywrightSummaryReporter {
   }
 
   /**
-   * @param {import("@playwright/test/reporter").FullConfig} config
+   * @param {import("@playwright/test/reporter").FullConfig} config - Playwright 実行設定
    */
   onBegin(config) {
     this.rootDir = config.rootDir || process.cwd();
@@ -75,8 +75,8 @@ export default class PlaywrightSummaryReporter {
   }
 
   /**
-   * @param {import("@playwright/test/reporter").TestCase} test
-   * @param {import("@playwright/test/reporter").TestResult} result
+   * @param {import("@playwright/test/reporter").TestCase} test - 完了したテストケース情報
+   * @param {import("@playwright/test/reporter").TestResult} result - テスト実行結果
    */
   onTestEnd(test, result) {
     // Only record the final retry attempt (or passed/skipped attempt)
@@ -105,7 +105,7 @@ export default class PlaywrightSummaryReporter {
   }
 
   /**
-   * @param {import("@playwright/test/reporter").FullResult} result
+   * @param {import("@playwright/test/reporter").FullResult} result - スイート全体の最終実行結果
    */
   onEnd(result) {
     const totalDurationSec = ((result.duration ?? Date.now() - this.startedAt) / 1000).toFixed(2);

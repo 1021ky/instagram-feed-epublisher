@@ -80,7 +80,7 @@ Atoms、Molecules、Organisms、および `features/*/ui/` の全実装 `.tsx` �
 
 ### 4. 機械的品質ゲートとセルフレビューチェックリスト
 
-依存境界・公開 API・TSDoc・基本的なアクセシビリティ（`jsx-a11y`、※Satori 表紙レンダラー `src/lib/epub/internal/cover-renderer.tsx` のみ JPEG 出力のため対象外）は `pnpm lint`（正本: `webapp/.oxlintrc.json`）で、UI コンポーネントの 1:1 `*.test.tsx` コロケーションは `pnpm test:small`（正本: `webapp/scripts/ui-test-colocation.test.ts`）で機械検証されます。
+依存境界・公開 API・TSDoc／JSDoc・React／Next.js・基本的なアクセシビリティ（`jsx-a11y`、※Satori 表紙レンダラー `src/lib/epub/internal/cover-renderer.tsx` のみ JPEG 出力のため対象外）および未使用 `oxlint-disable` 検知は `pnpm lint`（正本: `webapp/.oxlintrc.json`）で、UI コンポーネントの 1:1 `*.test.tsx` コロケーションは `pnpm test:small`（正本: `webapp/scripts/ui-test-colocation.test.ts`）で機械検証されます。
 
 変更作業を完了する前に、以下のコマンドを実行しすべて 0 件エラーで通過することを確認します。
 
@@ -100,7 +100,8 @@ pnpm typecheck
 
 #### セルフレビューチェックリスト
 
-- [ ] Atom にビジネスロジックやドメイン全体の型を持ち込んでいないか？（React はトップレベル `import type` のみ許可）
+- [ ] Atom にビジネスロジックやドメイン全体の型・ランタイム React 依存を持ち込んでいないか？（React はトップレベル `import type` のみ許可）
 - [ ] ボタン・チップ等の操作要素に 44px（`min-h-[44px]`）のタップ領域・フォーカス可視化・文脈に即した WAI-ARIA 設計が担保されているか？
 - [ ] 操作・フォーカス・44px 実測を伴うコンポーネントに Medium テスト（`*.browser.test.tsx`）を併置しているか？
+- [ ] 各ディレクトリの `index.ts` から公開され、`pnpm lint`（設定正本: `webapp/.oxlintrc.json`）がエラー 0 件で通るか？
 - [ ] 既存の E2E ロケータ（Playwright POM）に破壊的変更を与えていないか？

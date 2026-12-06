@@ -67,6 +67,8 @@ interface SmokeFixture {
   content: string;
   /** 期待されるエラー診断コード（空配列の場合はエラー 0 件を期待） */
   expectedErrorCodes: readonly string[];
+  /** エラーコードを持たない診断（`reportUnusedDisableDirectives` 等）向けの期待メッセージ正規表現一覧 */
+  expectedMessagePatterns?: readonly RegExp[];
 }
 
 /**
@@ -750,6 +752,91 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       ].join("\n"),
       expectedErrorCodes: ["eslint(no-restricted-globals)"],
     },
+    {
+      label: "クライアント API ラッパー (src/lib/client/**) での生 response.json() 呼び出し",
+      relativePath: `src/lib/client/__oxlint-smoke-${runId}-raw-json.ts`,
+      content: [
+        "/** @file 一時スモーク検証用クライアントモジュール。 */",
+        "/** 検証用の生 response.json 呼び出し。 */",
+        "export async function readRawJson(res: Response) { return res.json(); }",
+      ].join("\n"),
+      expectedErrorCodes: ["eslint(no-restricted-properties)"],
+    },
+    {
+      label: "クライアント API ラッパー (src/lib/client/**) での生 response.text() 呼び出し",
+      relativePath: `src/lib/client/__oxlint-smoke-${runId}-raw-text.ts`,
+      content: [
+        "/** @file 一時スモーク検証用クライアントモジュール。 */",
+        "/** 検証用の生 response.text 呼び出し。 */",
+        "export async function readRawText(res: Response) { return res.text(); }",
+      ].join("\n"),
+      expectedErrorCodes: ["eslint(no-restricted-properties)"],
+    },
+    {
+      label: "クライアント API ラッパー (src/lib/client/**) での生 JSON.parse() 呼び出し",
+      relativePath: `src/lib/client/__oxlint-smoke-${runId}-json-parse.ts`,
+      content: [
+        "/** @file 一時スモーク検証用クライアントモジュール。 */",
+        "/** 検証用の生 JSON.parse 呼び出し。 */",
+        "export function parseRaw(raw: string): unknown { return JSON.parse(raw); }",
+      ].join("\n"),
+      expectedErrorCodes: ["eslint(no-restricted-properties)"],
+    },
+    {
+      label: "未使用の oxlint-disable ディレクティブ残存 (reportUnusedDisableDirectives)",
+      relativePath: `src/lib/format/__oxlint-smoke-${runId}-unused-disable.ts`,
+      content: [
+        "/** @file 一時スモーク検証用モジュール。 */",
+        "// oxlint-disable-next-line eslint/no-console",
+        "export const unusedDisableSample = 1;",
+      ].join("\n"),
+      expectedErrorCodes: [],
+      expectedMessagePatterns: [/Unused oxlint-disable directive/],
+    },
+    {
+      label: "React button 要素での type 属性欠落 (react/button-has-type)",
+      relativePath: `src/components/atoms/__oxlint-smoke-${runId}-button-type.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用 Atom。 */",
+        "/** type 未指定ボタンの検証用コンポーネント。 */",
+        "export function BadButton() { return <button>Click</button>; }",
+      ].join("\n"),
+      expectedErrorCodes: ["react(button-has-type)"],
+    },
+    {
+      label: "App Router ページでの生 <a href='/'> 遷移 (nextjs/no-html-link-for-pages)",
+      relativePath: `app/__oxlint-smoke-${runId}-html-link/page.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用ページ。 */",
+        "/** 生アンカー遷移の検証用ページ。 */",
+        'export default function BadLinkPage() { return <a href="/">Home</a>; }',
+      ].join("\n"),
+      expectedErrorCodes: ["next(no-html-link-for-pages)"],
+    },
+    {
+      label: "JSDoc @param / @template 説明欠落 (jsdoc)",
+      relativePath: `src/lib/format/__oxlint-smoke-${runId}-jsdoc.ts`,
+      content: [
+        "/** @file 一時スモーク検証用モジュール。 */",
+        "/**",
+        " * 汎用変換ヘルパー。",
+        " * @template T",
+        " * @param value",
+        " * @returns 入力値",
+        " */",
+        "export function identity<T>(value: T): T { return value; }",
+      ].join("\n"),
+      expectedErrorCodes: [
+        "jsdoc(require-template-description)",
+        "jsdoc(require-param-description)",
+      ],
+    },
+    {
+      label: "テストブロック外の孤立 expect (vitest/no-standalone-expect)",
+      relativePath: `src/lib/format/__oxlint-smoke-${runId}-standalone.test.ts`,
+      content: ['import { expect } from "vitest";', "expect(1).toBe(1);"].join("\n"),
+      expectedErrorCodes: ["vitest(no-standalone-expect)"],
+    },
   ];
 
   /** 規約に準拠しておりエラー 0 件で通過することを期待する代表フィクスチャ群 */
@@ -873,6 +960,67 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       ].join("\n"),
       expectedErrorCodes: [],
     },
+    {
+      label: "クライアント API ラッパー (src/lib/client/**) での response.blob() 呼び出し",
+      relativePath: `src/lib/client/__oxlint-smoke-${runId}-blob.ts`,
+      content: [
+        "/** @file 一時スモーク検証用クライアントモジュール。 */",
+        "/** 検証用のバイナリ Blob 取得関数。 */",
+        "export async function readBlob(res: Response) { return res.blob(); }",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label:
+        "クライアント API テスト (*.test.ts) での response.json() / .text() / JSON.parse() 参照",
+      relativePath: `src/lib/client/__oxlint-smoke-${runId}-client.test.ts`,
+      content: [
+        "export async function checkMock(res: Response) {",
+        "  const a = await res.json();",
+        "  const b = await res.text();",
+        "  return { a, b, c: JSON.parse('{}') as unknown };",
+        "}",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label:
+        "Playwright フィクスチャ (e2e/fixtures/**) での use コールバック（react/rules-of-hooks 誤検知なし）",
+      relativePath: `e2e/fixtures/__oxlint-smoke-${runId}.ts`,
+      content: [
+        "/** @file 一時スモーク検証用 Playwright フィクスチャ。 */",
+        "/** Playwright use コールバックの誤検知防止確認。 */",
+        "export async function setupFixture(page: unknown, use: (val: unknown) => Promise<void>) {",
+        "  await use(page);",
+        "}",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label: "EPUB 内部レンダラー (src/lib/epub/internal/**) での <img> 要素描画",
+      relativePath: `src/lib/epub/internal/__oxlint-smoke-${runId}-epub-img.tsx`,
+      content: [
+        "/** @file 一時スモーク検証用 EPUB レンダラー。 */",
+        "/** EPUB XHTML 向けの img 描画確認。 */",
+        'export function renderEpubImage(src: string) { return <img src={src} alt="EPUB" />; }',
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
+    {
+      label: "説明付き @template / @param / @returns を含む JSDoc",
+      relativePath: `src/lib/format/__oxlint-smoke-${runId}-jsdoc-ok.ts`,
+      content: [
+        "/** @file 一時スモーク検証用モジュール。 */",
+        "/**",
+        " * 汎用変換ヘルパー。",
+        " * @template T - 入力値の型",
+        " * @param value - 変換対象の値",
+        " * @returns そのままの入力値",
+        " */",
+        "export function identityOk<T>(value: T): T { return value; }",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
   ];
 
   /** 既存リポジトリファイルのうち規約上の例外としてエラー 0 件で通過すべき対象（一時作成・削除対象外） */
@@ -880,6 +1028,15 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
     {
       label: "環境変数アクセサ正本 (src/lib/env.ts) での process.env 参照",
       relativePath: "src/lib/env.ts",
+    },
+    {
+      label:
+        "BFF クライアント共通基盤 (src/lib/client/api-client.ts) での .json()/.text()/JSON.parse() 参照",
+      relativePath: "src/lib/client/api-client.ts",
+    },
+    {
+      label: "EPUB クライアントラッパー (src/lib/client/epub.ts) での response.blob() 参照",
+      relativePath: "src/lib/client/epub.ts",
     },
     {
       label: "Next.js 設定ファイル (next.config.mjs) での process.env 参照",
@@ -947,13 +1104,22 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
 
   it.each(violationFixtures)(
     "違反コード「$label」を webapp/ 実行とリポジトリルート実行の双方でエラー検出すること",
-    ({ relativePath, expectedErrorCodes }) => {
-      const webappCodes = (diagnosticsFromWebapp.get(relativePath) ?? []).map((d) => d.code);
-      const repoRootCodes = (diagnosticsFromRepoRoot.get(relativePath) ?? []).map((d) => d.code);
+    ({ relativePath, expectedErrorCodes, expectedMessagePatterns = [] }) => {
+      const webappDiags = diagnosticsFromWebapp.get(relativePath) ?? [];
+      const repoRootDiags = diagnosticsFromRepoRoot.get(relativePath) ?? [];
+      const webappCodes = webappDiags.map((d) => d.code);
+      const repoRootCodes = repoRootDiags.map((d) => d.code);
+
+      expect(webappDiags.length).toBeGreaterThan(0);
+      expect(repoRootDiags.length).toBeGreaterThan(0);
 
       for (const expectedCode of expectedErrorCodes) {
         expect(webappCodes).toContain(expectedCode);
         expect(repoRootCodes).toContain(expectedCode);
+      }
+      for (const pattern of expectedMessagePatterns) {
+        expect(webappDiags.some((d) => pattern.test(d.message ?? ""))).toBe(true);
+        expect(repoRootDiags.some((d) => pattern.test(d.message ?? ""))).toBe(true);
       }
     },
   );

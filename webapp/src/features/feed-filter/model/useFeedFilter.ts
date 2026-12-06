@@ -82,12 +82,21 @@ export function useFeedFilter({
   onFeedFetched,
   onFetchSuccess,
 }: UseFeedFilterOptions): UseFeedFilterResult {
+  const shouldFetchHashtags = isLoggedIn && !isDemoMode;
   const [filter, setFilter] = useState<FeedFilterOptions>(() => createInitialFeedFilter());
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
-  const [fetchedHashtags, setFetchedHashtags] = useState<HashtagSuggestion[]>([]);
-  const [loadingHashtags, setLoadingHashtags] = useState(false);
+  const [hashtagFetchState, setHashtagFetchState] = useState<{
+    completed: boolean;
+    items: HashtagSuggestion[];
+  }>({ completed: false, items: [] });
+  const [prevShouldFetchHashtags, setPrevShouldFetchHashtags] = useState(shouldFetchHashtags);
   const [loadingFeed, setLoadingFeed] = useState(false);
   const [hasFetched, setHasFetched] = useState(false);
+
+  if (prevShouldFetchHashtags !== shouldFetchHashtags) {
+    setPrevShouldFetchHashtags(shouldFetchHashtags);
+    setHashtagFetchState({ completed: false, items: [] });
+  }
 
   const demoHashtagSuggestions = useMemo(() => {
     if (!isDemoMode) {
@@ -97,37 +106,29 @@ export function useFeedFilter({
   }, [isDemoMode]);
 
   useEffect(() => {
-    if (!isLoggedIn || isDemoMode) {
-      setFetchedHashtags([]);
-      setLoadingHashtags(false);
+    if (!shouldFetchHashtags) {
       return;
     }
 
     let cancelled = false;
-    setLoadingHashtags(true);
 
     fetchHashtagSuggestions(20)
       .then((suggestions) => {
         if (!cancelled) {
-          setFetchedHashtags(suggestions);
+          setHashtagFetchState({ completed: true, items: suggestions });
         }
       })
       .catch((err) => {
         logger.warn("ハッシュタグ候補の自動取得をスキップしました", { error: err });
         if (!cancelled) {
-          setFetchedHashtags([]);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoadingHashtags(false);
+          setHashtagFetchState({ completed: true, items: [] });
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [isLoggedIn, isDemoMode]);
+  }, [shouldFetchHashtags]);
 
   const toggleFilterCollapsed = useCallback(() => {
     setIsFilterCollapsed((prev) => !prev);
@@ -216,8 +217,12 @@ export function useFeedFilter({
     setFilter,
     isFilterCollapsed,
     toggleFilterCollapsed,
-    hashtagSuggestions: isDemoMode ? demoHashtagSuggestions : fetchedHashtags,
-    isLoadingHashtags: !isDemoMode && loadingHashtags,
+    hashtagSuggestions: isDemoMode
+      ? demoHashtagSuggestions
+      : shouldFetchHashtags
+        ? hashtagFetchState.items
+        : [],
+    isLoadingHashtags: shouldFetchHashtags && !hashtagFetchState.completed,
     loadingFeed,
     hasFetched,
     handleFetch,

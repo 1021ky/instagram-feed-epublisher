@@ -51,6 +51,6 @@
 
 **Constraints:**
 
-- テスト品質（`.only` / `.skip`、条件付き `expect`、重複タイトル、アサーション欠落、`for` ループ内テスト定義）、テスト表記（日本語タイトル必須・一時採番禁止）、および `node:fs/promises` モック禁止は `pnpm lint`（設定正本: `webapp/.oxlintrc.json`）で機械検証される。
+- テスト品質（`.only` / `.skip`、条件付き `expect`、重複タイトル、フック／`expect` 配置・構文、コメントアウト済みテスト、`for` ループ内テスト定義）、テスト表記（日本語タイトル必須・一時採番禁止）、`node:fs/promises` モック禁止、および未使用 `oxlint-disable` 残存は `pnpm lint`（設定正本: `webapp/.oxlintrc.json`）で機械検証される。
 - `pnpm test`、`pnpm lint`、`pnpm format:check`、`pnpm typecheck`（完了前は `pnpm verify`）を実行し、エラー・新規警告 0 件で通過することを確認すること（MUST）。
 - セルフレビューでは機械検知できない観点（境界値の網羅、直列アサート・コピペ `it` の排除、内部モジュール非モック、1 テスト 1 責務、`RuleTester` ケース名やコメントの日本語統一・一時採番残存なし）を確認すること（MUST）。

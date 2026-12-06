@@ -5,9 +5,12 @@
 
 import type * as React from "react";
 
+/** `IconButton` のカラーバリアント種別。 */
 export type IconButtonVariant = "neutral" | "sky" | "amber" | "emerald";
+/** `IconButton` の角丸形状種別。 */
 export type IconButtonShape = "rounded" | "circle";
 
+/** `IconButton` コンポーネントの受け取りプロパティ。 */
 export interface IconButtonProps {
   /** スクリーンリーダー向け操作ラベル */
   "aria-label": string;
@@ -40,6 +43,9 @@ const SHAPE_CLASSES: Record<IconButtonShape, string> = {
   circle: "rounded-full",
 };
 
+/**
+ * 必須の `aria-label` と 44px 以上のタップ領域を備えた汎用アイコンボタンを描画する。
+ */
 export function IconButton({
   "aria-label": ariaLabel,
   icon,
@@ -52,7 +58,7 @@ export function IconButton({
 }: IconButtonProps) {
   return (
     <button
-      type={type}
+      type={type === "submit" ? "submit" : type === "reset" ? "reset" : "button"}
       aria-label={ariaLabel}
       disabled={disabled}
       onClick={onClick}
