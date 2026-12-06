@@ -7,6 +7,7 @@ import { playwright } from "@vitest/browser-playwright";
 const require = createRequire(import.meta.url);
 const serverOnlyPackageDir = path.dirname(require.resolve("server-only"));
 const serverOnlyReactServerEntry = path.join(serverOnlyPackageDir, "empty.js");
+const isVitestRuntime = Boolean(process.env.VITEST);
 
 const commonAlias = {
   "@": path.resolve(import.meta.dirname, "./src"),
@@ -18,6 +19,7 @@ export default defineConfig({
       {
         plugins: [react()],
         resolve: {
+          tsconfigPaths: true,
           alias: {
             ...commonAlias,
             // small プロジェクトでは Route Handler / サーバー層テストと Client Component の renderToStaticMarkup テストが同居する。
@@ -49,6 +51,7 @@ export default defineConfig({
       },
       {
         plugins: [react()],
+        devtools: isVitestRuntime ? false : { apply: "serve" },
         optimizeDeps: {
           include: ["@logtape/logtape", "server-only"],
           // server-only 境界テストで index.server.ts / logger.ts の拒否を検証する際、
@@ -69,10 +72,17 @@ export default defineConfig({
           ],
         },
         resolve: {
+          tsconfigPaths: true,
           alias: {
             ...commonAlias,
             "next/link": path.resolve(import.meta.dirname, "./test-fakes/next-link.tsx"),
             "next/image": path.resolve(import.meta.dirname, "./test-fakes/next-image.tsx"),
+          },
+        },
+        server: {
+          forwardConsole: {
+            unhandledErrors: true,
+            logLevels: ["warn", "error"],
           },
         },
         test: {
