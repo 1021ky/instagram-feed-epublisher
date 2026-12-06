@@ -5,8 +5,10 @@
 
 import type * as React from "react";
 
+/** `ActionButton` の視覚バリアント種別。 */
 export type ActionButtonVariant = "primary" | "gradient" | "secondary" | "danger";
 
+/** `ActionButton` コンポーネントの受け取りプロパティ。 */
 export interface ActionButtonProps {
   /** ボタン内コンテンツ */
   children: React.ReactNode;
@@ -39,6 +41,9 @@ const VARIANT_CLASSES: Record<ActionButtonVariant, string> = {
     "text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 disabled:opacity-60 shadow-xs focus-visible:ring-rose-500",
 };
 
+/**
+ * 主要アクション向けの統一ボタンスタイル・タップ領域・ローディング状態を備えたボタンを描画する。
+ */
 export function ActionButton({
   children,
   variant = "primary",
@@ -54,7 +59,7 @@ export function ActionButton({
 
   return (
     <button
-      type={type}
+      type={type === "submit" ? "submit" : type === "reset" ? "reset" : "button"}
       aria-label={ariaLabel}
       aria-busy={isLoading ? true : undefined}
       disabled={isDisabled}

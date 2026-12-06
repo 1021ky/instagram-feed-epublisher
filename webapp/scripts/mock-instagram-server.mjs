@@ -18,9 +18,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * Generates an inline SVG data URL for deterministic offline rendering.
  *
- * @param {number} index
- * @param {string} label
- * @returns {string}
+ * @param {number} index - 色相計算に用いる連番インデックス
+ * @param {string} label - SVG 中央に描画するテキストラベル
+ * @returns {string} UTF-8 エンコード済みの `data:image/svg+xml` URL
  */
 function buildMockSvgDataUrl(index, label) {
   const hue = (index * 47) % 360;
@@ -40,7 +40,7 @@ function buildMockSvgDataUrl(index, label) {
  * - `travel`: 1 post
  * (`https://example.com#ignore` is NOT a hashtag and must be ignored by `hashtag-service.ts`.)
  *
- * @param {Date} [baseDate]
+ * @param {Date} [baseDate] - 投稿タイムスタンプ算出の基準日時
  */
 export function buildDeterministicMockMedia(baseDate = new Date()) {
   const anchorMs = Date.UTC(
@@ -125,11 +125,11 @@ export function buildDeterministicMockMedia(baseDate = new Date()) {
 /**
  * Builds a Web `Response` after validating its JSON payload against the OpenAPI schema.
  *
- * @param {number} status
- * @param {Record<string, unknown>} spec
- * @param {string | null} schemaName
- * @param {unknown} payload
- * @returns {Response}
+ * @param {number} status - HTTP ステータスコード
+ * @param {Record<string, unknown>} spec - パース済み OpenAPI 仕様オブジェクト
+ * @param {string | null} schemaName - 検証対象の `components.schemas` キー（不要時は `null`）
+ * @param {unknown} payload - 返却する JSON ペイロード
+ * @returns {Response} 検証済み JSON を含む Web `Response` オブジェクト
  */
 function buildValidatedJsonResponse(status, spec, schemaName, payload) {
   if (schemaName) {
@@ -148,8 +148,8 @@ function buildValidatedJsonResponse(status, spec, schemaName, payload) {
  * Creates a fetch-compatible `(request: Request) => Promise<Response>` handler
  * implementing the Instagram OAuth & Graph API OpenAPI contract.
  *
- * @param {{ baseDate?: Date }} [options]
- * @returns {(request: Request) => Promise<Response>}
+ * @param {{ baseDate?: Date }} [options] - モックデータ生成時の基準日時オプション
+ * @returns {(request: Request) => Promise<Response>} Web 標準 `Request` を処理するハンドラ関数
  */
 export function createMockInstagramHandler(options = {}) {
   const spec = loadInstagramOpenApiSpec();
@@ -358,8 +358,8 @@ export function createMockInstagramHandler(options = {}) {
 /**
  * Reads full Node HTTP request body as UTF-8 string.
  *
- * @param {http.IncomingMessage} req
- * @returns {Promise<string>}
+ * @param {http.IncomingMessage} req - Node HTTP リクエストストリーム
+ * @returns {Promise<string>} リクエストボディ全体の UTF-8 文字列
  */
 function readNodeBody(req) {
   return new Promise((resolve, reject) => {
@@ -374,7 +374,7 @@ function readNodeBody(req) {
 /**
  * Creates a `node:http` server wrapping `createMockInstagramHandler`.
  *
- * @param {{ baseDate?: Date; baseUrl?: string }} [options]
+ * @param {{ baseDate?: Date; baseUrl?: string }} [options] - モックデータ基準日時および公開ベース URL オプション
  */
 export function createMockInstagramServer(options = {}) {
   const handler = createMockInstagramHandler({ baseDate: options.baseDate });

@@ -3,6 +3,7 @@
  */
 "use client";
 
+import Image from "next/image";
 import { LogOut } from "lucide-react";
 import { InstagramBrandIcon } from "@/components/atoms";
 import type { UserProfile } from "@/types/ui";
@@ -67,10 +68,13 @@ export function Navbar({
         <div className="navbar__account">
           <div className="navbar__profile">
             {user.avatarUrl ? (
-              <img
+              <Image
                 className="w-8 h-8 rounded-full object-cover border border-slate-200"
                 src={user.avatarUrl}
                 alt={`${accountLabel ?? "ユーザー"} のアイコン`}
+                width={32}
+                height={32}
+                unoptimized
               />
             ) : (
               <span

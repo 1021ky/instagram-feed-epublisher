@@ -107,14 +107,20 @@ export function useEpubExport({
   onError,
 }: UseEpubExportOptions): UseEpubExportResult {
   const [customSettings, setCustomSettings] = useState<EpubCustomSettings>(() =>
-    createInitialEpubSettings(),
+    applyUsernameDefaultsToSettings(createInitialEpubSettings(), username),
   );
+  const [prevUsername, setPrevUsername] = useState(username);
   const [exportProgress, setExportProgress] = useState<ExportProgress>(INITIAL_EXPORT_PROGRESS);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showValidationErrors, setShowValidationErrors] = useState(false);
   const downloadUrlRef = useRef<string | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const chapterTitleInputRef = useRef<HTMLInputElement | null>(null);
+
+  if (prevUsername !== username) {
+    setPrevUsername(username);
+    setCustomSettings((current) => applyUsernameDefaultsToSettings(current, username));
+  }
 
   const recommendedTitle = resolveRecommendedBookTitle(username);
   const isGenerating = exportProgress.status === "generating";
@@ -125,10 +131,6 @@ export function useEpubExport({
       downloadUrlRef.current = null;
     }
   }, []);
-
-  useEffect(() => {
-    setCustomSettings((current) => applyUsernameDefaultsToSettings(current, username));
-  }, [username]);
 
   useEffect(() => {
     return () => {
