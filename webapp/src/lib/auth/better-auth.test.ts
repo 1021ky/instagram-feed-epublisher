@@ -29,16 +29,6 @@ import {
 const originalAuthorizeEnv = process.env.INSTAGRAM_OAUTH_AUTHORIZE_URL;
 const originalTokenEnv = process.env.INSTAGRAM_OAUTH_TOKEN_URL;
 
-afterAll(() => {
-  for (const [key, value] of Object.entries(originalAuthEnv)) {
-    if (value === undefined) {
-      delete process.env[key];
-    } else {
-      process.env[key] = value;
-    }
-  }
-});
-
 afterEach(() => {
   if (originalAuthorizeEnv === undefined) {
     delete process.env.INSTAGRAM_OAUTH_AUTHORIZE_URL;
@@ -50,6 +40,16 @@ afterEach(() => {
     delete process.env.INSTAGRAM_OAUTH_TOKEN_URL;
   } else {
     process.env.INSTAGRAM_OAUTH_TOKEN_URL = originalTokenEnv;
+  }
+});
+
+afterAll(() => {
+  for (const [key, value] of Object.entries(originalAuthEnv)) {
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
   }
 });
 

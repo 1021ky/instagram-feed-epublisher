@@ -20,8 +20,8 @@ export const DEFAULT_OPENAPI_SPEC_PATH = path.resolve(
 /**
  * Parses a YAML scalar token into a JavaScript primitive.
  *
- * @param {string} raw
- * @returns {string | number | boolean | null}
+ * @param {string} raw - スカラー表現の YAML トークン文字列
+ * @returns {string | number | boolean | null} 変換後のプリミティブ値
  */
 function parseScalar(raw) {
   const trimmed = raw.trim();
@@ -42,8 +42,8 @@ function parseScalar(raw) {
 /**
  * Splits a `key: value` line if it represents a YAML mapping entry.
  *
- * @param {string} text
- * @returns {{ key: string; rest: string } | null}
+ * @param {string} text - 1 行分の YAML テキスト
+ * @returns {{ key: string; rest: string } | null} キーと値のペア、またはマッピング行でない場合は `null`
  */
 function matchKeyValue(text) {
   if (text.startsWith('"')) {
@@ -70,8 +70,8 @@ function matchKeyValue(text) {
 /**
  * Lightweight 2-space block YAML parser tailored for OpenAPI 3.1 specifications.
  *
- * @param {string} yamlText
- * @returns {Record<string, unknown>}
+ * @param {string} yamlText - OpenAPI 3.1 YAML ドキュメント文字列
+ * @returns {Record<string, unknown>} パースされたルートオブジェクト
  */
 export function parseSimpleYaml(yamlText) {
   const lines = yamlText
@@ -87,8 +87,8 @@ export function parseSimpleYaml(yamlText) {
   let index = 0;
 
   /**
-   * @param {number} expectedIndent
-   * @returns {unknown}
+   * @param {number} expectedIndent - 期待されるインデント幅（スペース数）
+   * @returns {unknown} パースされたブロック値
    */
   function parseBlock(expectedIndent) {
     if (index >= lines.length) return {};
@@ -142,8 +142,8 @@ export function parseSimpleYaml(yamlText) {
   }
 
   /**
-   * @param {number} expectedIndent
-   * @returns {Record<string, unknown>}
+   * @param {number} expectedIndent - 期待されるインデント幅（スペース数）
+   * @returns {Record<string, unknown>} パースされたマッピングオブジェクト
    */
   function parseObjectEntries(expectedIndent) {
     /** @type {Record<string, unknown>} */
@@ -189,8 +189,8 @@ export function parseSimpleYaml(yamlText) {
 /**
  * Loads and parses the Instagram OpenAPI 3.1 specification.
  *
- * @param {string} [specPath]
- * @returns {Record<string, any>}
+ * @param {string} [specPath] - 読み込む OpenAPI YAML ファイルパス
+ * @returns {Record<string, any>} パース済み OpenAPI 仕様オブジェクト
  */
 export function loadInstagramOpenApiSpec(specPath = DEFAULT_OPENAPI_SPEC_PATH) {
   const raw = fs.readFileSync(specPath, "utf8");
@@ -200,9 +200,9 @@ export function loadInstagramOpenApiSpec(specPath = DEFAULT_OPENAPI_SPEC_PATH) {
 /**
  * Resolves a `$ref` pointer within the OpenAPI document.
  *
- * @param {Record<string, any>} spec
- * @param {Record<string, any>} schemaOrRef
- * @returns {Record<string, any>}
+ * @param {Record<string, any>} spec - パース済み OpenAPI 仕様オブジェクト
+ * @param {Record<string, any>} schemaOrRef - スキーマ定義または `$ref` オブジェクト
+ * @returns {Record<string, any>} `$ref` 解決後のスキーマ定義オブジェクト
  */
 function resolveSchemaRef(spec, schemaOrRef) {
   if (!schemaOrRef || typeof schemaOrRef !== "object") {
@@ -226,10 +226,10 @@ function resolveSchemaRef(spec, schemaOrRef) {
 /**
  * Validates a value against a named schema in `components.schemas`.
  *
- * @param {Record<string, any>} spec
- * @param {string} schemaName
- * @param {unknown} value
- * @returns {{ valid: boolean; errors: string[] }}
+ * @param {Record<string, any>} spec - パース済み OpenAPI 仕様オブジェクト
+ * @param {string} schemaName - 検証対象の `components.schemas` キー名
+ * @param {unknown} value - 検証対象の値
+ * @returns {{ valid: boolean; errors: string[] }} 検証結果とエラーメッセージ一覧
  */
 export function validateOpenApiSchema(spec, schemaName, value) {
   const rootSchema = spec?.components?.schemas?.[schemaName];
@@ -244,9 +244,9 @@ export function validateOpenApiSchema(spec, schemaName, value) {
   const errors = [];
 
   /**
-   * @param {Record<string, any>} rawSchema
-   * @param {unknown} current
-   * @param {string} pointer
+   * @param {Record<string, any>} rawSchema - 検証ノードに対応する生スキーマ
+   * @param {unknown} current - 検証対象の値
+   * @param {string} pointer - エラー報告用の JSON パス文字列
    */
   function visit(rawSchema, current, pointer) {
     const schema = resolveSchemaRef(spec, rawSchema);
@@ -378,9 +378,9 @@ export function validateOpenApiSchema(spec, schemaName, value) {
 /**
  * Throws an Error if `value` does not conform to `schemaName` in `spec`.
  *
- * @param {Record<string, any>} spec
- * @param {string} schemaName
- * @param {unknown} value
+ * @param {Record<string, any>} spec - パース済み OpenAPI 仕様オブジェクト
+ * @param {string} schemaName - 検証対象の `components.schemas` キー名
+ * @param {unknown} value - 検証対象の値
  */
 export function assertValidOpenApiSchema(spec, schemaName, value) {
   const result = validateOpenApiSchema(spec, schemaName, value);

@@ -71,7 +71,9 @@ function verifyLinks(links: string[]) {
     .map((href) => validateLink(href))
     .filter((message): message is string => message !== null);
 
-  expect(errors, errors.join("\n")).toEqual([]);
+  if (errors.length > 0) {
+    throw new Error(errors.join("\n"));
+  }
 }
 
 describe("サイト内リンク切れ検証テスト", () => {

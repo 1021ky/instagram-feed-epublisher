@@ -31,7 +31,7 @@
 
 ### 4. クライアント API ラッパーと環境変数検証
 
-- フロントエンド層からの `fetch` 直接呼び出しを禁止し（MUST NOT — `pnpm lint` で機械検証）、BFF 呼び出しは `webapp/src/lib/client/` へ集約して `api-client.ts` の共通エラー解析と Zod ランタイムレスポンス検証を適用すること（MUST）。
+- フロントエンド層からの `fetch` 直接呼び出しおよび `api-client.ts` 以外のクライアントモジュールでの生 `.json()` / `.text()` / `JSON.parse()` 呼び出しを禁止し（MUST NOT — `pnpm lint` で機械検証）、BFF 呼び出しは `webapp/src/lib/client/` へ集約して `api-client.ts` の共通エラー解析と Zod ランタイムレスポンス検証を適用すること（MUST）。
 - `src/lib/env.ts` 以外のアプリケーションコードでの `process.env` 直接参照を禁止し（MUST NOT — `pnpm lint` で機械検証）、環境変数参照は `webapp/src/lib/env.ts` の遅延評価型 Zod v4 アクセサを経由すること（MUST）。
 
 ### 5. 品質ゲート実行

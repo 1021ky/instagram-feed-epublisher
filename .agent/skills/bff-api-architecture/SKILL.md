@@ -57,7 +57,7 @@ Route Handler を HTTP 境界のみに限定し、業務ロジック・外部 AP
 
 **Constraints:**
 
-- UI / Feature 層から直接 `fetch` を呼び出してはならない（MUST NOT — `pnpm lint` で機械検証）。BFF 呼び出しは `webapp/src/lib/client/` に専用ラッパー関数を配置し、`api-client.ts` の `extractApiErrorDetail` と `parseValidatedJsonResponse` を用いてエラー解析と Zod ランタイムレスポンス検証を行うこと（MUST）。
+- UI / Feature 層から直接 `fetch` を呼び出してはならない（MUST NOT — `pnpm lint` で機械検証）。BFF 呼び出しは `webapp/src/lib/client/` に専用ラッパー関数を配置し、`api-client.ts` の `extractApiErrorDetail` と `parseValidatedJsonResponse` を用いてエラー解析と Zod ランタイムレスポンス検証を行うこと（MUST — `api-client.ts` 以外のクライアントモジュールでの生 `.json()` / `.text()` / `JSON.parse()` 呼び出しは `pnpm lint` で禁止）。
 - リクエスト／レスポンス型は Zod スキーマの推論型（`z.input` / `z.output`）と整合させること（MUST）。
 - `src/lib/env.ts` 以外のアプリケーションコードで `process.env` を直接参照してはならない（MUST NOT — `pnpm lint` で機械検証）。必ず `webapp/src/lib/env.ts` の遅延評価型 Zod v4 アクセサ経由で取得・検証すること（MUST）。
 
@@ -78,7 +78,7 @@ pnpm build
 #### セルフレビューチェックリスト
 
 > [!NOTE]
-> 依存境界・Node 標準モジュール直 import・手書きエラー JSON・`process.env` 直参照・フロントエンドからの `fetch` 直呼び出し（`pnpm lint`）、および BFF ルート網羅・`/api/openapi*` 非公開制約・`import "server-only"` ガード（`pnpm test:small`）は機械検証されます。目視セルフレビューでは意味的品質に集中してください。
+> 依存境界・Node 標準モジュール直 import・手書きエラー JSON・`process.env` 直参照・フロントエンドからの `fetch` 直呼び出し・クライアント内生 `.json()` / `.text()` / `JSON.parse()` 迂回・未使用 `oxlint-disable` 残存（`pnpm lint`）、および BFF ルート網羅・`/api/openapi*` 非公開制約・`import "server-only"` ガード（`pnpm test:small`）は機械検証されます。目視セルフレビューでは意味的品質に集中してください。
 
 - [ ] Route Handler にビジネスロジックやドメイン判断が漏れ出ていないか？
 - [ ] クエリ・ボディ・レスポンスの Zod v4 スキーマに `.meta()` が付与され、不正入力で `400` が返るか？

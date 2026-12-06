@@ -23,6 +23,24 @@ describe("ナビゲーションバー (Navbar)", () => {
     expect(html).toContain("@demo_user");
   });
 
+  it("アバター URL が指定された場合はプロフィール画像を描画すること", () => {
+    const html = renderToStaticMarkup(
+      <Navbar
+        user={{
+          id: "1",
+          username: "demo_user",
+          displayName: "Demo User",
+          avatarUrl: "https://example.com/avatar.jpg",
+        }}
+        onLogout={() => undefined}
+      />,
+    );
+
+    expect(html).toContain("<img");
+    expect(html).toContain('alt="@demo_user のアイコン"');
+    expect(html).toContain("https://example.com/avatar.jpg");
+  });
+
   it("デモモードでは退会導線を表示せず、デモ終了ボタンを表示すること", () => {
     const html = renderToStaticMarkup(
       <Navbar
