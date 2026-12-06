@@ -7,16 +7,19 @@ import { playwright } from "@vitest/browser-playwright";
 const require = createRequire(import.meta.url);
 const serverOnlyPackageDir = path.dirname(require.resolve("server-only"));
 const serverOnlyReactServerEntry = path.join(serverOnlyPackageDir, "empty.js");
+const isVitestRuntime = Boolean(process.env.VITEST);
 
 const commonAlias = {
-  "@": path.resolve(__dirname, "./src"),
+  "@": path.resolve(import.meta.dirname, "./src"),
 };
 
 export default defineConfig({
   test: {
     projects: [
       {
+        plugins: [react()],
         resolve: {
+          tsconfigPaths: true,
           alias: {
             ...commonAlias,
             // small プロジェクトでは Route Handler / サーバー層テストと Client Component の renderToStaticMarkup テストが同居する。
@@ -28,8 +31,10 @@ export default defineConfig({
           },
           conditions: ["react-server"],
         },
-        esbuild: {
-          jsx: "automatic",
+        oxc: {
+          jsx: {
+            runtime: "automatic",
+          },
         },
         test: {
           name: "small",
@@ -40,11 +45,13 @@ export default defineConfig({
           setupFiles: ["./vitest.setup.ts"],
           env: {
             NODE_ENV: "test",
+            BETTER_AUTH_URL: "http://localhost:3000",
           },
         },
       },
       {
         plugins: [react()],
+        devtools: isVitestRuntime ? false : { apply: "serve" },
         optimizeDeps: {
           include: ["@logtape/logtape", "server-only"],
           // server-only 境界テストで index.server.ts / logger.ts の拒否を検証する際、
@@ -65,10 +72,17 @@ export default defineConfig({
           ],
         },
         resolve: {
+          tsconfigPaths: true,
           alias: {
             ...commonAlias,
-            "next/link": path.resolve(__dirname, "./test-fakes/next-link.tsx"),
-            "next/image": path.resolve(__dirname, "./test-fakes/next-image.tsx"),
+            "next/link": path.resolve(import.meta.dirname, "./test-fakes/next-link.tsx"),
+            "next/image": path.resolve(import.meta.dirname, "./test-fakes/next-image.tsx"),
+          },
+        },
+        server: {
+          forwardConsole: {
+            unhandledErrors: true,
+            logLevels: ["warn", "error"],
           },
         },
         test: {

@@ -8,7 +8,7 @@ import { generateBffOpenApiJsonFile } from "./generate.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const apiRootDir = path.resolve(__dirname, "..", "..", "app", "api");
+const apiRootDir = path.resolve(import.meta.dirname, "..", "..", "app", "api");
 
 /** Next.js App Router の Route Handler ファイル名パターン（`route.ts` / `route.tsx` / `route.js` 等） */
 const ROUTE_HANDLER_FILE_PATTERN = /^route\.[cm]?[jt]sx?$/;
