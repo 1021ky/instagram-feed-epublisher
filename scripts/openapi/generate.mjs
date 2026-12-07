@@ -16,9 +16,8 @@ import ts from "typescript";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const webappDir = path.resolve(import.meta.dirname, "..", "..");
-const repoRoot = path.resolve(webappDir, "..");
-const srcDir = path.join(webappDir, "src");
+const repoRoot = path.resolve(import.meta.dirname, "..", "..");
+const srcDir = path.join(repoRoot, "src");
 
 export const DEFAULT_OUTPUT_DIR = path.join(repoRoot, "docs", "openapi");
 export const OPENAPI_JSON_FILENAME = "bff-api.openapi.json";
@@ -106,7 +105,7 @@ export function ensureTsLoaderHooks() {
  */
 function resolveRedoclyBinary() {
   const binName = process.platform === "win32" ? "redocly.cmd" : "redocly";
-  return path.join(webappDir, "node_modules", ".bin", binName);
+  return path.join(repoRoot, "node_modules", ".bin", binName);
 }
 
 /**

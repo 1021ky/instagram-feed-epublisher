@@ -89,7 +89,7 @@ resource "google_cloud_run_v2_service_iam_member" "public_access" {
 # （または *.run.app への直接 ingress を閉じる）のが最も理想的で高速だが、
 # コストを最小化するため無料の Cloud Run Domain Mapping を採用している。
 # この構成では ingress = "INGRESS_TRAFFIC_ALL" が必要になり *.run.app へも到達可能なため、
-# 正規ホストへのリダイレクトはアプリ側（webapp/proxy.ts）で担保している。
+# 正規ホストへのリダイレクトはアプリ側（proxy.ts）で担保している。
 resource "google_cloud_run_domain_mapping" "domain" {
   count    = var.enable_custom_domain ? 1 : 0
   location = var.region

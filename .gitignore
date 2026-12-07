@@ -48,6 +48,35 @@ instagram_fetch.py
 node_modules/
 .next/
 .next-e2e/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Logs
+logs/
+*.log
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# OS files
+Thumbs.db
+
+# IDE
+.idea/
+*.swp
+*.swo
+
+# Testing
+coverage/
+test-results/
+playwright-report/
+
+# Local certs
+certs/
 
 # Database
 *.db

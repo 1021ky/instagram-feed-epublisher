@@ -17,7 +17,7 @@ const ROUTE_HANDLER_FILE_PATTERN = /^route\.[cm]?[jt]sx?$/;
 const FORBIDDEN_OPENAPI_ROUTE_PATTERN = /^\/api\/(?:.+\/)?openapi/i;
 
 /**
- * `webapp/app/api/` 配下の Route Handler パスを再帰的に収集する。
+ * `app/api/` 配下の Route Handler パスを再帰的に収集する。
  * `excludeAuth: true` の場合は Better Auth 管理下の `/api/auth` を除外する。
  */
 function discoverApiRoutes(
@@ -106,7 +106,7 @@ describe("BFF OpenAPI 3.1.0 ドキュメント生成 (buildBffOpenApiDocument)",
     expect(demoReqSchema).toEqual(normalReqSchema);
   });
 
-  it("webapp/app/api/ 配下の全 BFF Route Handler（/api/auth 除く）が OpenAPI paths に漏れなく登録されていること", () => {
+  it("app/api/ 配下の全 BFF Route Handler（/api/auth 除く）が OpenAPI paths に漏れなく登録されていること", () => {
     const doc = buildBffOpenApiDocument();
     const discoveredRoutes = discoverApiRoutes(apiRootDir, { excludeAuth: true });
     const documentedRoutes = Object.keys(doc.paths ?? {}).sort();
@@ -114,7 +114,7 @@ describe("BFF OpenAPI 3.1.0 ドキュメント生成 (buildBffOpenApiDocument)",
     expect(documentedRoutes).toEqual(discoveredRoutes);
   });
 
-  it("webapp/app/api/ 配下（/api/auth 含む全ルート）および OpenAPI paths に /api/openapi* 系の仕様書配信ルートが存在しないこと", () => {
+  it("app/api/ 配下（/api/auth 含む全ルート）および OpenAPI paths に /api/openapi* 系の仕様書配信ルートが存在しないこと", () => {
     const allApiRoutes = discoverApiRoutes(apiRootDir, { excludeAuth: false });
     const documentedRoutes = Object.keys(buildBffOpenApiDocument().paths ?? {});
 

@@ -2,16 +2,16 @@
 
 ## Overview
 
-This Standard Operating Procedure (SOP) defines the mandatory workflow for designing and implementing Playwright End-to-End (E2E) tests in `webapp/e2e/` in strict accordance with [Playwright Official Best Practices](https://playwright.dev/docs/best-practices) and [Page Object Models (POM)](https://playwright.dev/docs/pom).
+This Standard Operating Procedure (SOP) defines the mandatory workflow for designing and implementing Playwright End-to-End (E2E) tests in `e2e/` in strict accordance with [Playwright Official Best Practices](https://playwright.dev/docs/best-practices) and [Page Object Models (POM)](https://playwright.dev/docs/pom).
 
-Every E2E test in this repository is guarded by both this SOP and static code analysis (`oxlint` with `webapp/scripts/oxlint-plugin-playwright.mjs`). Following these steps ensures maintainable, deterministic, and non-flaky E2E tests.
+Every E2E test in this repository is guarded by both this SOP and static code analysis (`oxlint` with `scripts/oxlint-plugin-playwright.mjs`). Following these steps ensures maintainable, deterministic, and non-flaky E2E tests.
 
 ## Parameters
 
 - **target_feature** (required): The user-facing feature or user journey to be tested.
 - **test_cases** (required): List of user-visible acceptance criteria to verify (written in Japanese).
-- **page_objects** (optional, default: `webapp/e2e/pages/`): Target Page Object classes to create or extend.
-- **spec_file** (required): Path to the `.spec.ts` file under `webapp/e2e/`.
+- **page_objects** (optional, default: `e2e/pages/`): Target Page Object classes to create or extend.
+- **spec_file** (required): Path to the `.spec.ts` file under `e2e/`.
 
 ## Steps
 
@@ -21,13 +21,13 @@ Identify how an end user perceives and interacts with the feature before writing
 
 **Constraints:**
 
-- You MUST read the target React component(s) under `webapp/src/components/` or `webapp/app/` to verify semantic HTML roles, accessible labels (`aria-label`, `<label>`), and placeholders.
+- You MUST read the target React component(s) under `src/components/` or `app/` to verify semantic HTML roles, accessible labels (`aria-label`, `<label>`), and placeholders.
 - You MUST test user-visible behavior (what is rendered and interactive to the user), NOT internal implementation details, state variable names, or CSS utility classes.
 - You MUST ensure each planned test case is completely isolated and can run independently in any order.
 
-### 2. Create or Extend Page Object Models (`webapp/e2e/pages/*Page.ts`)
+### 2. Create or Extend Page Object Models (`e2e/pages/*Page.ts`)
 
-Encapsulate all element locators and user interaction methods inside a dedicated Page Object class under `webapp/e2e/pages/`.
+Encapsulate all element locators and user interaction methods inside a dedicated Page Object class under `e2e/pages/`.
 
 **Constraints:**
 
@@ -38,22 +38,22 @@ Encapsulate all element locators and user interaction methods inside a dedicated
   3. `page.getByPlaceholder(...)`
   4. `page.getByText(...)`
 - You MUST NOT use fragile CSS class selectors (`.btn`, `.bg-slate-900`), raw ID selectors (`#input`), or XPath (`//div`) in `.locator(...)`. The only permitted exception is semantic HTML elements that lack ARIA role mapping in browsers (such as `datalist#<id>` and `datalist#<id> option`).
-- You MUST NOT call `expect(...)` inside any Page Object class under `webapp/e2e/pages/` (enforced by `playwright-best-practices/no-assertions-in-pom`). Page Objects MUST expose locators or action methods and leave assertions to `.spec.ts`.
+- You MUST NOT call `expect(...)` inside any Page Object class under `e2e/pages/` (enforced by `playwright-best-practices/no-assertions-in-pom`). Page Objects MUST expose locators or action methods and leave assertions to `.spec.ts`.
 - You MUST NOT use legacy ElementHandle APIs (`page.$`, `page.$$`, `page.$eval`, `locator.elementHandle`) or `{ force: true }` action options.
 - You MUST NOT use hardcoded sleeps (`page.waitForTimeout()`).
 
-### 3. Register Page Objects in Custom Fixtures (`webapp/e2e/fixtures/test.ts`)
+### 3. Register Page Objects in Custom Fixtures (`e2e/fixtures/test.ts`)
 
 Expose new Page Objects through Playwright's `test.extend` fixture mechanism so test files do not manually instantiate classes with `new`.
 
 **Constraints:**
 
-- You MUST register any newly created Page Object in `webapp/e2e/fixtures/test.ts` under `E2EFixtures`.
+- You MUST register any newly created Page Object in `e2e/fixtures/test.ts` under `E2EFixtures`.
 - You SHOULD keep fixture initialization lightweight (instantiate the Page Object and pass it to `await use(new XxxPage(page))`).
 
-### 4. Write Isolated Spec Tests (`webapp/e2e/*.spec.ts`)
+### 4. Write Isolated Spec Tests (`e2e/*.spec.ts`)
 
-Author the test scenarios in `webapp/e2e/<feature>.spec.ts` using the injected Page Object fixtures and Web-First Assertions.
+Author the test scenarios in `e2e/<feature>.spec.ts` using the injected Page Object fixtures and Web-First Assertions.
 
 **Constraints:**
 
@@ -72,7 +72,7 @@ Verify the authored E2E code against mechanical linters, type checks, and the se
 
 **Constraints:**
 
-- You MUST run `pnpm lint` and `pnpm --filter instagram-feed-epublisher-webapp exec tsc --noEmit` and confirm 0 errors and 0 warnings.
+- You MUST run `pnpm lint` and `pnpm exec tsc --noEmit` and confirm 0 errors and 0 warnings.
 - You MUST execute the `playwright-e2e-self-review` SOP before marking the E2E implementation task complete.
 
 ## Examples
@@ -80,7 +80,7 @@ Verify the authored E2E code against mechanical linters, type checks, and the se
 ### Good Example (Compliant with POM + Fixtures + Web-First Assertions)
 
 ```typescript
-// webapp/e2e/pages/TopLoginPage.ts
+// e2e/pages/TopLoginPage.ts
 import type { Locator, Page } from "@playwright/test";
 
 export class TopLoginPage {
@@ -97,7 +97,7 @@ export class TopLoginPage {
   }
 }
 
-// webapp/e2e/sso-button.spec.ts
+// e2e/sso-button.spec.ts
 import { expect, test } from "./fixtures/test";
 
 test.describe("TOPページ（未ログイン時）", () => {
@@ -127,10 +127,10 @@ test("Bad E2E test", async ({ page }) => {
 ## Troubleshooting
 
 - **Error `playwright-best-practices(no-direct-locators-in-spec)`**:
-  Move the `page.getBy*()` / `page.locator()` / `page.goto()` call into the appropriate Page Object class in `webapp/e2e/pages/` and reference the Page Object property/method in `.spec.ts`.
+  Move the `page.getBy*()` / `page.locator()` / `page.goto()` call into the appropriate Page Object class in `e2e/pages/` and reference the Page Object property/method in `.spec.ts`.
 - **Error `playwright-best-practices(require-custom-fixture-import)`**:
   Replace `import { expect, test } from "@playwright/test"` with `import { expect, test } from "./fixtures/test"` in your `.spec.ts` file.
 - **Error `playwright-best-practices(prefer-web-first-assertions)`**:
   Replace `expect(await locator.inputValue()).toBe("foo")` with `await expect(locator).toHaveValue("foo")`.
 - **Error `playwright-best-practices(no-assertions-in-pom)`**:
-  Remove `expect(...)` from `webapp/e2e/pages/*Page.ts` and move the assertion to the calling `.spec.ts` test block.
+  Remove `expect(...)` from `e2e/pages/*Page.ts` and move the assertion to the calling `.spec.ts` test block.

@@ -83,13 +83,13 @@
 
 ### 5.3 モジュール構成
 
-- 認証・セッション管理（公開口: `webapp/src/lib/auth/index.ts`, `index.server.ts`）: `webapp/src/lib/auth/better-auth.ts`、`webapp/src/lib/auth/session-service.ts`、`webapp/src/lib/auth/account-deletion-service.ts`
-- Instagram 連携・集計（公開口: `webapp/src/lib/instagram/index.ts`, `index.server.ts`）: `webapp/src/lib/instagram/media-feed-service.ts`、`webapp/src/lib/instagram/hashtag-service.ts`、内部通信基盤 `webapp/src/lib/instagram/internal/`（`meta-api-client.ts`, `graph-client.ts`, `media-fetcher.ts`）
-- EPUB 生成・組版（公開口: `webapp/src/lib/epub/index.ts`, `index.server.ts`）: `webapp/src/lib/epub/epub-generation-service.ts`（引数渡し DI）、`webapp/src/lib/epub/composition.ts`（通常・デモ別の具象依存配線）、`webapp/src/lib/epub/chapter-title.ts`、内部組版基盤 `webapp/src/lib/epub/internal/`（`epub-builder.ts`, `epub-material-preparer.ts`, `chapter-preparer.ts`, `media-downloader.ts`, `cover-renderer.tsx`, `template-renderer.tsx`, `jsx-renderer.ts`）
-- 汎用内部基盤・フォーマット・HTTP 契約: `webapp/src/lib/internal/concurrency.ts`、`webapp/src/lib/format/`（`date.ts`, `sort.ts`, `index.ts`）、`webapp/src/lib/http/`（`index.ts`, `index.server.ts`）
-- クライアント API ラッパー: `webapp/src/lib/client/api-client.ts`、`webapp/src/lib/client/instagram.ts`、`webapp/src/lib/client/epub.ts`、`webapp/src/lib/client/user.ts`
-- ロギング基盤: サーバー側 `webapp/src/lib/logger.ts`（LogTape + Winston、本番 Cloud Logging 1 行 JSON 出力・`LOG_LEVEL=silent` 抑止）、クライアント側 `webapp/src/lib/client/logger.ts`（LogTape + `getConsoleSink`、ブラウザ安全・本番既定 `warn`・`NEXT_PUBLIC_LOG_LEVEL` 制御）
-- UI: `webapp/app/page.tsx`、`webapp/src/features/feed/`、`webapp/src/features/feed-filter/`、`webapp/src/features/epub-export/`
+- 認証・セッション管理（公開口: `src/lib/auth/index.ts`, `index.server.ts`）: `src/lib/auth/better-auth.ts`、`src/lib/auth/session-service.ts`、`src/lib/auth/account-deletion-service.ts`
+- Instagram 連携・集計（公開口: `src/lib/instagram/index.ts`, `index.server.ts`）: `src/lib/instagram/media-feed-service.ts`、`src/lib/instagram/hashtag-service.ts`、内部通信基盤 `src/lib/instagram/internal/`（`meta-api-client.ts`, `graph-client.ts`, `media-fetcher.ts`）
+- EPUB 生成・組版（公開口: `src/lib/epub/index.ts`, `index.server.ts`）: `src/lib/epub/epub-generation-service.ts`（引数渡し DI）、`src/lib/epub/composition.ts`（通常・デモ別の具象依存配線）、`src/lib/epub/chapter-title.ts`、内部組版基盤 `src/lib/epub/internal/`（`epub-builder.ts`, `epub-material-preparer.ts`, `chapter-preparer.ts`, `media-downloader.ts`, `cover-renderer.tsx`, `template-renderer.tsx`, `jsx-renderer.ts`）
+- 汎用内部基盤・フォーマット・HTTP 契約: `src/lib/internal/concurrency.ts`、`src/lib/format/`（`date.ts`, `sort.ts`, `index.ts`）、`src/lib/http/`（`index.ts`, `index.server.ts`）
+- クライアント API ラッパー: `src/lib/client/api-client.ts`、`src/lib/client/instagram.ts`、`src/lib/client/epub.ts`、`src/lib/client/user.ts`
+- ロギング基盤: サーバー側 `src/lib/logger.ts`（LogTape + Winston、本番 Cloud Logging 1 行 JSON 出力・`LOG_LEVEL=silent` 抑止）、クライアント側 `src/lib/client/logger.ts`（LogTape + `getConsoleSink`、ブラウザ安全・本番既定 `warn`・`NEXT_PUBLIC_LOG_LEVEL` 制御）
+- UI: `app/page.tsx`、`src/features/feed/`、`src/features/feed-filter/`、`src/features/epub-export/`
 
 ## 6. 設計の経緯
 
@@ -245,7 +245,7 @@
    - Tailwind CSS v4 を活用し、見出しアクセントバー、セクション区切り線、十分な行間を確保した可読性の高いモダンレイアウトに刷新。
    - 本文リンク（`[&_:where(a)]:text-blue-600`）に `:where()` を導入して詳細度を加算させない設計とし、子要素のお問い合わせボタン（`!text-white`）の白文字視認性が上書き破壊されないよう保護。
 8. **テスト自動化によるリンク切れ防止**:
-   - 法的ページ・フッター内のすべての内部リンクおよび外部リンクを DOM 解析（`linkedom`）し、Next.js App Router のソースファイル実在確認と URL 構文検証を自動実行する統合テスト（`webapp/app/links.test.tsx`）を配備。CI 上でリンク切れの発生を恒久的に防止。
+   - 法的ページ・フッター内のすべての内部リンクおよび外部リンクを DOM 解析（`linkedom`）し、Next.js App Router のソースファイル実在確認と URL 構文検証を自動実行する統合テスト（`app/links.test.tsx`）を配備。CI 上でリンク切れの発生を恒久的に防止。
 
 ### 11.3 検討した選択肢と却下・改善理由
 
@@ -268,11 +268,11 @@
 ### 12.2 採用アーキテクチャ
 
 1. **Oxlint カスタムプラグイン ＋ Agent-SOP による二重ガード**:
-   - `webapp/scripts/oxlint-plugin-playwright.mjs` により、`waitForTimeout` 禁止、`.spec.ts` での直接ロケータ・`goto` 禁止、Custom Fixture（`e2e/fixtures/test.ts`）インポート強制、POM 内での `expect` 禁止など 10 ルールを静的コード解析で強制。
+   - `scripts/oxlint-plugin-playwright.mjs` により、`waitForTimeout` 禁止、`.spec.ts` での直接ロケータ・`goto` 禁止、Custom Fixture（`e2e/fixtures/test.ts`）インポート強制、POM 内での `expect` 禁止など 10 ルールを静的コード解析で強制。
    - AI エージェント向けに `strands-agents/agent-sop` 形式の作成 SOP（`playwright-e2e-authoring`）およびセルフレビュー SOP（`playwright-e2e-self-review`）を整備。
 2. **OpenAPI 3.1 契約検証付きローカルモックサーバー ＋ ハイブリッド E2E（Option A）**:
-   - `docs/openapi/instagram-graph-api.openapi.yaml` は外部 Meta OAuth / Graph API（`/oauth/*`, `/access_token`, `/me`, `/me/media`）専用の契約仕様として管理し、内部 BFF API（`/api/instagram/media`, `/api/instagram/hashtags`, `/api/user/delete`, `/api/epub`, `/api/epub/demo`）は Zod v4 スキーマから `webapp/scripts/openapi/bff-document.ts` により OpenAPI 3.1.0 を単一ソース生成する。
-   - E2E 実行時は `playwright.config.ts` が OpenAPI スキーマ検証付きのローカルモックサーバー（`webapp/scripts/mock-instagram-server.mjs`）と E2E 専用 Next.js サーバーを自動起動し、OAuth ログインから Route Handler・`graph-client.ts`・`hashtag-service.ts` まで本番 Instagram に一切触れずに一気通貫で検証。
+   - `docs/openapi/instagram-graph-api.openapi.yaml` は外部 Meta OAuth / Graph API（`/oauth/*`, `/access_token`, `/me`, `/me/media`）専用の契約仕様として管理し、内部 BFF API（`/api/instagram/media`, `/api/instagram/hashtags`, `/api/user/delete`, `/api/epub`, `/api/epub/demo`）は Zod v4 スキーマから `scripts/openapi/bff-document.ts` により OpenAPI 3.1.0 を単一ソース生成する。
+   - E2E 実行時は `playwright.config.ts` が OpenAPI スキーマ検証付きのローカルモックサーバー（`scripts/mock-instagram-server.mjs`）と E2E 専用 Next.js サーバーを自動起動し、OAuth ログインから Route Handler・`graph-client.ts`・`hashtag-service.ts` まで本番 Instagram に一切触れずに一気通貫で検証。
    - エラー応答（502）やローディング待機などの異常系・境界値シナリオは、Custom Fixture 内の `page.route()` ゲートを用いてテストケース単位で完全分離して検証。
 
 ---
@@ -282,20 +282,20 @@
 [ADR-0002](../adr/0002-api-validation-and-openapi-architecture.md) および [ADR-0004](../adr/0004-bff-route-service-di-and-composition-root.md) に基づき、全 BFF エンドポイントおよび周辺クライアント・環境変数管理に以下の設計標準を適用している（詳細は `.github/instructions/api-bff.instructions.md` および `.agent/skills/bff-api-architecture/SKILL.md` を参照）。
 
 1. **薄層 Route Handler・公開境界（`index.ts` / `index.server.ts`）・`internal/` 分離・引数渡し DI**:
-   - `webapp/app/api/**/route.ts`（Better Auth 管理下の `/api/auth/[...all]` を除く）は入力パース・認証・配線済みユースケース呼出・HTTP 応答変換のみを担い、ドメインへの呼び出しは `index.server.ts`（先頭に `import "server-only";` を付与）経由に統一する。
+   - `app/api/**/route.ts`（Better Auth 管理下の `/api/auth/[...all]` を除く）は入力パース・認証・配線済みユースケース呼出・HTTP 応答変換のみを担い、ドメインへの呼び出しは `index.server.ts`（先頭に `import "server-only";` を付与）経由に統一する。
    - 低レベル実装・外部通信クライアント・EPUB 組版内部モジュール・汎用並列制御は `internal/` サブディレクトリ（`src/lib/internal/`, `src/lib/epub/internal/`, `src/lib/instagram/internal/`）へ分離し、クライアント共用スキーマ・純粋関数は `index.ts` から明示的名前付きエクスポートで公開する。
-   - データ取得元など用途別に差し替わる外部依存を持つサービスは、引数渡し DI（`fn(payload, deps)`）で疎結合化し、具象依存の配線は `webapp/src/lib/<domain>/composition.ts`（Composition Root）へ集約する（例: `webapp/src/lib/epub/composition.ts` の `generateFeedEpub` / `generateDemoEpub`）。
-   - アーキテクチャ境界・循環依存・Node 標準モジュール制限・`process.env` 直参照禁止・UI からの `fetch` 直呼び出し禁止・クライアントでの生 `.json()` / `.text()` / `JSON.parse()` 禁止・React／Next.js／JSDoc／AST 規約・`jsx-a11y` 静的アクセシビリティ検査（静止 JPEG 出力の Satori 表紙レンダラー `cover-renderer.tsx` のみ対象外）・テスト品質／表記規約（日本語タイトル・一時採番禁止・`node:fs/promises` モック禁止）・未使用 `oxlint-disable` 検知は Oxlint および実 CLI スモークテストで機械強制する（詳細設定は `webapp/.oxlintrc.json` を参照）。また UI コンポーネント（`src/components/{atoms,molecules,organisms}`・`src/features/*/ui`）の 1:1 `*.test.tsx` コロケーションは `webapp/scripts/ui-test-colocation.test.ts`（`pnpm test:small`）で検証し、Client Component へのサーバー実装誤混入は `import "server-only"` により `pnpm build` と Vitest `medium` ブラウザテストで検知する。
+   - データ取得元など用途別に差し替わる外部依存を持つサービスは、引数渡し DI（`fn(payload, deps)`）で疎結合化し、具象依存の配線は `src/lib/<domain>/composition.ts`（Composition Root）へ集約する（例: `src/lib/epub/composition.ts` の `generateFeedEpub` / `generateDemoEpub`）。
+   - アーキテクチャ境界・循環依存・Node 標準モジュール制限・`process.env` 直参照禁止・UI からの `fetch` 直呼び出し禁止・クライアントでの生 `.json()` / `.text()` / `JSON.parse()` 禁止・React／Next.js／JSDoc／AST 規約・`jsx-a11y` 静的アクセシビリティ検査（静止 JPEG 出力の Satori 表紙レンダラー `cover-renderer.tsx` のみ対象外）・テスト品質／表記規約（日本語タイトル・一時採番禁止・`node:fs/promises` モック禁止）・未使用 `oxlint-disable` 検知は Oxlint および実 CLI スモークテストで機械強制する（詳細設定は `.oxlintrc.json` を参照）。また UI コンポーネント（`src/components/{atoms,molecules,organisms}`・`src/features/*/ui`）の 1:1 `*.test.tsx` コロケーションは `scripts/ui-test-colocation.test.ts`（`pnpm test:small`）で検証し、Client Component へのサーバー実装誤混入は `import "server-only"` により `pnpm build` と Vitest `medium` ブラウザテストで検知する。
 2. **Zod v4（`.meta()`）単一ソース化と厳格バリデーション**:
    - クエリ・リクエストボディ・レスポンスおよび共通エラー（`BffErrorResponse`）を Zod v4 スキーマから単一ソース化し、不正クエリ（範囲外・小数・日付逆転等）は HTTP `400` として厳格に拒否する。`/api/epub` と `/api/epub/demo` も共通の `EpubRequestBodySchema` へ統一し、デモ時はサーバー側正本から選択抽出する。
    - 書籍タイトル必須チェック（`validateEpubTitle`）や絞り込み期間チェック（`validateFeedFilter`）はクライアント UI と同一 Zod スキーマを `index.ts` 経由で共有する。
 3. **共通 HTTP エラーマッピングと非公開 OpenAPI 3.1 生成**:
    - `@/lib/http/index.server`（`toApiErrorResponse`）と `@/lib/http`（`ApiValidationError` / `ApiUnauthorizedError` / `ApiErrorResponseSchema`）により、全 BFF ルートのステータスコードを `400` / `401` / `InstagramGraphApiError.recommendedHttpStatus` / `500` に統一する。
-   - `webapp/scripts/openapi/bff-document.ts` に全 5 BFF エンドポイントを統合し（スキーマはクライアント共用 `index.ts` から参照）、`bff-document.test.ts` の自動ルート網羅・`/api/openapi*` 非公開テストと `pnpm lint:openapi`（Redocly CLI）で仕様の健全性および非公開方針（ADR-0002）を常時検証する。
+   - `scripts/openapi/bff-document.ts` に全 5 BFF エンドポイントを統合し（スキーマはクライアント共用 `index.ts` から参照）、`bff-document.test.ts` の自動ルート網羅・`/api/openapi*` 非公開テストと `pnpm lint:openapi`（Redocly CLI）で仕様の健全性および非公開方針（ADR-0002）を常時検証する。
 4. **ドメイン別クライアント API ラッパー・構造化ロギングと遅延評価型環境変数検証**:
-   - `webapp/src/lib/client/`（`api-client.ts`, `epub.ts`, `instagram.ts`, `user.ts`, `logger.ts`）にドメイン別の API 呼び出し・エラー詳細抽出・Zod ランタイムレスポンス検証およびブラウザ向け構造化ロガーを集約する（フロントエンド層からの `fetch` 直呼び出しおよび `api-client.ts` 以外のクライアントモジュールでの生 `.json()` / `.text()` / `JSON.parse()` 呼び出しは `pnpm lint` で禁止）。
-   - `webapp/src/lib/env.ts` に遅延評価型 Zod v4 アクセサを集約し、ビルドやテストを阻害せずに URL・`LOG_LEVEL`（`silent` 対応）・`NEXT_PUBLIC_LOG_LEVEL` 等の環境変数を実行時検証する（`src/lib/env.ts` 以外のアプリコードでの `process.env` 直参照は `pnpm lint` で禁止）。
-   - `webapp/.oxlintrc.json` の `eslint/no-console: "error"` により `app/**`・`src/**` の `console.*` 直書きを禁止し、サーバーは `@/lib/logger`（LogTape + Winston、本番 Cloud Logging 1 行 JSON、`import "server-only"`）、クライアントは `@/lib/client/logger`（LogTape + `getConsoleSink`）へ統一する。
+   - `src/lib/client/`（`api-client.ts`, `epub.ts`, `instagram.ts`, `user.ts`, `logger.ts`）にドメイン別の API 呼び出し・エラー詳細抽出・Zod ランタイムレスポンス検証およびブラウザ向け構造化ロガーを集約する（フロントエンド層からの `fetch` 直呼び出しおよび `api-client.ts` 以外のクライアントモジュールでの生 `.json()` / `.text()` / `JSON.parse()` 呼び出しは `pnpm lint` で禁止）。
+   - `src/lib/env.ts` に遅延評価型 Zod v4 アクセサを集約し、ビルドやテストを阻害せずに URL・`LOG_LEVEL`（`silent` 対応）・`NEXT_PUBLIC_LOG_LEVEL` 等の環境変数を実行時検証する（`src/lib/env.ts` 以外のアプリコードでの `process.env` 直参照は `pnpm lint` で禁止）。
+   - `.oxlintrc.json` の `eslint/no-console: "error"` により `app/**`・`src/**` の `console.*` 直書きを禁止し、サーバーは `@/lib/logger`（LogTape + Winston、本番 Cloud Logging 1 行 JSON、`import "server-only"`）、クライアントは `@/lib/client/logger`（LogTape + `getConsoleSink`）へ統一する。
 
 ---
 

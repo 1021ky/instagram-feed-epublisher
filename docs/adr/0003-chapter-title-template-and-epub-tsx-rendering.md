@@ -60,5 +60,5 @@
 ## 4. 影響・トレードオフ (Consequences)
 
 - **個別タイトル編集の非対応**: 投稿ごとに異なるカスタム見出しを付けたいユーザーは、ダウンロードした EPUB ファイルを外部の EPUB エディタ（Sigil / Calibre 等）で編集する運用とします。
-- **`book_layout/layout.html` の廃止**: EPUB 章の HTML 構造は `webapp/src/lib/epub/template-renderer.tsx` で管理し、`book_layout/layout.css` は共通スタイルシートとして継続管理します。
+- **`book_layout/layout.html` の廃止**: EPUB 章の HTML 構造は `src/lib/epub/template-renderer.tsx` で管理し、`book_layout/layout.css` は共通スタイルシートとして継続管理します。
 - **目次見出しの扱い**: `@lesjoursfr/html-to-epub` の `tocTitle: "目次"` オプションにより目次ページ見出しおよび NCX 目次ラベルを日本語化します。`toc.xhtml.ejs` 内の非表示 `landmarks` 文字列（`Table of Contents`）については、ライブラリ付属テンプレートの自前保守コストを避けるため当面は割り切ります。

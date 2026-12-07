@@ -1,12 +1,11 @@
 ---
 description: "Playwright E2E テストのベストプラクティス・POM構造・Agent-SOP遵守ルール"
-applyTo:
-  ["webapp/e2e/**", "webapp/playwright.config.ts", "webapp/scripts/oxlint-plugin-playwright*"]
+applyTo: ["e2e/**", "playwright.config.ts", "scripts/oxlint-plugin-playwright*"]
 ---
 
 # Playwright E2E テスト実装・レビュー規約（AIエージェント向け指示）
 
-`webapp/e2e/` 配下の E2E テスト・Page Object・Fixture を作成または変更する際は、以下のルールを**必ず（MUST）**遵守してください。
+`e2e/` 配下の E2E テスト・Page Object・Fixture を作成または変更する際は、以下のルールを**必ず（MUST）**遵守してください。
 
 ## 1. Agent-SOP スキルの必須実行
 
@@ -17,7 +16,7 @@ applyTo:
 
 ## 2. 静的コード解析（`oxlint`）による機械的ゲート
 
-`webapp/.oxlintrc.json`（設定正本）により、以下のルールが `pnpm lint`（ローカル・pre-commit・GitHub Actions CI）で強制されます：
+`.oxlintrc.json`（設定正本）により、以下のルールが `pnpm lint`（ローカル・pre-commit・GitHub Actions CI）で強制されます：
 
 - `.spec.ts` 内での直接ロケータ呼び出し（`page.getByRole`, `page.locator` 等）および `page.goto` の禁止（`e2e/pages/` の Page Object 経由を強制）
 - `.spec.ts` での `e2e/fixtures/test.ts` からの `{ test, expect }` インポート強制

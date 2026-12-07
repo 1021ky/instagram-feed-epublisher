@@ -31,7 +31,7 @@ pnpm verify
 | :----------- | :----------- | :------------------------------------------------------------------------------------------------------------ |
 | 1. 静的解析  | `pnpm lint`  | `pnpm lint:code`（Oxlint） / `pnpm lint:md`（markdownlint-cli2） / `pnpm lint:openapi`（Redocly CLI）         |
 | 2. 品質検証  | `pnpm check` | `pnpm format:check`（Oxfmt） / `pnpm typecheck`（`next typegen && tsc --noEmit`） / `pnpm check:mermaid`      |
-| 3. ビルド    | `pnpm build` | Next.js 本番ビルド（`webapp/.next`）                                                                          |
+| 3. ビルド    | `pnpm build` | Next.js 本番ビルド（`.next`）                                                                                 |
 | 4. 全テスト  | `pnpm test`  | `pnpm test:small`（Vitest Node） / `pnpm test:medium`（Vitest Browser） / `pnpm test:large`（Playwright E2E） |
 
 #### 実行チェックリスト
@@ -49,7 +49,7 @@ pnpm verify
 
 ### 2. UI・ユーザーフロー変更時の Playwright E2E テスト追加／更新判断
 
-UI やユーザー操作に関わる変更を行った場合は、以下の基準に従って Playwright E2E テスト（`webapp/e2e/`）の追加・更新要否を判断します。
+UI やユーザー操作に関わる変更を行った場合は、以下の基準に従って Playwright E2E テスト（`e2e/`）の追加・更新要否を判断します。
 
 #### E2E テストを追加・更新すべきケース（MUST）
 

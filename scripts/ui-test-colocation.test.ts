@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-/** `webapp/src` ディレクトリの絶対パス */
+/** `src` ディレクトリの絶対パス */
 const webappSrcDir = path.resolve(import.meta.dirname, "..", "src");
 
 /** 1:1 コロケーション検証の対象とする汎用 UI コンポーネント層ディレクトリ */

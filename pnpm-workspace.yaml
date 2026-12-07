@@ -1,9 +1,0 @@
-packages:
-  - webapp
-
-allowBuilds:
-  esbuild: true
-  puppeteer: true
-
-overrides:
-  better-sqlite3: "-"

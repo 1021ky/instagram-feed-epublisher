@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
 
 export const DEFAULT_OPENAPI_SPEC_PATH = path.resolve(
   __dirname,
-  "../../docs/openapi/instagram-graph-api.openapi.yaml",
+  "../docs/openapi/instagram-graph-api.openapi.yaml",
 );
 
 /**

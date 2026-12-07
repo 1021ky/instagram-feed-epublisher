@@ -9,19 +9,17 @@ RUN npm install -g pnpm@12.26.0
 FROM base AS deps
 WORKDIR /app
 
-# pnpm-workspace と lockfile、package.json をコピー
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-COPY webapp/package.json ./webapp/
+# lockfile と package.json をコピー
+COPY pnpm-lock.yaml package.json ./
 
 # 依存パッケージのインストール（キャッシュ活用）
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --allow-build=puppeteer
 
 # 3. Builder stage
 FROM base AS builder
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/webapp/node_modules ./webapp/node_modules
 COPY . .
 
 # ビルド時環境変数（Next.js クライアントバンドル・静的ページへのインライン埋め込み）
@@ -32,7 +30,7 @@ ENV NEXT_PUBLIC_CONTACT_FORM_URL=$NEXT_PUBLIC_CONTACT_FORM_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 
-RUN pnpm --filter instagram-feed-epublisher-webapp build
+RUN pnpm build
 
 # 4. Runner stage
 FROM node:24-bookworm-slim AS runner
@@ -48,17 +46,16 @@ RUN groupadd --system --gid 1001 nodejs && \
     useradd --system --uid 1001 -g nodejs nextjs
 
 # 静的アセットと standalone 成果物をコピー
-COPY --from=builder --chown=nextjs:nodejs /app/webapp/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/webapp/.next/static ./webapp/.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/webapp/public* ./webapp/public/
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/public* ./public/
 
 # EPUB 生成に必要なレイアウトテンプレートと html-to-epub テンプレートを確実に配置
 COPY --from=builder --chown=nextjs:nodejs /app/book_layout ./book_layout
-COPY --from=builder --chown=nextjs:nodejs /app/webapp/node_modules/@lesjoursfr/html-to-epub/templates ./webapp/node_modules/@lesjoursfr/html-to-epub/templates
-COPY --from=builder --chown=nextjs:nodejs /app/webapp/node_modules/@lesjoursfr/html-to-epub/templates ./node_modules/@lesjoursfr/html-to-epub/templates
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@lesjoursfr/html-to-epub/templates ./node_modules/@lesjoursfr/html-to-epub/templates
 
 USER nextjs
 
 EXPOSE 8080
 
-CMD ["node", "webapp/server.js"]
+CMD ["node", "server.js"]

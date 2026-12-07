@@ -1,6 +1,6 @@
 ---
 description: "ドキュメントおよびMermaid図面の更新ポリシー、コード内 TSDoc/JSDoc 規約、品質検証基準"
-applyTo: ["**/*.md", "docs/designdoc/**", "webapp/src/**", "webapp/app/**"]
+applyTo: ["**/*.md", "docs/designdoc/**", "src/**", "app/**"]
 ---
 
 # ドキュメント更新ポリシー（AIエージェント向け指示）
@@ -10,7 +10,7 @@ applyTo: ["**/*.md", "docs/designdoc/**", "webapp/src/**", "webapp/app/**"]
 ## 1. ドキュメントの役割分担
 
 - **`README.md` (ルート)**: プロジェクト全体の総合ポータル。環境変数、前提条件、起動方法、ディレクトリ構成の変更時は必ず更新する。
-- **`webapp/README.md`**: Web アプリケーション開発固有のコマンドや内部構成リファレンス。
+- **`README.md`**: Web アプリケーション開発固有のコマンドや内部構成リファレンス。
 - **`docs/designdoc/`**: システムの設計資産。
   - `designDoc.md`: 要件・設計・技術選定の経緯
   - `erDiagram.mmd`: データモデル・ER図
@@ -36,7 +36,7 @@ applyTo: ["**/*.md", "docs/designdoc/**", "webapp/src/**", "webapp/app/**"]
 - Markdown フォーマット: `pnpm format:check`（修正は `pnpm format`）
 - Mermaid 図面構文検証: `pnpm check:mermaid`
 
-## 4. コード内 TSDoc / JSDoc 規約（`webapp/src/**` / `webapp/app/**`）
+## 4. コード内 TSDoc / JSDoc 規約（`src/**` / `app/**`）
 
 実装コード（`*.ts` / `*.tsx`）を追加・変更する際は、以下を必ず守ること。
 

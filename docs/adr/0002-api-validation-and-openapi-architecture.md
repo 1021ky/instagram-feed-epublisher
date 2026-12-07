@@ -5,7 +5,7 @@
 
 ## 1. 背景 (Context)
 
-初期実装の `webapp/app/api/epub/route.ts` は、1 ファイル（約 230 行）の中に以下の責務が混在していました。
+初期実装の `app/api/epub/route.ts` は、1 ファイル（約 230 行）の中に以下の責務が混在していました。
 
 1. HTTP リクエストのパースおよび手書きの型ガード・バリデーション（`validatePayload` と多数のヘルパー関数）
 2. 認証セッションからのアクセストークン解決
@@ -15,7 +15,7 @@
 
 また、`POST /api/epub/demo` との間でもテーマ・並び順のフォールバック解決、一時ディレクトリ管理、バイナリレスポンス構築が重複していました。
 
-一方で本リポジトリには、すでに外部 Meta Graph API および内部 BFF（`/api/instagram/hashtags`）の結合・契約テスト基盤として `docs/openapi/instagram-graph-api.openapi.yaml`（OpenAPI 3.1.0）とローカルモックサーバー（`webapp/scripts/mock-instagram-server.mjs`）が整備されています。
+一方で本リポジトリには、すでに外部 Meta Graph API および内部 BFF（`/api/instagram/hashtags`）の結合・契約テスト基盤として `docs/openapi/instagram-graph-api.openapi.yaml`（OpenAPI 3.1.0）とローカルモックサーバー（`scripts/mock-instagram-server.mjs`）が整備されています。
 
 この状況を踏まえ、**「プロダクションコードの責務分離」「型チェックとランタイムバリデーションの簡潔な一元化」「Instagram API との結合・契約テストの維持・拡張」**をバランスよく実現するための設計方式を選定する必要がありました。
 
@@ -40,10 +40,10 @@
 
 ### 実装方針
 
-1. `webapp/src/lib/epub/epub-request.schema.ts` に Zod v4 入力スキーマ・正規化パーサー・UI 共有タイトル検証ヘルパーを集約する。
-2. `webapp/src/lib/epub/epub-generation-service.ts` と `webapp/src/lib/epub/http-response.ts` にビジネスオーケストレーション、一時ディレクトリ管理、HTTP エラーマッピング（`400` / `401` / `InstagramGraphApiError.recommendedHttpStatus` / `500`）を分離する。
-3. `webapp/app/api/epub/route.ts` および `webapp/app/api/epub/demo/route.ts` は薄い HTTP アダプターに限定する。
-4. `webapp/scripts/openapi/bff-document.ts` および `webapp/scripts/openapi/generate.mjs`（`@redocly/cli` 利用）により、`pnpm doc:apischema` で `docs/openapi/`（`bff-api.openapi.json` / `index.html`、`.gitignore` 対象）へ OpenAPI 3.1.0 仕様と静的 HTML を生成し、`pnpm lint:openapi`（`redocly lint`）を Document CI で自動検証する（BFF は内部専用 API であるため、本番サーバーに `/api/openapi.json` 等の仕様書配信エンドポイントは公開しない）。
+1. `src/lib/epub/epub-request.schema.ts` に Zod v4 入力スキーマ・正規化パーサー・UI 共有タイトル検証ヘルパーを集約する。
+2. `src/lib/epub/epub-generation-service.ts` と `src/lib/epub/http-response.ts` にビジネスオーケストレーション、一時ディレクトリ管理、HTTP エラーマッピング（`400` / `401` / `InstagramGraphApiError.recommendedHttpStatus` / `500`）を分離する。
+3. `app/api/epub/route.ts` および `app/api/epub/demo/route.ts` は薄い HTTP アダプターに限定する。
+4. `scripts/openapi/bff-document.ts` および `scripts/openapi/generate.mjs`（`@redocly/cli` 利用）により、`pnpm doc:apischema` で `docs/openapi/`（`bff-api.openapi.json` / `index.html`、`.gitignore` 対象）へ OpenAPI 3.1.0 仕様と静的 HTML を生成し、`pnpm lint:openapi`（`redocly lint`）を Document CI で自動検証する（BFF は内部専用 API であるため、本番サーバーに `/api/openapi.json` 等の仕様書配信エンドポイントは公開しない）。
 
 ## 4. 影響・トレードオフ (Consequences)
 

@@ -2,7 +2,7 @@
 
 ## Overview
 
-`webapp/` 配下の単体テスト・結合テスト（`*.test.ts`, `*.test.tsx`）を新規作成または更新する際の必須手順（Standard Operating Procedure）を定義します。テスト表記言語の統一（`describe` / `it` / `test` すべて日本語）、一時的なテスト番号表記の禁止、因子分析に基づく境界値網羅、およびテスト分離を担保します。
+単体テスト・結合テスト（`*.test.ts`, `*.test.tsx`）を新規作成または更新する際の必須手順（Standard Operating Procedure）を定義します。テスト表記言語の統一（`describe` / `it` / `test` すべて日本語）、一時的なテスト番号表記の禁止、因子分析に基づく境界値網羅、およびテスト分離を担保します。
 
 ## Steps
 
@@ -43,7 +43,7 @@
 - トップレベル `vi.mock(...)` と `afterEach(() => vi.restoreAllMocks())` を併用する場合は、`beforeEach` 内でモックのデフォルト戻り値を毎回明示的に設定し、2件目以降のテストで `undefined` になる順序依存を防ぐこと（MUST）。
 - `process.env` や `globalThis.fetch` を書き換えるテストでは、元の値を退避し `afterEach` で確実に復元すること（MUST）。
 - React コンポーネントは Small テスト（`*.test.tsx` / `renderToStaticMarkup`）と Medium テスト（`*.browser.test.tsx` / Vitest Browser Mode）を使い分け、BFF・認証を含む主要導線は Playwright E2E で検証すること（SHOULD）。
-- Route Handler 等の結合テストで OpenAPI 定義対象エンドポイントを扱う場合は、`webapp/scripts/openapi-contract.mjs` の `assertValidOpenApiSchema` でレスポンス契約もあわせて検証すること（SHOULD）。
+- Route Handler 等の結合テストで OpenAPI 定義対象エンドポイントを扱う場合は、`scripts/openapi-contract.mjs` の `assertValidOpenApiSchema` でレスポンス契約もあわせて検証すること（SHOULD）。
 
 ### 4. 品質ゲート実行とセルフレビュー
 
@@ -51,6 +51,6 @@
 
 **Constraints:**
 
-- テスト品質（`.only` / `.skip`、条件付き `expect`、重複タイトル、フック／`expect` 配置・構文、コメントアウト済みテスト、`for` ループ内テスト定義）、テスト表記（日本語タイトル必須・一時採番禁止）、`node:fs/promises` モック禁止、および未使用 `oxlint-disable` 残存は `pnpm lint`（設定正本: `webapp/.oxlintrc.json`）で機械検証される。
+- テスト品質（`.only` / `.skip`、条件付き `expect`、重複タイトル、フック／`expect` 配置・構文、コメントアウト済みテスト、`for` ループ内テスト定義）、テスト表記（日本語タイトル必須・一時採番禁止）、`node:fs/promises` モック禁止、および未使用 `oxlint-disable` 残存は `pnpm lint`（設定正本: `.oxlintrc.json`）で機械検証される。
 - `pnpm test`、`pnpm lint`、`pnpm format:check`、`pnpm typecheck`（完了前は `pnpm verify`）を実行し、エラー・新規警告 0 件で通過することを確認すること（MUST）。
 - セルフレビューでは機械検知できない観点（境界値の網羅、直列アサート・コピペ `it` の排除、内部モジュール非モック、1 テスト 1 責務、`RuleTester` ケース名やコメントの日本語統一・一時採番残存なし）を確認すること（MUST）。

@@ -4,7 +4,7 @@
  * 本ファイルの JSX はブラウザ DOM や EPUB XHTML ではなく、Satori + sharp により
  * ラスタライズされた静止 JPEG 画像（`cover.jpg`）として出力される。
  * 将来装飾用 `<img>` 等を追加した際に意味のない `alt` や `oxlint-disable` ノイズが生じるのを避けるため、
- * `webapp/.oxlintrc.json` では本ファイルのみ `jsx-a11y` 静的検査の対象外としている。
+ * `.oxlintrc.json` では本ファイルのみ `jsx-a11y` 静的検査の対象外としている。
  */
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -40,7 +40,7 @@ let fontCache: LoadedFonts | null = null;
  */
 export function resolveFontPath(fontFileName: string): string {
   const candidates = [
-    path.resolve(process.cwd(), "webapp", "public", "fonts", fontFileName),
+    path.resolve(process.cwd(), "public", "fonts", fontFileName),
     path.resolve(process.cwd(), "public", "fonts", fontFileName),
   ];
   for (const candidate of candidates) {

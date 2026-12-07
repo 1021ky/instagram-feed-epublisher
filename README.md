@@ -7,7 +7,7 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 
 ## 1. このリポジトリで管理しているもの
 
-- **Web アプリケーション本体 (`webapp/`)**: Next.js (App Router) によるフロントエンド、Better Auth を用いた Instagram SSO、フィード取得・EPUB 生成 API Route。
+- **Web アプリケーション本体 (`app/`・`src/`)**: Next.js (App Router) によるフロントエンド、Better Auth を用いた Instagram SSO、フィード取得・EPUB 生成 API Route。
 - **EPUB レイアウトスタイル (`book_layout/`)**: 電子書籍の共通スタイルシート（CSS）。
 - **設計・運用ドキュメント (`docs/`)**: 要件定義、アーキテクチャ、データフロー、ER図・フローチャート等の設計資産（`docs/designdoc/`）およびドキュメント更新ポリシー。
 - **プロジェクト共通スクリプト (`scripts/`)**: Mermaid 図面検証等のリポジトリ共通スクリプト。
@@ -23,6 +23,7 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 ├── .github/              # GitHub Actions CI ワークフロー、エージェント向け指示定義
 ├── .husky/               # Git フック（pre-commit: lint-staged / pre-push: pnpm verify）
 ├── AGENTS.md             # AIエージェント向け共通ガイドライン・完了前検証ゲート参照
+├── app/                  # Next.js App Router のページ・API Route Handler
 ├── book_layout/          # EPUB 生成時の CSS レイアウトスタイル
 ├── docs/                 # 設計資産・ドキュメント更新ポリシー
 │   ├── adr/              # アーキテクチャ決定記録 (ADR)
@@ -38,12 +39,17 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 │   │   ├── bff-api.openapi.json # BFF API OpenAPI 3.1.0 仕様書（自動生成 / Git 管理外）
 │   │   └── index.html           # BFF API 静的 HTML ドキュメント（自動生成 / Git 管理外）
 │   └── documentation-policy.md # ドキュメント更新ポリシー
-├── scripts/              # リポジトリ共通チェックスクリプト
-└── webapp/               # Next.js Web アプリケーション本体（※詳細は webapp/README.md 参照）
+├── public/               # Next.js 静的アセット・フォント
+├── scripts/              # 開発・OpenAPI・静的検査スクリプト
+├── src/                  # UI コンポーネント、機能、ドメインライブラリ
+├── e2e/                  # Playwright E2E テスト
+├── package.json          # アプリ依存関係・開発コマンド
+├── pnpm-lock.yaml        # 依存 lockfile
+├── next.config.mjs       # Next.js 設定
+└── tsconfig.json         # TypeScript 設定
 ```
 
-> [!TIP]
-> `webapp/` 配下の詳細なディレクトリ構成やコンポーネント配置については、[webapp/README.md](webapp/README.md) を参照してください。
+`app/` と `src/` をルート直下に置く単一 Next.js アプリ構成です。依存関係のインストールと開発コマンドはすべてリポジトリルートで実行します。
 
 ---
 
@@ -97,8 +103,7 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 ### ステップ 1: 依存関係のインストール
 
 ```bash
-cd webapp
-pnpm install
+pnpm install --allow-build=puppeteer
 ```
 
 ### ステップ 2: ローカル HTTPS 証明書の作成 (mkcert)
@@ -112,8 +117,7 @@ brew install mkcert
 # ローカル認証局のインストール（初回のみ）
 mkcert -install
 
-# webapp/certs に 127.0.0.1 と localhost 用証明書を生成
-cd webapp
+# certs に 127.0.0.1 と localhost 用証明書を生成
 mkdir -p certs
 mkcert -cert-file certs/localhost.pem -key-file certs/localhost-key.pem 127.0.0.1 localhost
 ```
@@ -131,9 +135,9 @@ mkcert -cert-file certs/localhost.pem -key-file certs/localhost-key.pem 127.0.0.
    - Meta Developers の左メニュー「アプリの役割」➔「役割」➔「Instagramテスター」に、ログインに使用する Instagram アカウントを追加します。
    - Instagram 側（Web またはアプリの 設定 ➔「ウェブサイトのアクセス許可」➔「アプリとウェブサイト」➔「テスターへの招待」）で招待を承認します。
 
-### ステップ 4: 環境変数の設定 (`webapp/.env.local`)
+### ステップ 4: 環境変数の設定 (`.env.local`)
 
-`webapp/.env.local` ファイルを作成し、以下の値を設定します：
+`.env.local` ファイルを作成し、以下の値を設定します：
 
 ```env
 # Meta Developers（Instagram API 設定）のクレデンシャル
@@ -154,15 +158,15 @@ BETTER_AUTH_URL=https://127.0.0.1:3000
 
 #### 各環境変数の取得元・注意点
 
-| 環境変数名                     | 取得元 / 設定方法                                                                                | 説明・注意点                                                                                                                                                                                                                 |
-| :----------------------------- | :----------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INSTAGRAM_CLIENT_ID`          | [Meta for Developers](https://developers.facebook.com/apps/) ➔ アプリ ➔「Instagram」➔「API設定」 | **Instagram アプリ ID**（数値）。<br>⚠️ 親の Meta (Facebook) アプリID（「ベーシック」に表示されるID）を設定すると `Invalid platform app` エラーになります。必ず **Instagram API 設定側** の ID を指定してください。          |
-| `INSTAGRAM_CLIENT_SECRET`      | 同上（「Instagram」➔「API設定」）                                                                | **Instagram アプリシークレット**。「表示」を押してコピーします。                                                                                                                                                             |
-| `BETTER_AUTH_SECRET`           | ローカルで生成                                                                                   | ターミナルで `openssl rand -base64 32` を実行して得られた文字列を設定します。                                                                                                                                                |
-| `BETTER_AUTH_URL`              | 固定値                                                                                           | ローカル開発時は `https://127.0.0.1:3000` を設定します。                                                                                                                                                                     |
-| `NEXT_PUBLIC_CONTACT_FORM_URL` | Googleフォーム等のURL（任意）                                                                    | 法的・ポリシーページに表示するお問い合わせフォームのURL。未設定時はリポジトリの GitHub Issues がフォールバックされます（本番環境では GitHub Actions の Repository Variables に設定することでビルド時に埋め込まれます）。     |
-| `LOG_LEVEL`                    | `trace` / `debug` / `info` / `warning` / `error` / `fatal` / `silent`（任意）                    | サーバー側ロガー（`webapp/src/lib/logger.ts`）の最小出力レベル。未設定時は `info`（テスト時は `silent`）。本番環境では Cloud Logging 互換の 1 行 JSON を stdout 出力し、`silent` 指定時は stdout・ファイル出力を抑止します。 |
-| `NEXT_PUBLIC_LOG_LEVEL`        | `debug` / `info` / `warn` / `error` / `silent`（任意）                                           | ブラウザ側ロガー（`webapp/src/lib/client/logger.ts`）の最小出力レベル。未設定時は本番 `warn`・開発 `debug`・テスト `silent`。Playwright E2E 実行時は自動で `silent` が注入されます。                                         |
+| 環境変数名                     | 取得元 / 設定方法                                                                                | 説明・注意点                                                                                                                                                                                                             |
+| :----------------------------- | :----------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INSTAGRAM_CLIENT_ID`          | [Meta for Developers](https://developers.facebook.com/apps/) ➔ アプリ ➔「Instagram」➔「API設定」 | **Instagram アプリ ID**（数値）。<br>⚠️ 親の Meta (Facebook) アプリID（「ベーシック」に表示されるID）を設定すると `Invalid platform app` エラーになります。必ず **Instagram API 設定側** の ID を指定してください。      |
+| `INSTAGRAM_CLIENT_SECRET`      | 同上（「Instagram」➔「API設定」）                                                                | **Instagram アプリシークレット**。「表示」を押してコピーします。                                                                                                                                                         |
+| `BETTER_AUTH_SECRET`           | ローカルで生成                                                                                   | ターミナルで `openssl rand -base64 32` を実行して得られた文字列を設定します。                                                                                                                                            |
+| `BETTER_AUTH_URL`              | 固定値                                                                                           | ローカル開発時は `https://127.0.0.1:3000` を設定します。                                                                                                                                                                 |
+| `NEXT_PUBLIC_CONTACT_FORM_URL` | Googleフォーム等のURL（任意）                                                                    | 法的・ポリシーページに表示するお問い合わせフォームのURL。未設定時はリポジトリの GitHub Issues がフォールバックされます（本番環境では GitHub Actions の Repository Variables に設定することでビルド時に埋め込まれます）。 |
+| `LOG_LEVEL`                    | `trace` / `debug` / `info` / `warning` / `error` / `fatal` / `silent`（任意）                    | サーバー側ロガー（`src/lib/logger.ts`）の最小出力レベル。未設定時は `info`（テスト時は `silent`）。本番環境では Cloud Logging 互換の 1 行 JSON を stdout 出力し、`silent` 指定時は stdout・ファイル出力を抑止します。    |
+| `NEXT_PUBLIC_LOG_LEVEL`        | `debug` / `info` / `warn` / `error` / `silent`（任意）                                           | ブラウザ側ロガー（`src/lib/client/logger.ts`）の最小出力レベル。未設定時は本番 `warn`・開発 `debug`・テスト `silent`。Playwright E2E 実行時は自動で `silent` が注入されます。                                            |
 
 ### ステップ 5: 開発サーバーの起動
 
@@ -228,7 +232,7 @@ pnpm verify
 pnpm lint
 
 # 個別 Lint 実行
-pnpm lint:code    # webapp のコード静的解析 (oxlint)
+pnpm lint:code    # アプリケーションコードの静的解析 (oxlint)
 pnpm lint:md      # Markdown の Lint 実行 (markdownlint-cli2)
 pnpm lint:md:fix  # Markdown の Lint 自動修正
 pnpm lint:openapi # OpenAPI 3.1 仕様書の妥当性検証 (redocly lint)

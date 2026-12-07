@@ -17,11 +17,11 @@
   },
   "settings": {
     "next": {
-      "rootDir": [".", "./webapp"]
+      "rootDir": ["."]
     },
     "import/resolver": {
       "typescript": {
-        "project": ["./tsconfig.json", "./webapp/tsconfig.json"]
+        "project": ["./tsconfig.json"]
       }
     },
     "boundaries/legacy-templates": false,
@@ -31,70 +31,70 @@
     "boundaries/elements": [
       {
         "type": "api-route",
-        "pattern": ["app/api", "webapp/app/api"],
+        "pattern": ["app/api"],
         "partialMatch": false
       },
       {
         "type": "app-page",
-        "pattern": ["app", "webapp/app"],
+        "pattern": ["app"],
         "partialMatch": false
       },
       {
         "type": "atom",
-        "pattern": ["src/components/atoms", "webapp/src/components/atoms"],
+        "pattern": ["src/components/atoms"],
         "partialMatch": false
       },
       {
         "type": "molecule",
-        "pattern": ["src/components/molecules", "webapp/src/components/molecules"],
+        "pattern": ["src/components/molecules"],
         "partialMatch": false
       },
       {
         "type": "organism",
-        "pattern": ["src/components/organisms", "webapp/src/components/organisms"],
+        "pattern": ["src/components/organisms"],
         "partialMatch": false
       },
       {
         "type": "feature",
-        "pattern": ["src/features/*", "webapp/src/features/*"],
+        "pattern": ["src/features/*"],
         "capture": ["feature"],
         "partialMatch": false
       },
       {
         "type": "lib-client",
-        "pattern": ["src/lib/client", "webapp/src/lib/client"],
+        "pattern": ["src/lib/client"],
         "partialMatch": false
       },
       {
         "type": "lib-internal",
-        "pattern": ["src/lib/internal", "webapp/src/lib/internal"],
+        "pattern": ["src/lib/internal"],
         "partialMatch": false
       },
       {
         "type": "lib-domain-internal",
-        "pattern": ["src/lib/*/internal", "webapp/src/lib/*/internal"],
+        "pattern": ["src/lib/*/internal"],
         "capture": ["domain"],
         "partialMatch": false
       },
       {
         "type": "lib-domain",
-        "pattern": ["src/lib/*", "webapp/src/lib/*"],
+        "pattern": ["src/lib/*"],
         "capture": ["domain"],
         "partialMatch": false
       },
       {
         "type": "lib-root",
-        "pattern": ["src/lib", "webapp/src/lib"],
+        "pattern": ["src/lib"],
         "partialMatch": false
       },
       {
         "type": "types",
-        "pattern": ["src/types", "webapp/src/types"],
+        "pattern": ["src/types"],
         "partialMatch": false
       },
       {
         "type": "fixtures",
-        "pattern": ["src/__fixtures__", "webapp/src/__fixtures__"],
+        "pattern": ["src/__fixtures__"],
         "partialMatch": false
       }
     ],
@@ -109,8 +109,8 @@
         "pattern": [
           "src/features/*/model/**/use[A-Z]*.ts",
           "src/features/*/model/**/use[A-Z]*.tsx",
-          "webapp/src/features/*/model/**/use[A-Z]*.ts",
-          "webapp/src/features/*/model/**/use[A-Z]*.tsx"
+          "src/features/*/model/**/use[A-Z]*.ts",
+          "src/features/*/model/**/use[A-Z]*.tsx"
         ],
         "exclusive": true
       },
@@ -119,8 +119,8 @@
         "pattern": [
           "src/features/*/model/**/*.ts",
           "src/features/*/model/**/*.tsx",
-          "webapp/src/features/*/model/**/*.ts",
-          "webapp/src/features/*/model/**/*.tsx"
+          "src/features/*/model/**/*.ts",
+          "src/features/*/model/**/*.tsx"
         ]
       }
     ]

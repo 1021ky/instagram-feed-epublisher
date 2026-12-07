@@ -20,19 +20,12 @@ export const EPUB_TOC_TITLE = "目次";
 
 /**
  * html-to-epub のテンプレートディレクトリを解決します。
- * 実行ディレクトリ（リポジトリルート・webapp・standalone 配下）ごとの候補を順に探索し、
+ * 実行ディレクトリ（リポジトリルート・standalone 配下）ごとの候補を順に探索し、
  * 見つからない場合は先頭の候補を返します。
  */
 function getTemplatesDir(): string {
   const candidates = [
-    path.resolve(
-      process.cwd(),
-      "webapp",
-      "node_modules",
-      "@lesjoursfr",
-      "html-to-epub",
-      "templates",
-    ),
+    path.resolve(process.cwd(), "node_modules", "@lesjoursfr", "html-to-epub", "templates"),
     path.resolve(process.cwd(), "node_modules", "@lesjoursfr", "html-to-epub", "templates"),
     path.resolve(process.cwd(), "templates"),
   ];

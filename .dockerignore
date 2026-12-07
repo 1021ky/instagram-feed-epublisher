@@ -3,12 +3,9 @@
 .vscode
 .husky
 node_modules
-webapp/node_modules
 .next
 .next-e2e
-webapp/.next
-webapp/.next-e2e
-webapp/certs
+certs
 .env*
 !*.env.example
 *.log

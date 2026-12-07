@@ -10,13 +10,13 @@ description: >-
 
 ## Overview
 
-This Standard Operating Procedure (SOP) defines the mandatory self-review checklist and verification steps that an AI agent MUST execute after writing or modifying any files under `webapp/e2e/`.
+This Standard Operating Procedure (SOP) defines the mandatory self-review checklist and verification steps that an AI agent MUST execute after writing or modifying any files under `e2e/`.
 
 It combines mechanical static code analysis (`oxlint`) with architectural and semantic review criteria that static linters cannot judge alone (such as Page Object responsibility boundaries, semantic locator quality, and test isolation).
 
 ## Parameters
 
-- **modified_files** (required): List of created or modified files under `webapp/e2e/`.
+- **modified_files** (required): List of created or modified files under `e2e/`.
 - **requirements_mapping** (required): Mapping between planned E2E user scenarios and the implemented `test(...)` blocks.
 
 ## Steps
@@ -27,25 +27,25 @@ Verify that all mechanical Playwright Best Practice and POM rules pass with zero
 
 **Constraints:**
 
-- You MUST run `pnpm lint` (`oxlint .`) and verify 0 errors and 0 warnings across `webapp/e2e/**/*.ts`.
-- You MUST run `pnpm --filter instagram-feed-epublisher-webapp exec tsc --noEmit` and verify 0 type errors.
-- You MUST run `pnpm test` (`vitest`) to ensure the linter rule unit tests (`webapp/scripts/oxlint-plugin-playwright.test.ts`) and application unit/integration tests pass.
+- You MUST run `pnpm lint` (`oxlint .`) and verify 0 errors and 0 warnings across `e2e/**/*.ts`.
+- You MUST run `pnpm exec tsc --noEmit` and verify 0 type errors.
+- You MUST run `pnpm test` (`vitest`) to ensure the linter rule unit tests (`scripts/oxlint-plugin-playwright.test.ts`) and application unit/integration tests pass.
 - If any error is reported, you MUST fix the root cause in the Page Object or spec file rather than disabling lint rules with `oxlint-disable` or `eslint-disable` comments.
 
 ### 2. Audit Page Object Model (POM) Responsibility Boundaries
 
-Inspect every modified file in `webapp/e2e/pages/` and `webapp/e2e/*.spec.ts` to verify architectural cleanliness.
+Inspect every modified file in `e2e/pages/` and `e2e/*.spec.ts` to verify architectural cleanliness.
 
 **Constraints:**
 
 - You MUST verify that `.spec.ts` files express _what_ user scenario is being tested in domain language (e.g., `await feedFilterPage.selectHashtagChip("京都")`), not _how_ the DOM is queried.
 - You MUST verify that all `test.describe(...)` and `test(...)` titles in `.spec.ts` are written in **Japanese** without English-only titles or temporary test ID prefixes (`TC-*`, `E2E-*`, etc.).
-- You MUST verify that Page Object classes in `webapp/e2e/pages/` contain NO business assertions (`expect(...)`) and remain reusable across both positive and negative test cases.
-- You MUST verify that every Page Object class is registered in `webapp/e2e/fixtures/test.ts` and injected via Playwright fixtures rather than instantiated with `new` inside `.spec.ts`.
+- You MUST verify that Page Object classes in `e2e/pages/` contain NO business assertions (`expect(...)`) and remain reusable across both positive and negative test cases.
+- You MUST verify that every Page Object class is registered in `e2e/fixtures/test.ts` and injected via Playwright fixtures rather than instantiated with `new` inside `.spec.ts`.
 
 ### 3. Audit Locator Resilience and Accessibility Alignment
 
-Inspect every locator definition inside `webapp/e2e/pages/*Page.ts`.
+Inspect every locator definition inside `e2e/pages/*Page.ts`.
 
 **Constraints:**
 

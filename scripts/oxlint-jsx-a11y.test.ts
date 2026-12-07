@@ -1,5 +1,5 @@
 /**
- * @file `webapp/.oxlintrc.json` の `jsx-a11y` 静的検査ルールおよび例外設定（テストファイル・Satori 表紙レンダラー）の実 CLI スモークテスト。
+ * @file `.oxlintrc.json` の `jsx-a11y` 静的検査ルールおよび例外設定（テストファイル・Satori 表紙レンダラー）の実 CLI スモークテスト。
  */
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -13,10 +13,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-/** `webapp/` ディレクトリの絶対パス */
+/** `リポジトリルート` ディレクトリの絶対パス */
 const webappDir = path.resolve(import.meta.dirname, "..");
 /** リポジトリルートの絶対パス */
-const repoRootDir = path.resolve(webappDir, "..");
+const repoRootDir = webappDir;
 /** 実 CLI スモークテストで使用する `oxlint` 実行バイナリパス */
 const oxlintBinPath = path.join(
   webappDir,
@@ -55,7 +55,7 @@ interface OxlintPrintedConfig {
 /** 実 CLI スモークテストで生成する一時ファイル定義 */
 interface SmokeFixture {
   label: string;
-  /** `webapp/` からの相対 POSIX パス */
+  /** `リポジトリルート` からの相対 POSIX パス */
   relativePath: string;
   content: string;
   /** 期待されるエラー診断コード（空配列の場合はエラー 0 件を期待） */
@@ -125,7 +125,7 @@ async function loadPrintedOxlintConfig(
   return JSON.parse(result.stdout) as OxlintPrintedConfig;
 }
 
-describe("実 Oxlint CLI による jsx-a11y ルールのスモーク検証 (webapp/.oxlintrc.json)", () => {
+describe("実 Oxlint CLI による jsx-a11y ルールのスモーク検証 (.oxlintrc.json)", () => {
   /** 一時ファイル衝突を避けるためのテスト実行単位の一意トークン */
   const runId = randomUUID().slice(0, 8);
 
@@ -306,12 +306,12 @@ describe("実 Oxlint CLI による jsx-a11y ルールのスモーク検証 (weba
         ...allFixtures.map((fixture) => fixture.relativePath),
         trackedCoverRendererPath,
       ];
-      const repoRootTargetArgs = targetRelativePaths.map((relPath) => `webapp/${relPath}`);
+      const repoRootTargetArgs = targetRelativePaths.map((relPath) => `${relPath}`);
 
       diagnosticsFromWebapp = await runOxlintCli(webappDir, [], targetRelativePaths);
       diagnosticsFromRepoRoot = await runOxlintCli(
         repoRootDir,
-        ["-c", "webapp/.oxlintrc.json"],
+        ["-c", ".oxlintrc.json"],
         repoRootTargetArgs,
       );
     } finally {
@@ -320,7 +320,7 @@ describe("実 Oxlint CLI による jsx-a11y ルールのスモーク検証 (weba
   }, 30_000);
 
   it.each(violationFixtures)(
-    "違反コード「$label」を webapp/ 実行とリポジトリルート実行の双方でエラー検出すること",
+    "違反コード「$label」を  実行とリポジトリルート実行の双方でエラー検出すること",
     ({ relativePath, expectedErrorCodes }) => {
       const webappCodes = (diagnosticsFromWebapp.get(relativePath) ?? []).map((d) => d.code);
       const repoRootCodes = (diagnosticsFromRepoRoot.get(relativePath) ?? []).map((d) => d.code);
@@ -333,7 +333,7 @@ describe("実 Oxlint CLI による jsx-a11y ルールのスモーク検証 (weba
   );
 
   it.each(allowedFixtures)(
-    "許容コード「$label」が webapp/ 実行とリポジトリルート実行の双方でエラー 0 件で通過すること",
+    "許容コード「$label」が  実行とリポジトリルート実行の双方でエラー 0 件で通過すること",
     ({ relativePath }) => {
       expect(diagnosticsFromWebapp.get(relativePath) ?? []).toEqual([]);
       expect(diagnosticsFromRepoRoot.get(relativePath) ?? []).toEqual([]);
@@ -347,10 +347,10 @@ describe("実 Oxlint CLI による jsx-a11y ルールのスモーク検証 (weba
 });
 
 describe("Satori 表紙レンダラー (cover-renderer.tsx) の jsx-a11y 例外設定検証", () => {
-  it("JSONC コメント付き webapp/.oxlintrc.json の jsx-a11y オーバーライドが template-renderer を対象にし cover-renderer.tsx のみ除外すること", async () => {
+  it("JSONC コメント付き .oxlintrc.json の jsx-a11y オーバーライドが template-renderer を対象にし cover-renderer.tsx のみ除外すること", async () => {
     const [webappConfig, repoRootConfig] = await Promise.all([
       loadPrintedOxlintConfig(webappDir, []),
-      loadPrintedOxlintConfig(repoRootDir, ["-c", "webapp/.oxlintrc.json"]),
+      loadPrintedOxlintConfig(repoRootDir, ["-c", ".oxlintrc.json"]),
     ]);
 
     const webappOverride = webappConfig.overrides?.find(
@@ -397,9 +397,9 @@ describe("Satori 表紙レンダラー (cover-renderer.tsx) の jsx-a11y 例外�
       const [isolatedWebappDiags, isolatedRootDiags] = await Promise.all([
         runOxlintCli(tempWebappDir, [], [coverRelPath, templateRelPath], tempWebappDir),
         runOxlintCli(
-          tempWorkspace,
-          ["-c", "webapp/.oxlintrc.json"],
-          [`webapp/${coverRelPath}`, `webapp/${templateRelPath}`],
+          tempWebappDir,
+          ["-c", ".oxlintrc.json"],
+          [coverRelPath, templateRelPath],
           tempWebappDir,
         ),
       ]);
