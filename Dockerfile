@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # 1. Base stage
-FROM node:24-bookworm-slim AS base
+FROM node:26-bookworm-slim AS base
 WORKDIR /app
 RUN npm install -g pnpm@12.26.0
 
@@ -33,7 +33,7 @@ ENV NODE_ENV=production
 RUN pnpm build
 
 # 4. Runner stage
-FROM node:24-bookworm-slim AS runner
+FROM node:26-bookworm-slim AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
