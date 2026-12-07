@@ -212,7 +212,7 @@ docker compose up
 
 #### Pre-push（`.husky/pre-push`）
 
-`git push` の直前に `pnpm verify`（全 Lint・フォーマット・型チェック・Mermaid 検証・本番ビルド・Small/Medium/Large 全テスト・Docker ビルド）が自動実行されます。検証に失敗した場合はプッシュがブロックされます。
+`git push` の直前に `pnpm verify`（ビルドキャッシュ削除 `clean`・全 Lint・フォーマット・型チェック・Mermaid 検証・本番ビルド・Small/Medium/Large 全テスト・Docker ビルド）が自動実行されます。検証に失敗した場合はプッシュがブロックされます。
 
 ### 主な開発コマンド
 
@@ -231,8 +231,11 @@ pnpm build
 # 本番 Dockerfile のビルド検証
 pnpm docker:build
 
-# 完了前フル検証ゲート（lint -> check -> build -> test -> docker:build の全件実行）
+# 完了前フル検証ゲート（clean -> verify:no_clean の全件実行）
 pnpm verify
+
+# キャッシュ削除なしのフル検証（lint -> check -> build -> test -> docker:build）
+pnpm verify:no_clean
 
 # 全種別の Lint 実行（lint:code && lint:md && lint:openapi）
 pnpm lint

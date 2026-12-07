@@ -8,8 +8,9 @@
 
 ### 1. `pnpm verify` の実行チェックリスト
 
-リポジトリルートで `pnpm verify`（`pnpm lint && pnpm check && pnpm build && pnpm test && pnpm docker:build`）を実行し、以下をすべて満たすこと（MUST）。
+リポジトリルートで `pnpm verify`（`pnpm clean && pnpm verify:no_clean`、内訳: `pnpm clean && pnpm lint && pnpm check && pnpm build && pnpm test && pnpm docker:build`）を実行し、以下をすべて満たすこと（MUST）。`pnpm dev` 起動中に `.next` を残して途中確認したい場合は `pnpm verify:no_clean` を利用できるが、完了前は必ず `pnpm verify` を実行する。
 
+- `pnpm clean` により `.next` / `.next-e2e` の既存キャッシュが削除された状態からクリーン検証されること。
 - `pnpm lint`（`lint:code` / `lint:md` / `lint:openapi`）がエラー 0 件であり、変更対象ファイルにおいて新規の lint 警告が 0 件であること（`lint:md` / `lint:openapi` は警告・エラー 0 件）。
 - `pnpm check`（`format:check` / `typecheck` / `check:mermaid`）がエラー 0 件であること。
 - `pnpm build` がエラー 0 件で完了すること。
