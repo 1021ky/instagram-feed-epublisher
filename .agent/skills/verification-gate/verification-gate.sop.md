@@ -8,12 +8,13 @@
 
 ### 1. `pnpm verify` の実行チェックリスト
 
-リポジトリルートで `pnpm verify`（`pnpm lint && pnpm check && pnpm build && pnpm test`）を実行し、以下をすべて満たすこと（MUST）。
+リポジトリルートで `pnpm verify`（`pnpm lint && pnpm check && pnpm build && pnpm test && pnpm docker:build`）を実行し、以下をすべて満たすこと（MUST）。
 
 - `pnpm lint`（`lint:code` / `lint:md` / `lint:openapi`）がエラー 0 件であり、変更対象ファイルにおいて新規の lint 警告が 0 件であること（`lint:md` / `lint:openapi` は警告・エラー 0 件）。
 - `pnpm check`（`format:check` / `typecheck` / `check:mermaid`）がエラー 0 件であること。
 - `pnpm build` がエラー 0 件で完了すること。
 - `pnpm test`（`test:small` / `test:medium` / `test:large` Playwright E2E）が全件パスし、実ブラウザ上でランタイムエラーや `stale` キャッシュ問題がないこと。
+- `pnpm docker:build`（本番 `Dockerfile` ビルド検証）がエラー 0 件で完了すること。
 - ルール無効化コメントや `test.skip` / `test.only` で検証を回避していないこと。
 - 実行後の `git status` に意図しない差分や未追跡ファイルが残っていないこと。
 

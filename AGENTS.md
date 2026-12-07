@@ -7,7 +7,7 @@
 コード・UI・API・設定・ドキュメントを変更した際は、完了報告の前に必ず **[完了前検証ゲート SOP (`.agent/skills/verification-gate/SKILL.md`)](.agent/skills/verification-gate/SKILL.md)** に従い、以下を実施してください。
 
 1. リポジトリルートで `pnpm verify` を実行し、全ステップをエラー 0 件で通過させ、変更対象ファイルにおいて新規の lint 警告が 0 件であること（`lint:md` / `lint:openapi` は警告・エラー 0 件）を確認すること。
-   - 内訳: `pnpm lint`（`lint:code` + `lint:md` + `lint:openapi`） → `pnpm check`（`format:check` + `typecheck` + `check:mermaid`） → `pnpm build` → `pnpm test`（`test:small` + `test:medium` + `test:large` Playwright E2E）
+   - 内訳: `pnpm lint`（`lint:code` + `lint:md` + `lint:openapi`） → `pnpm check`（`format:check` + `typecheck` + `check:mermaid`） → `pnpm build` → `pnpm test`（`test:small` + `test:medium` + `test:large` Playwright E2E） → `pnpm docker:build`（本番 `Dockerfile` ビルド検証）
    - Playwright E2E は `NEXT_DIST_DIR=".next-e2e"` で起動するため、`pnpm dev`（`.next`）を起動したままでもロック競合やキャッシュ汚染なしで実行できます。
    - `.husky/pre-push` により、`git push` 前にも `pnpm verify` が自動強制されます。
 2. UI やユーザーフローを変更した場合は、同 SOP の判断基準に従い Playwright E2E テストの追加・更新要否を判定し、必要な場合は E2E テストを更新した上で再度 `pnpm verify` を通過させること。

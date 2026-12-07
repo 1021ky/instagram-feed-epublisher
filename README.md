@@ -45,6 +45,7 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 ├── e2e/                  # Playwright E2E テスト
 ├── package.json          # アプリ依存関係・開発コマンド
 ├── pnpm-lock.yaml        # 依存 lockfile
+├── pnpm-workspace.yaml   # pnpm ビルドスクリプト許可設定
 ├── next.config.mjs       # Next.js 設定
 └── tsconfig.json         # TypeScript 設定
 ```
@@ -103,8 +104,10 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 ### ステップ 1: 依存関係のインストール
 
 ```bash
-pnpm install --allow-build=puppeteer
+pnpm install
 ```
+
+（`pnpm-workspace.yaml` の `allowBuilds` により `puppeteer` のビルドスクリプトが自動許可されます。）
 
 ### ステップ 2: ローカル HTTPS 証明書の作成 (mkcert)
 
@@ -209,7 +212,7 @@ docker compose up
 
 #### Pre-push（`.husky/pre-push`）
 
-`git push` の直前に `pnpm verify`（全 Lint・フォーマット・型チェック・Mermaid 検証・本番ビルド・Small/Medium/Large 全テスト）が自動実行されます。検証に失敗した場合はプッシュがブロックされます。
+`git push` の直前に `pnpm verify`（全 Lint・フォーマット・型チェック・Mermaid 検証・本番ビルド・Small/Medium/Large 全テスト・Docker ビルド）が自動実行されます。検証に失敗した場合はプッシュがブロックされます。
 
 ### 主な開発コマンド
 
@@ -225,7 +228,10 @@ pnpm clean
 # 本番用ビルド（クリーンビルドは pnpm build:clean）
 pnpm build
 
-# 完了前フル検証ゲート（lint -> check -> build -> test の全件実行）
+# 本番 Dockerfile のビルド検証
+pnpm docker:build
+
+# 完了前フル検証ゲート（lint -> check -> build -> test -> docker:build の全件実行）
 pnpm verify
 
 # 全種別の Lint 実行（lint:code && lint:md && lint:openapi）

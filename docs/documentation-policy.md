@@ -85,7 +85,7 @@ pnpm format:check
 # Mermaid 図面の変換チェック（ブラウザ未検出時は日本語で導入・PUPPETEER_EXECUTABLE_PATH を案内）
 pnpm check:mermaid
 
-# 完了前フル検証ゲート（lint -> check -> build -> test）
+# 完了前フル検証ゲート（lint -> check -> build -> test -> docker:build）
 pnpm verify
 ```
 

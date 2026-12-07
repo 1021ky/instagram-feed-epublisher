@@ -6,10 +6,10 @@ RUN apk add --no-cache libc6-compat
 RUN npm install -g pnpm@12.26.0
 
 # 依存関係定義ファイルのコピー
-COPY pnpm-lock.yaml package.json ./
+COPY pnpm-lock.yaml package.json pnpm-workspace.yaml ./
 
 # 依存パッケージのインストール
-RUN pnpm install --allow-build=puppeteer
+RUN pnpm install
 
 ENV NODE_ENV=development
 ENV WATCHPACK_POLLING=true
