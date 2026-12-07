@@ -86,8 +86,8 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 
 ### 開発ツール・ランタイム
 
-- **Node.js**: `>= 24.12.0`（リポジトリ直下の `.node-version` 準拠）
-- **パッケージマネージャー**: `pnpm` (`10.x`)
+- **Node.js**: リポジトリ直下の [`.node-version`](.node-version) 準拠（`package.json` の `engines.node` 参照）
+- **パッケージマネージャー**: `pnpm`（`package.json` の `packageManager` 準拠）
 - **[mkcert](https://github.com/FiloSottile/mkcert)**: ローカル開発環境で HTTPS を有効化するために必要（Instagram OAuth は HTTPS が必須）
 
 ### 外部アカウント・権限
@@ -184,7 +184,7 @@ pnpm dev
 
 #### パターン B: Docker Compose で起動（推奨）
 
-コンテナ内で隔離された Node.js 24 環境で起動します。ホスト側のソースコード変更が即座にホットリロードされます。
+コンテナ内で隔離された Node.js 環境（`Dockerfile.dev` 準拠）で起動します。ホスト側のソースコード変更が即座にホットリロードされます。
 
 ```bash
 # プロジェクトルートから実行

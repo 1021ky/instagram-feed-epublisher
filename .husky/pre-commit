@@ -1,2 +1,5 @@
 #!/usr/bin/env sh
-corepack pnpm exec lint-staged
+if command -v corepack >/dev/null 2>&1; then
+  exec corepack pnpm exec lint-staged
+fi
+exec pnpm exec lint-staged
