@@ -9,11 +9,11 @@ RUN npm install -g pnpm@12.26.0
 FROM base AS deps
 WORKDIR /app
 
-# lockfile と package.json をコピー
-COPY pnpm-lock.yaml package.json ./
+# lockfile・package.json・pnpm-workspace.yaml をコピー
+COPY pnpm-lock.yaml package.json pnpm-workspace.yaml ./
 
 # 依存パッケージのインストール（キャッシュ活用）
-RUN pnpm install --frozen-lockfile --allow-build=puppeteer
+RUN pnpm install --frozen-lockfile
 
 # 3. Builder stage
 FROM base AS builder

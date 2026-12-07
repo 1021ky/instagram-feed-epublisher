@@ -25,14 +25,15 @@ description: >-
 pnpm verify
 ```
 
-`pnpm verify` は以下の 4 段階を順番にすべて実行します。
+`pnpm verify` は以下の 5 段階を順番にすべて実行します。
 
-| 実行ステップ | コマンド     | 内訳                                                                                                          |
-| :----------- | :----------- | :------------------------------------------------------------------------------------------------------------ |
-| 1. 静的解析  | `pnpm lint`  | `pnpm lint:code`（Oxlint） / `pnpm lint:md`（markdownlint-cli2） / `pnpm lint:openapi`（Redocly CLI）         |
-| 2. 品質検証  | `pnpm check` | `pnpm format:check`（Oxfmt） / `pnpm typecheck`（`next typegen && tsc --noEmit`） / `pnpm check:mermaid`      |
-| 3. ビルド    | `pnpm build` | Next.js 本番ビルド（`.next`）                                                                                 |
-| 4. 全テスト  | `pnpm test`  | `pnpm test:small`（Vitest Node） / `pnpm test:medium`（Vitest Browser） / `pnpm test:large`（Playwright E2E） |
+| 実行ステップ    | コマンド            | 内訳                                                                                                          |
+| :-------------- | :------------------ | :------------------------------------------------------------------------------------------------------------ |
+| 1. 静的解析     | `pnpm lint`         | `pnpm lint:code`（Oxlint） / `pnpm lint:md`（markdownlint-cli2） / `pnpm lint:openapi`（Redocly CLI）         |
+| 2. 品質検証     | `pnpm check`        | `pnpm format:check`（Oxfmt） / `pnpm typecheck`（`next typegen && tsc --noEmit`） / `pnpm check:mermaid`      |
+| 3. ビルド       | `pnpm build`        | Next.js 本番ビルド（`.next`）                                                                                 |
+| 4. 全テスト     | `pnpm test`         | `pnpm test:small`（Vitest Node） / `pnpm test:medium`（Vitest Browser） / `pnpm test:large`（Playwright E2E） |
+| 5. Dockerビルド | `pnpm docker:build` | 本番 `Dockerfile` ビルド検証                                                                                  |
 
 #### 実行チェックリスト
 
@@ -86,7 +87,7 @@ E2E テストを追加・更新すると判断した場合は、以下の SOP �
 ```markdown
 ### Verification Gate Result
 
-- [x] `pnpm verify` 通過（`lint` / `check` / `build` / `test:small` / `test:medium` / `test:large` 全ステップ 0 errors、変更対象ファイルで新規 lint 警告 0 件、`lint:md` / `lint:openapi` 0 warnings）
+- [x] `pnpm verify` 通過（`lint` / `check` / `build` / `test:small` / `test:medium` / `test:large` / `docker:build` 全ステップ 0 errors、変更対象ファイルで新規 lint 警告 0 件、`lint:md` / `lint:openapi` 0 warnings）
 - [x] E2E テスト追加・更新判断: <追加・更新した理由と対象 spec / または既存 E2E で網羅済みと判断した根拠>
 - [x] `git status` クリーン（意図しない生成物・差分なし）
 ```

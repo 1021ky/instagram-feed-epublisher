@@ -30,7 +30,7 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --allow-build=puppeteer
+        run: pnpm install --frozen-lockfile
 
       - name: Lint markdown
         run: pnpm lint:md
