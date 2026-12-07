@@ -1,6 +1,6 @@
 /**
  * @file テスト規約カスタム Oxlint プラグイン（`oxlint-plugin-testing.mjs`）の単体テストおよび
- * `webapp/.oxlintrc.json`（Vitest 組み込みルール・テスト表記規約・`node:fs/promises` モック禁止）の実 CLI スモークテスト。
+ * `.oxlintrc.json`（Vitest 組み込みルール・テスト表記規約・`node:fs/promises` モック禁止）の実 CLI スモークテスト。
  */
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -15,10 +15,10 @@ import { rules } from "./oxlint-plugin-testing.mjs";
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-/** `webapp/` ディレクトリの絶対パス */
+/** `リポジトリルート` ディレクトリの絶対パス */
 const webappDir = path.resolve(import.meta.dirname, "..");
 /** リポジトリルートの絶対パス */
-const repoRootDir = path.resolve(webappDir, "..");
+const repoRootDir = webappDir;
 /** 実 CLI スモークテストで使用する `oxlint` 実行バイナリパス */
 const oxlintBinPath = path.join(
   webappDir,
@@ -66,7 +66,7 @@ interface OxlintJsonReport {
 /** 実 CLI スモークテストで生成する一時ファイル定義 */
 interface SmokeFixture {
   label: string;
-  /** `webapp/` からの相対 POSIX パス */
+  /** `リポジトリルート` からの相対 POSIX パス */
   relativePath: string;
   content: string;
   /** 期待されるエラー診断コード（空配列の場合はエラー 0 件を期待） */
@@ -75,7 +75,7 @@ interface SmokeFixture {
 
 /**
  * 指定された作業ディレクトリから実際の `oxlint` CLI を `--format json` で実行し、
- * ファイルパス（`webapp/` 相対の POSIX 形式）ごとのエラー診断一覧を返す。
+ * ファイルパス（`リポジトリルート` 相対の POSIX 形式）ごとのエラー診断一覧を返す。
  */
 async function runOxlintCli(
   cwd: string,
@@ -362,7 +362,7 @@ describe("テスト規約カスタム Oxlint プラグイン (oxlint-plugin-test
   );
 });
 
-describe("実 Oxlint CLI による Vitest・テスト規約ルールのスモーク検証 (webapp/.oxlintrc.json)", () => {
+describe("実 Oxlint CLI による Vitest・テスト規約ルールのスモーク検証 (.oxlintrc.json)", () => {
   /** 一時ファイル衝突を避けるためのテスト実行単位の一意トークン */
   const runId = randomUUID().slice(0, 8);
 
@@ -597,12 +597,12 @@ describe("実 Oxlint CLI による Vitest・テスト規約ルールのスモー
       }
 
       const targetRelativePaths = allFixtures.map((fixture) => fixture.relativePath);
-      const repoRootTargetArgs = targetRelativePaths.map((relPath) => `webapp/${relPath}`);
+      const repoRootTargetArgs = targetRelativePaths.map((relPath) => `${relPath}`);
 
       diagnosticsFromWebapp = await runOxlintCli(webappDir, [], targetRelativePaths);
       diagnosticsFromRepoRoot = await runOxlintCli(
         repoRootDir,
-        ["-c", "webapp/.oxlintrc.json"],
+        ["-c", ".oxlintrc.json"],
         repoRootTargetArgs,
       );
     } finally {
@@ -611,7 +611,7 @@ describe("実 Oxlint CLI による Vitest・テスト規約ルールのスモー
   }, 30_000);
 
   it.each(violationFixtures)(
-    "違反コード「$label」を webapp/ 実行とリポジトリルート実行の双方でエラー検出すること",
+    "違反コード「$label」を  実行とリポジトリルート実行の双方でエラー検出すること",
     ({ relativePath, expectedErrorCodes }) => {
       const webappCodes = (diagnosticsFromWebapp.get(relativePath) ?? []).map((d) => d.code);
       const repoRootCodes = (diagnosticsFromRepoRoot.get(relativePath) ?? []).map((d) => d.code);
@@ -624,7 +624,7 @@ describe("実 Oxlint CLI による Vitest・テスト規約ルールのスモー
   );
 
   it.each(allowedFixtures)(
-    "許容コード「$label」が webapp/ 実行とリポジトリルート実行の双方でエラー 0 件で通過すること",
+    "許容コード「$label」が  実行とリポジトリルート実行の双方でエラー 0 件で通過すること",
     ({ relativePath }) => {
       expect(diagnosticsFromWebapp.get(relativePath) ?? []).toEqual([]);
       expect(diagnosticsFromRepoRoot.get(relativePath) ?? []).toEqual([]);

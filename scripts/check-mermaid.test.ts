@@ -7,7 +7,7 @@ import {
   isPuppeteerBrowserLaunchError,
   resolveBrowserExecutablePath,
   runCheckMermaid,
-} from "../../scripts/check-mermaid.mjs";
+} from "./check-mermaid.mjs";
 
 /**
  * テスト用のコンソールモックおよび標準出力バッファを生成する。

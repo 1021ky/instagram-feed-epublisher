@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   output: "standalone",
-  outputFileTracingRoot: path.resolve(import.meta.dirname, ".."),
+  outputFileTracingRoot: path.resolve(import.meta.dirname),
   serverExternalPackages: ["@lesjoursfr/html-to-epub", "satori", "sharp"],
   images: {
     remotePatterns: [

@@ -26,13 +26,13 @@ describe("Playwright 静的 Markdown サマリーレポーター (PlaywrightSumm
       printSummary: false,
     });
 
-    reporter.onBegin({ rootDir: "/repo/webapp" } as never);
+    reporter.onBegin({ rootDir: "/repo" } as never);
 
     reporter.onTestEnd(
       {
         title: "ログイン後にハッシュタグ候補が表示される",
         retries: 0,
-        location: { file: "/repo/webapp/e2e/hashtag-suggestions.spec.ts", line: 10, column: 3 },
+        location: { file: "/repo/e2e/hashtag-suggestions.spec.ts", line: 10, column: 3 },
         titlePath: () => [
           "",
           "e2e/hashtag-suggestions.spec.ts",
@@ -52,7 +52,7 @@ describe("Playwright 静的 Markdown サマリーレポーター (PlaywrightSumm
       {
         title: "失敗時のエラー出力確認",
         retries: 0,
-        location: { file: "/repo/webapp/e2e/sso-button.spec.ts", line: 8, column: 3 },
+        location: { file: "/repo/e2e/sso-button.spec.ts", line: 8, column: 3 },
         titlePath: () => [
           "",
           "e2e/sso-button.spec.ts",

@@ -2,8 +2,8 @@
 name: atomic-design-components
 description: >-
   Standard Operating Procedure (Agent-SOP) for authoring, modifying, and refactoring
-  UI components in webapp/src/components/ based on a 3-tier Atomic Design structure
-  (Atoms, Molecules, Organisms + Pages in webapp/app/). Activate this skill whenever
+  UI components in src/components/ based on a 3-tier Atomic Design structure
+  (Atoms, Molecules, Organisms + Pages in app/). Activate this skill whenever
   creating or updating any UI component.
 ---
 
@@ -11,8 +11,8 @@ description: >-
 
 ## Overview
 
-`webapp/` 配下のフロントエンド UI コンポーネントを新規作成・改修・共通化する際の必須手順（Standard Operating Procedure）を定義します。
-Next.js App Router（`webapp/app/` = Pages 層）を前提に、**Feature-First × アトミックデザイン（ハイブリッド構成）** として、汎用 UI 層（`src/components/{atoms,molecules,organisms}`）と機能ドメイン垂直スライス（`src/features/<domain>/{model,ui,index.ts}`）の責務境界、依存方向（下位層への単方向依存）、アクセシビリティ、および 1:1 単体テスト実装の基準を担保します。
+`src/components/` および `src/features/` 配下のフロントエンド UI コンポーネントを新規作成・改修・共通化する際の必須手順（Standard Operating Procedure）を定義します。
+Next.js App Router（`app/` = Pages 層）を前提に、**Feature-First × アトミックデザイン（ハイブリッド構成）** として、汎用 UI 層（`src/components/{atoms,molecules,organisms}`）と機能ドメイン垂直スライス（`src/features/<domain>/{model,ui,index.ts}`）の責務境界、依存方向（下位層への単方向依存）、アクセシビリティ、および 1:1 単体テスト実装の基準を担保します。
 
 ## Steps
 
@@ -30,15 +30,15 @@ flowchart TD
   Q2 -- "Yes" --> Molecules["components/molecules/<br/>(例: AlertBanner, StatusBanner)"]
   Q2 -- "No" --> Q3{"複数機能で共有する独立レイアウトブロックか？"}
   Q3 -- "Yes" --> Organisms["components/organisms/<br/>(例: Navbar, SiteFooter, LegalPage)"]
-  Q3 -- "No" --> Pages["webapp/app/<br/>(ルーティング、全体状態、フェッチ統括)"]
+  Q3 -- "No" --> Pages["app/<br/>(ルーティング、全体状態、フェッチ統括)"]
 ```
 
 #### 各層の責務と制約
 
-1. **Layer 1: Atoms (`webapp/src/components/atoms/`)**
+1. **Layer 1: Atoms (`src/components/atoms/`)**
    - **責務**: これ以上分解できない最小単位の汎用 UI 要素。
    - **切り出し基準（2回目の原則 / 品質・a11y 先行抽出）**:
-     - 一般的なロジック共通化では「Rule of Three（3回の法則）」が用いられるが、**タップ領域（44px 以上）、フォーカス可視化（`focus-visible`）、必須 WAI-ARIA 属性（`aria-label`、`aria-pressed`、`role="checkbox"` 等）など「品質やアクセシビリティを担保したい最小 UI パーツ」は、2回目が出たら（あるいは最初から）`webapp/src/components/atoms/` に切り出す（MUST）**。
+     - 一般的なロジック共通化では「Rule of Three（3回の法則）」が用いられるが、**タップ領域（44px 以上）、フォーカス可視化（`focus-visible`）、必須 WAI-ARIA 属性（`aria-label`、`aria-pressed`、`role="checkbox"` 等）など「品質やアクセシビリティを担保したい最小 UI パーツ」は、2回目が出たら（あるいは最初から）`src/components/atoms/` に切り出す（MUST）**。
      - 代表例: `IconButton`, `ActionButton`, `FilterChip`, `SelectionCheckbox`, `InlineLoadingStatus`, `InstagramBrandIcon`。
    - **Atom 側と呼び出し側の責務境界（Tailwind CSS × Atomic Design）**:
      - **Atom 側の責務**: 最小タップ領域（`min-h-[44px]` / `min-w-[44px]`）、フォーカス表示（`focus-visible:outline-none focus-visible:ring-2`）、必須の WAI-ARIA 属性（例: `IconButton` における `aria-label` の型レベル必須化）、基本レイアウト・カーソル・無効化状態の統一。
@@ -48,13 +48,13 @@ flowchart TD
      - **セマンティクスとアクセシビリティの完結（MUST）**: `aria-pressed`, `role="status"`, `role="checkbox"` 等の WAI-ARIA 属性を適切にカプセル化する。
      - **タップ領域（MUST）**: モバイル操作を前提とし、インタラクティブ要素は最低 44px（`min-h-[44px]`）のタップ領域を確保する。
 
-2. **Layer 2: Molecules (`webapp/src/components/molecules/`)**
+2. **Layer 2: Molecules (`src/components/molecules/`)**
    - **責務**: 複数の Atoms や基本要素を組み合わせた、ドメイン非依存の単一目的複合 UI パーツ（例: `AlertBanner`, `StatusBanner`, `ModalDialog`, `StepCardHeader`, `SegmentedControl`）。
    - **制約**:
      - **単一責務の維持（MUST）**: 画面全体のレイアウトや無関係な機能（例: フィルター条件と投稿一覧の混在）を抱え込まないこと。
      - **API / ドメイン型への非依存（SHOULD）**: 特定機能専用のカードやセレクタは `features/<domain>/` へ切り出す。
 
-3. **Layer 3: Features (`webapp/src/features/<domain>/`)**
+3. **Layer 3: Features (`src/features/<domain>/`)**
    - **責務**: 特定機能（例: `features/feed/`）に閉じたロジック・プレゼンター・状態フック（`model/`）と UI 群（`ui/`）を垂直スライスとして管理する。
    - **制約**:
      - **純粋ロジックと React 接続層の分離（MUST）**: `model/` 内で計算・変換・状態遷移・リクエスト組み立て等のロジック本体は **React 非依存（`from "react"` なし）の純粋 `.ts` ファイル**（例: `selection.ts`, `date-preset.ts`, `post-presenter.ts`）として実装し、Vitest Small テストで直接検証可能にする。カスタムフック（`use*.ts`）は純粋関数を React の `useState` / `useEffect` / `useMemo` / `useCallback` 等へ接続する薄いアダプターに徹し、複雑な業務分岐を直接抱え込まないこと。
@@ -63,9 +63,9 @@ flowchart TD
      - **セクション単位の合成（MUST）**: `PostCard` 等が肥大化する場合は、意味単位の小さなプレゼンテーション部品（`PostThumbnail`, `PostMetaHeader`, `CarouselPhotoStrip` 等）へ分割し、`return` 内で全体構成が一望できる宣言的コードにする。
      - **Public API 限定（MUST）**: 外部（`app/` 等）からは `features/<domain>/index.ts` が公開するシンボルのみを import し、下位層（`components/`・`lib/`）から `features/` への逆方向依存を禁止する。
 
-4. **Layer 4: Organisms (`webapp/src/components/organisms/`) & Pages (`webapp/app/`)**
+4. **Layer 4: Organisms (`src/components/organisms/`) & Pages (`app/`)**
    - **Organisms**: 共通レイアウトブロック（`Navbar`, `SiteFooter`, `LegalPage` 等）および移行中の既存ステップ。
-   - **Pages (`webapp/app/`)**: Next.js App Router のページ。全体の状態管理、データ取得、Feature / Organisms のオーケストレーションを担う。
+   - **Pages (`app/`)**: Next.js App Router のページ。全体の状態管理、データ取得、Feature / Organisms のオーケストレーションを担う。
    - **Pages 層における汎用 UI の直 import と Feature 切り出しの境界**:
      - **単一の汎用 Atom / Molecule の直 import は許容する**: `AlertBanner` や `InAppBrowserAlert` のように単一の汎用部品をそのまま配置するだけの場合は、中身のない薄いラッパーを量産せず、Pages から `components/` を直接 import してよい。
      - **複数部品の合成やドメイン固有の組み立ては `features/<domain>/ui/` へ切り出す（MUST）**: Pages 内で複数の Atom / Molecule やドメイン固有の条件分岐・文言組み立て（例: `StatusBanner` + `formatLogoutBannerTitle` を束ねる `LogoutNoticeBanner`、生成ボタンと完了バナーを束ねる `EpubExportActionSection` 等）を作り込み始めたら、該当の `features/<domain>/ui/` へ切り出し、Pages はオーケストレーションに専念させる。
@@ -76,10 +76,10 @@ flowchart TD
 
 新しいコンポーネントを追加した場合は、各層のバレルファイル（`index.ts`）に登録します。
 
-- `webapp/src/components/atoms/index.ts`: すべての Atom コンポーネントおよび Props 型をエクスポートする。
-- `webapp/src/components/molecules/index.ts`: 外部利用する Molecule コンポーネントおよび Props 型をエクスポートする。
-- `webapp/src/components/organisms/index.ts`: ページ横断の Organism コンポーネントおよび Props 型をエクスポートする。
-- `webapp/src/features/<domain>/index.ts`: 外部（Pages 層等）から実際に利用される UI コンポーネント・状態管理フック・公開型のみを明示的な名前付きエクスポートで公開する（`export *` 禁止）。単体テストから相対 import できる内部ヘルパー（表示文言整形・判定関数等）は、外部利用がない限りバレルから公開しない。
+- `src/components/atoms/index.ts`: すべての Atom コンポーネントおよび Props 型をエクスポートする。
+- `src/components/molecules/index.ts`: 外部利用する Molecule コンポーネントおよび Props 型をエクスポートする。
+- `src/components/organisms/index.ts`: ページ横断の Organism コンポーネントおよび Props 型をエクスポートする。
+- `src/features/<domain>/index.ts`: 外部（Pages 層等）から実際に利用される UI コンポーネント・状態管理フック・公開型のみを明示的な名前付きエクスポートで公開する（`export *` 禁止）。単体テストから相対 import できる内部ヘルパー（表示文言整形・判定関数等）は、外部利用がない限りバレルから公開しない。
 
 #### コメント・TSDoc / JSDoc 規約
 
@@ -91,7 +91,7 @@ flowchart TD
 
 ### 3. 単体テスト実装規約（`vitest-test-authoring` 準拠・完全コロケーション）
 
-Atoms、Molecules、Organisms、および `features/*/ui/` の全実装 `.tsx` コンポーネントは、保守性と検索性を最大化するため**「1コンポーネント = 1テストファイル（`[ComponentName].test.tsx`）」の 1:1 コロケーション（同ディレクトリ同名配置）を必須（MUST）**とします（存在チェックは `pnpm test:small` の `webapp/scripts/ui-test-colocation.test.ts` で機械検証）。
+Atoms、Molecules、Organisms、および `features/*/ui/` の全実装 `.tsx` コンポーネントは、保守性と検索性を最大化するため**「1コンポーネント = 1テストファイル（`[ComponentName].test.tsx`）」の 1:1 コロケーション（同ディレクトリ同名配置）を必須（MUST）**とします（存在チェックは `pnpm test:small` の `scripts/ui-test-colocation.test.ts` で機械検証）。
 
 - **テストファイル配置（Colocation）**:
   - 各 `.tsx` コンポーネントファイルの真横に `[ComponentName].test.tsx`（Small: `renderToStaticMarkup` によるマークアップ・ARIA・バリエーション検証）を配置する（例: `FilterChip.test.tsx`, `PostCard.test.tsx`, `Navbar.test.tsx` 等）。
@@ -110,8 +110,8 @@ Atoms、Molecules、Organisms、および `features/*/ui/` の全実装 `.tsx` �
 
 以下の機械チェックは CI・ローカルコマンドで自動検証されるため、セルフレビューでは機械判定できない文脈・設計品質に集中します。
 
-- **`pnpm lint`（正本: `webapp/.oxlintrc.json`）**: 依存境界・公開 API・循環依存・TSDoc・基本的なアクセシビリティ（`jsx-a11y`）を強制。※Satori 表紙レンダラー（`src/lib/epub/internal/cover-renderer.tsx`）のみ、最終的に静止 JPEG へラスタライズされるため `jsx-a11y` 対象外（本文 XHTML を生成する `template-renderer.tsx` は対象）。
-- **`pnpm test:small`（正本: `webapp/scripts/ui-test-colocation.test.ts`）**: `src/components/{atoms,molecules,organisms}`・`src/features/*/ui` 配下の 1:1 `*.test.tsx` コロケーションを検証。
+- **`pnpm lint`（正本: `.oxlintrc.json`）**: 依存境界・公開 API・循環依存・TSDoc・基本的なアクセシビリティ（`jsx-a11y`）を強制。※Satori 表紙レンダラー（`src/lib/epub/internal/cover-renderer.tsx`）のみ、最終的に静止 JPEG へラスタライズされるため `jsx-a11y` 対象外（本文 XHTML を生成する `template-renderer.tsx` は対象）。
+- **`pnpm test:small`（正本: `scripts/ui-test-colocation.test.ts`）**: `src/components/{atoms,molecules,organisms}`・`src/features/*/ui` 配下の 1:1 `*.test.tsx` コロケーションを検証。
 
 変更作業を完了する前に、以下のコマンドを実行しすべて 0 件エラーで通過することを確認します。
 
@@ -151,4 +151,4 @@ pnpm typecheck
   - [ ] **全層共通のモジュール境界チェック**: 上位層が下位層から UI や `use*` 以外の純粋関数・ヘルパーを import している場合、それは本当にモジュール間の橋渡し（または共通型・定数）か？特定コンポーネント／特定 Feature 内で完結する内部詳細が漏れているなら下位側へ閉じ込め、逆にルールを守るためだけに中身のない薄いラッパーや state を持たない偽 `use*` フックを量産していないか？
   - [ ] `@file` や TSDoc / JSDoc に `(Atom)` / `(Molecule)` や自明なテスト表記などの冗長コメントが紛れ込んでいないか？
   - [ ] 既存の E2E ロケータ（Playwright POM）やアクセシビリティ制御（`inert`・フォーカス誘導等）に破壊的変更を与えていないか？
-  - [ ] 機械判定できる構造・境界・`jsx-a11y`・React／Next.js・JSDoc 規約および未使用 `oxlint-disable` 検知は `pnpm lint`（`webapp/.oxlintrc.json`）で担保し、セルフレビューでは上記の文脈・設計判断に集中できているか？
+  - [ ] 機械判定できる構造・境界・`jsx-a11y`・React／Next.js・JSDoc 規約および未使用 `oxlint-disable` 検知は `pnpm lint`（`.oxlintrc.json`）で担保し、セルフレビューでは上記の文脈・設計判断に集中できているか？

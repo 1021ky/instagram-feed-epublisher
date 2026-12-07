@@ -6,7 +6,7 @@
 
 ## 1. 背景 (Context)
 
-[ADR-0002](./0002-api-validation-and-openapi-architecture.md) により、Next.js BFF の Route Handler（`webapp/app/api/**/route.ts`）から入力検証・サービス処理・エラー変換を分離する標準を確立しました。
+[ADR-0002](./0002-api-validation-and-openapi-architecture.md) により、Next.js BFF の Route Handler（`app/api/**/route.ts`）から入力検証・サービス処理・エラー変換を分離する標準を確立しました。
 
 しかし、EPUB 生成のように「通常エンドポイント（`/api/epub`・認証必須・Instagram Graph API から取得）」と「デモエンドポイント（`/api/epub/demo`・認証不要・同梱サンプルから取得）」でデータ取得元だけが異なるユースケースにおいて、サービス層に類似関数（`generateFeedEpub` / `generateDemoEpub`）や個別スキーマ・型（`EpubDemoRequestBodySchema` 等）が並存する課題が見えてきました（Issue #128）。
 
@@ -19,7 +19,7 @@
 
 ### Route Handler の責務
 
-`webapp/app/api/**/route.ts` の責務は、**HTTP 境界としての入出力変換と認証判定**に限定します。
+`app/api/**/route.ts` の責務は、**HTTP 境界としての入出力変換と認証判定**に限定します。
 
 - HTTP リクエストの受け取りおよび Zod スキーマによる入力検証
 - 認証要否の判定・セッションからのアクセストークン解決（例: `/api/epub` は認証必須、`/api/epub/demo` は認証不要）
@@ -54,12 +54,12 @@
 2. **シンプルさと可読性・テスト容易性**: クラスや 2 段クロージャを使わず、通常の関数呼び出し（`generateEpub(payload, deps)`）で完結するため、コードの追いやすさと単体テストの書きやすさが最も高くなります。
 3. **リクエスト単位の依存との適合性**: 本アプリでは `accessToken` などリクエストごとに変化する依存が多く、毎回ファクトリ関数を生成するカリー化よりも引数渡し DI の方が素直に表現できます。
 4. **DI フレームワーク不採用の判断**: 外部依存の増加とチーム全体の書き方・学習コストの変化に対して、本プロジェクト規模（Next.js App Router BFF）で得られる恩恵が小さいため不採用とします。
-5. **既存の静的アーキテクチャ制約との整合**: `composition.ts` を `src/lib/` 側に置くことで、`webapp/app/api/**/route.ts` は薄い HTTP 境界に留まり、Oxlint ルール（`architecture/no-low-level-io-in-api-route`）とも矛盾なく運用できます。
+5. **既存の静的アーキテクチャ制約との整合**: `composition.ts` を `src/lib/` 側に置くことで、`app/api/**/route.ts` は薄い HTTP 境界に留まり、Oxlint ルール（`architecture/no-low-level-io-in-api-route`）とも矛盾なく運用できます。
 
 ### 標準実装イメージ
 
 ```ts
-// webapp/src/lib/epub/epub-generation-service.ts（ポート定義とサービス本体）
+// src/lib/epub/epub-generation-service.ts（ポート定義とサービス本体）
 export type FetchMediaItems = (filter: FeedFilter) => Promise<InstagramMedia[]>;
 
 export interface EpubGeneratorDeps {
@@ -78,7 +78,7 @@ export async function generateEpub(
 ```
 
 ```ts
-// webapp/src/lib/epub/composition.ts（Composition Root：具象依存の配線）
+// src/lib/epub/composition.ts（Composition Root：具象依存の配線）
 export function generateDemoEpub(payload: NormalizedEpubRequest) {
   return generateEpub(payload, {
     fetchItems: async () => sampleDemoFeedData.posts,
@@ -95,12 +95,12 @@ export function generateFeedEpub(accessToken: string, payload: NormalizedEpubReq
 ```
 
 ```ts
-// webapp/app/api/epub/route.ts（通常エンドポイント：認証あり）
+// app/api/epub/route.ts（通常エンドポイント：認証あり）
 const payload = parseEpubRequestPayload(await request.json());
 const accessToken = await resolveInstagramAccessToken(request);
 const result = await generateFeedEpub(accessToken, payload);
 
-// webapp/app/api/epub/demo/route.ts（デモエンドポイント：認証不要）
+// app/api/epub/demo/route.ts（デモエンドポイント：認証不要）
 const payload = parseEpubRequestPayload(await request.json());
 const result = await generateDemoEpub(payload);
 ```

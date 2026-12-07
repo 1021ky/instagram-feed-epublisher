@@ -2,7 +2,7 @@
 name: vitest-test-authoring
 description: >-
   Standard Operating Procedure (Agent-SOP) for authoring, modifying, and self-reviewing
-  Vitest unit and integration tests (*.test.ts, *.test.tsx) in webapp/. Activate this skill
+  Vitest unit and integration tests (*.test.ts, *.test.tsx) in . Activate this skill
   whenever creating or updating any unit test or integration test.
 ---
 
@@ -10,7 +10,7 @@ description: >-
 
 ## Overview
 
-`webapp/` 配下の単体テスト・結合テスト（`*.test.ts`, `*.test.tsx`）を新規作成または更新する際の必須手順（Standard Operating Procedure）を定義します。テスト表記言語の統一（`describe` / `it` / `test` すべて日本語）、一時的なテスト番号表記の禁止、因子分析に基づく境界値網羅、およびテスト分離を担保します。
+単体テスト・結合テスト（`*.test.ts`, `*.test.tsx`）を新規作成または更新する際の必須手順（Standard Operating Procedure）を定義します。テスト表記言語の統一（`describe` / `it` / `test` すべて日本語）、一時的なテスト番号表記の禁止、因子分析に基づく境界値網羅、およびテスト分離を担保します。
 
 ## Steps
 
@@ -56,7 +56,7 @@ description: >-
   - **Small テスト（`*.test.tsx` / `pnpm test:small`）**: `react-dom/server` の `renderToStaticMarkup` を用いて静的なマークアップ・WAI-ARIA 属性・各表示バリエーションを高速検証する。
   - **Medium テスト（`*.browser.test.tsx` / `pnpm test:medium` / Vitest Browser Mode）**: 実ブラウザ（Playwright Chromium）＋ Tailwind CSS 上で、クリック・入力・キーボード操作・フォーカス移動・実タップ領域・画面内状態遷移を検証する。
   - サーバー（Next.js BFF）や認証リダイレクトまで含む一気通貫の主要導線（Large テスト・`pnpm test:large`）は Playwright E2E（`playwright-e2e-authoring` スキル）で検証する。
-- Route Handler 等の結合テストで OpenAPI 定義対象エンドポイントを扱う場合は、`webapp/scripts/openapi-contract.mjs` の `assertValidOpenApiSchema` でレスポンス契約もあわせて検証すること（SHOULD）。
+- Route Handler 等の結合テストで OpenAPI 定義対象エンドポイントを扱う場合は、`scripts/openapi-contract.mjs` の `assertValidOpenApiSchema` でレスポンス契約もあわせて検証すること（SHOULD）。
 
 ### 4. 品質ゲート実行とセルフレビュー
 
@@ -64,7 +64,7 @@ description: >-
 
 **Constraints:**
 
-- テスト品質（`.only` / `.skip`、条件付き `expect`、重複タイトル、フック／`expect` 配置・構文、コメントアウト済みテスト、`for` ループ内テスト定義）、テスト表記（日本語タイトル必須・一時採番禁止）、`node:fs/promises` モック禁止、および未使用 `oxlint-disable` 残存は `pnpm lint`（設定正本: `webapp/.oxlintrc.json`）で機械検証される。
+- テスト品質（`.only` / `.skip`、条件付き `expect`、重複タイトル、フック／`expect` 配置・構文、コメントアウト済みテスト、`for` ループ内テスト定義）、テスト表記（日本語タイトル必須・一時採番禁止）、`node:fs/promises` モック禁止、および未使用 `oxlint-disable` 残存は `pnpm lint`（設定正本: `.oxlintrc.json`）で機械検証される。
 - `pnpm test:small`、`pnpm test:medium`（`*.browser.test.tsx` を追加・変更した場合）、必要に応じて `pnpm verify` を実行し、全ステップがエラー・新規警告 0 件で通過することを確認すること（MUST）。
 - セルフレビューでは機械検知できない観点（境界値の網羅、直列アサート・コピペ `it` の排除、内部モジュール非モック、1 テスト 1 責務、`RuleTester` ケース名やコメントの日本語統一・一時採番残存なし）を確認すること（MUST）。
 

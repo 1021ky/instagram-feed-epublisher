@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(import.meta.dirname, "..");
-const webappDir = join(repoRoot, "webapp");
+const webappDir = repoRoot;
 
 /** OS ごとの標準 Chrome / Chromium 実行ファイル候補パス一覧 */
 export const DEFAULT_BROWSER_CANDIDATE_PATHS = [

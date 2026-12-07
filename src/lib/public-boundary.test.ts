@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 const libRootDir = path.resolve(process.cwd(), "src", "lib");
 
 /**
- * `webapp/src/lib/` 配下の全 `index.server.ts` ファイルを再帰的に収集し、`src/lib/...` 相対パス一覧を返す。
+ * `src/lib/` 配下の全 `index.server.ts` ファイルを再帰的に収集し、`src/lib/...` 相対パス一覧を返す。
  */
 function discoverServerIndexFiles(dir: string): string[] {
   const discovered: string[] = [];

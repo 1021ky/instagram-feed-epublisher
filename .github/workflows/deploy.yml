@@ -44,7 +44,7 @@ jobs:
         run: |
           docker build \
             --build-arg NEXT_PUBLIC_CONTACT_FORM_URL="${CONTACT_FORM_URL}" \
-            -f webapp/Dockerfile \
+            -f Dockerfile \
             -t "${IMAGE_TAG}" \
             -t "${IMAGE_LATEST}" .
           docker push "${IMAGE_TAG}"

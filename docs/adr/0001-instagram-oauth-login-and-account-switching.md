@@ -7,7 +7,7 @@
 ## 1. 背景 (Context)
 
 本アプリは Better Auth の JWE Cookie Cache を利用し、サーバー側にユーザーデータやトークンを保有しない完全ステートレス構成で運用しています。
-初期実装では `webapp/src/lib/auth.ts` の `authorizationUrlParams` に `force_authentication: "1"` が設定されていたため、初回ログインでなくてもログインのたびに Instagram 側で再認証フローが強制される状態となっていました。
+初期実装では `src/lib/auth.ts` の `authorizationUrlParams` に `force_authentication: "1"` が設定されていたため、初回ログインでなくてもログインのたびに Instagram 側で再認証フローが強制される状態となっていました。
 
 Meta 公式ドキュメント（[Business Login for Instagram](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/business-login)）および実機確認の結果、以下の仕様と制約が判明しました。
 
@@ -36,8 +36,8 @@ Meta 公式ドキュメント（[Business Login for Instagram](https://developer
 
 ### 実装方針
 
-1. `webapp/src/lib/auth.ts` の `authorizationUrlParams` から `force_authentication: "1"` を削除する。
-2. `webapp/app/page.tsx` および `webapp/src/components/molecules/StatusBanner.tsx` にて、ログアウト直後のみ `FeedsToBook からログアウトしました（@<username>）` の閉じるボタン付き `StatusBanner` を `LoginCard` 直上に表示する（リロードで消えるメモリ保持のみ）。
+1. `src/lib/auth.ts` の `authorizationUrlParams` から `force_authentication: "1"` を削除する。
+2. `app/page.tsx` および `src/components/molecules/StatusBanner.tsx` にて、ログアウト直後のみ `FeedsToBook からログアウトしました（@<username>）` の閉じるボタン付き `StatusBanner` を `LoginCard` 直上に表示する（リロードで消えるメモリ保持のみ）。
 
 ## 4. 影響・トレードオフ (Consequences)
 

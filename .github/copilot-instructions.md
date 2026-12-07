@@ -9,9 +9,9 @@ Before concluding any code, UI, API, configuration, or documentation change, fol
 
 ## Logging policy
 
-Direct `console.*` calls are forbidden in application code under `webapp/app/**` and `webapp/src/**` (enforced by `eslint/no-console: "error"` in `webapp/.oxlintrc.json`; exceptions are limited to `src/lib/logger.ts`, `src/lib/client/logger.ts`, and test files). Always use the environment-appropriate structured logger:
+Direct `console.*` calls are forbidden in application code under `app/**` and `src/**` (enforced by `eslint/no-console: "error"` in `.oxlintrc.json`; exceptions are limited to `src/lib/logger.ts`, `src/lib/client/logger.ts`, and test files). Always use the environment-appropriate structured logger:
 
-- **Server (`webapp/app/api/**`, `webapp/src/lib/**` server code)**: `getLogger("<category>")` from `@/lib/logger` (`@logtape/logtape` + Winston).
+- **Server (`app/api/**`, `src/lib/**` server code)**: `getLogger("<category>")` from `@/lib/logger` (`@logtape/logtape` + Winston).
 - **Client (`"use client"` hooks/components)**: `getClientLogger("<category>")` from `@/lib/client/logger` (`@logtape/logtape` + `getConsoleSink`, browser-safe; never import `@/lib/logger` or `node:*` modules in client bundles).
 
 ### Levels
@@ -29,19 +29,19 @@ Direct `console.*` calls are forbidden in application code under `webapp/app/**`
 
 ### Environmental behavior
 
-- **Server (`LOG_LEVEL`, validated via `getLoggerEnv` in `webapp/src/lib/env.ts`)**:
+- **Server (`LOG_LEVEL`, validated via `getLoggerEnv` in `src/lib/env.ts`)**:
   - Supported values: `trace` | `debug` | `info` | `warning` | `error` | `fatal` | `silent`. Default is `info` (`silent` when `NODE_ENV=test`).
   - **Production (`NODE_ENV=production` / Cloud Run)**: outputs ANSI-free, single-line Cloud Logging compatible JSON to stdout with `severity` (`DEBUG` / `INFO` / `WARNING` / `ERROR` / `CRITICAL`), `timestamp`, `category`, `message`, and structured metadata fields.
-  - **Local development (`NODE_ENV=development`)**: outputs colorized logs to stdout and JSON lines to `webapp/logs/YYYY-MM-DD.log`.
+  - **Local development (`NODE_ENV=development`)**: outputs colorized logs to stdout and JSON lines to `logs/YYYY-MM-DD.log`.
   - **Test & E2E suppression**: `NODE_ENV=test` or `LOG_LEVEL=silent` suppresses both stdout and file transports completely.
-- **Client (`NEXT_PUBLIC_LOG_LEVEL`, validated via `getPublicEnv` in `webapp/src/lib/env.ts`)**:
+- **Client (`NEXT_PUBLIC_LOG_LEVEL`, validated via `getPublicEnv` in `src/lib/env.ts`)**:
   - Supported values: `debug` | `info` | `warn` | `error` | `silent`.
   - Defaults: `warn` in `production` (`warn` and `error` only), `debug` in `development`, and `silent` in `test`.
-  - Playwright E2E (`webapp/playwright.config.ts`) sets both `LOG_LEVEL=silent` and `NEXT_PUBLIC_LOG_LEVEL=silent` so expected negative-path E2E scenarios emit zero terminal/browser stack-trace noise.
+  - Playwright E2E (`playwright.config.ts`) sets both `LOG_LEVEL=silent` and `NEXT_PUBLIC_LOG_LEVEL=silent` so expected negative-path E2E scenarios emit zero terminal/browser stack-trace noise.
 
 ### Implementation checklist
 
-1. Never write bare `console.*` in `webapp/app/**` or `webapp/src/**`; choose `getLogger` (server) or `getClientLogger` (client).
+1. Never write bare `console.*` in `app/**` or `src/**`; choose `getLogger` (server) or `getClientLogger` (client).
 2. Choose the lowest severity necessary to describe the event (`info` for milestones, `debug` for diagnostics, `warn` for recoverable fallbacks, `error` for failures).
 3. Populate structured metadata with identifiers (route, user ID, hashtags, `error`) instead of embedding them into the message string.
 4. Keep log messages user-neutral—detail belongs in the metadata.

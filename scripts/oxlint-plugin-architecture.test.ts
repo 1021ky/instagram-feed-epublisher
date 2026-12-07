@@ -11,10 +11,10 @@ import { rules } from "./oxlint-plugin-architecture.mjs";
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-/** `webapp/` ディレクトリの絶対パス */
+/** `リポジトリルート` ディレクトリの絶対パス */
 const webappDir = path.resolve(import.meta.dirname, "..");
 /** リポジトリルートの絶対パス */
-const repoRootDir = path.resolve(webappDir, "..");
+const repoRootDir = webappDir;
 /** 実 CLI スモークテストで使用する `oxlint` 実行バイナリパス */
 const oxlintBinPath = path.join(
   webappDir,
@@ -62,7 +62,7 @@ interface OxlintJsonReport {
 /** 実 CLI スモークテストで生成する一時ファイル定義 */
 interface SmokeFixture {
   label: string;
-  /** `webapp/` からの相対 POSIX パス */
+  /** `リポジトリルート` からの相対 POSIX パス */
   relativePath: string;
   content: string;
   /** 期待されるエラー診断コード（空配列の場合はエラー 0 件を期待） */
@@ -73,7 +73,7 @@ interface SmokeFixture {
 
 /**
  * 指定された作業ディレクトリから実際の `oxlint` CLI を `--format json` で実行し、
- * ファイルパス（`webapp/` 相対の POSIX 形式）ごとのエラー診断一覧を返す。
+ * ファイルパス（`リポジトリルート` 相対の POSIX 形式）ごとのエラー診断一覧を返す。
  */
 async function runOxlintCli(
   cwd: string,
@@ -127,30 +127,30 @@ describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-p
       valid: [
         {
           name: "バレルファイルでの明示的な名前付きエクスポートを許可する",
-          filename: "/repo/webapp/src/features/auth/index.ts",
+          filename: "/repo/src/features/auth/index.ts",
           code: 'export { LoginCard, type LoginCardProps } from "./ui/LoginCard";',
         },
         {
           name: "index.server.ts での明示的な名前付きエクスポートを許可する",
-          filename: "/repo/webapp/src/lib/epub/index.server.ts",
+          filename: "/repo/src/lib/epub/index.server.ts",
           code: 'import "server-only"; export { generateFeedEpub } from "./composition";',
         },
         {
           name: "index.ts / index.server.ts 以外のファイルは対象外とする",
-          filename: "/repo/webapp/src/lib/client/instagram.ts",
+          filename: "/repo/src/lib/client/instagram.ts",
           code: 'export * from "@/lib/instagram";',
         },
       ],
       invalid: [
         {
           name: "index.ts での export * from を禁止する",
-          filename: "/repo/webapp/src/features/auth/index.ts",
+          filename: "/repo/src/features/auth/index.ts",
           code: 'export * from "./model/profile";',
           errors: [{ message: /Wildcard re-export \(`export \*`\) is forbidden/ }],
         },
         {
           name: "index.server.ts での export * from を禁止する",
-          filename: "/repo/webapp/src/lib/instagram/index.server.ts",
+          filename: "/repo/src/lib/instagram/index.server.ts",
           code: 'export * from "./media-feed-service";',
           errors: [{ message: /Wildcard re-export \(`export \*`\) is forbidden/ }],
         },
@@ -165,36 +165,36 @@ describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-p
       valid: [
         {
           name: "先頭 JSDoc に具体的な @file 説明文がある実装ファイルを許可する",
-          filename: "/repo/webapp/src/features/feed/model/selection.ts",
+          filename: "/repo/src/features/feed/model/selection.ts",
           code: "/**\n * @file 投稿一覧の選択判定と状態更新を行う。\n */\nexport const count = 1;",
         },
         {
           name: "テストファイルは @file 必須チェックの対象外とする",
-          filename: "/repo/webapp/src/features/feed/model/selection.test.ts",
+          filename: "/repo/src/features/feed/model/selection.test.ts",
           code: 'import { describe } from "vitest";',
         },
         {
           name: "型宣言ファイル (.d.ts) は @file 必須チェックの対象外とする",
-          filename: "/repo/webapp/src/types/custom.d.ts",
+          filename: "/repo/src/types/custom.d.ts",
           code: "export type Example = string;",
         },
       ],
       invalid: [
         {
           name: "先頭 JSDoc が無い実装ファイルを禁止する",
-          filename: "/repo/webapp/src/features/feed/model/selection.ts",
+          filename: "/repo/src/features/feed/model/selection.ts",
           code: "export const count = 1;",
           errors: [{ message: /must start with a JSDoc header containing `@file/ }],
         },
         {
           name: "先頭 JSDoc に @file タグが含まれない実装ファイルを禁止する",
-          filename: "/repo/webapp/src/components/atoms/FilterChip.tsx",
+          filename: "/repo/src/components/atoms/FilterChip.tsx",
           code: "/**\n * フィルターチップ\n */\nexport function FilterChip() { return null; }",
           errors: [{ message: /must start with a JSDoc header containing `@file/ }],
         },
         {
           name: "@file タグの後に説明文が空の実装ファイルを禁止する",
-          filename: "/repo/webapp/src/lib/format/date.ts",
+          filename: "/repo/src/lib/format/date.ts",
           code: "/**\n * @file   \n */\nexport function formatDate() { return ''; }",
           errors: [{ message: /must start with a JSDoc header containing `@file/ }],
         },
@@ -209,7 +209,7 @@ describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-p
       valid: [
         {
           name: "公開・非公開の function / interface / type / class に JSDoc があるコードを許可する",
-          filename: "/repo/webapp/src/lib/epub/example.ts",
+          filename: "/repo/src/lib/epub/example.ts",
           code: [
             "/** @file サンプル実装ファイル。 */",
             "/** 内部用の設定型。 */",
@@ -232,7 +232,7 @@ describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-p
         },
         {
           name: "トップレベルのアロー関数定数および export default 関数に JSDoc があるコードを許可する",
-          filename: "/repo/webapp/src/components/atoms/SampleView.tsx",
+          filename: "/repo/src/components/atoms/SampleView.tsx",
           code: [
             "/** @file サンプルコンポーネント。 */",
             "/** ラベル整形用のモジュールスコープ関数。 */",
@@ -246,19 +246,19 @@ describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-p
         },
         {
           name: "テストファイルは JSDoc 必須チェックの対象外とする",
-          filename: "/repo/webapp/src/lib/epub/example.test.ts",
+          filename: "/repo/src/lib/epub/example.test.ts",
           code: "function helperWithoutDoc() { return 1; }\ntype LocalType = string;",
         },
         {
           name: "型宣言ファイル (.d.ts) は JSDoc 必須チェックの対象外とする",
-          filename: "/repo/webapp/src/types/global.d.ts",
+          filename: "/repo/src/types/global.d.ts",
           code: "export interface CustomGlobal { flag: boolean }",
         },
       ],
       invalid: [
         {
           name: "非公開（非 export）の function に JSDoc が無い場合を禁止する",
-          filename: "/repo/webapp/src/lib/epub/helper.ts",
+          filename: "/repo/src/lib/epub/helper.ts",
           code: [
             "/** @file ヘルパーモジュール。 */",
             'import path from "node:path";',
@@ -270,7 +270,7 @@ describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-p
         },
         {
           name: "公開（export）の function に JSDoc が無い場合を禁止する",
-          filename: "/repo/webapp/src/lib/epub/public-fn.ts",
+          filename: "/repo/src/lib/epub/public-fn.ts",
           code: [
             "/** @file 公開モジュール。 */",
             'import path from "node:path";',
@@ -280,7 +280,7 @@ describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-p
         },
         {
           name: "非公開の type および公開の interface に JSDoc が無い場合を禁止する",
-          filename: "/repo/webapp/src/lib/epub/models.ts",
+          filename: "/repo/src/lib/epub/models.ts",
           code: [
             "/** @file 型定義モジュール。 */",
             'import type { ReactNode } from "react";',
@@ -294,7 +294,7 @@ describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-p
         },
         {
           name: "モジュールトップレベルのアロー関数定数に JSDoc が無い場合を禁止する",
-          filename: "/repo/webapp/src/lib/epub/arrow.ts",
+          filename: "/repo/src/lib/epub/arrow.ts",
           code: [
             "/** @file アロー関数モジュール。 */",
             'import path from "node:path";',
@@ -308,13 +308,13 @@ describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-p
         },
         {
           name: "import が無く先頭の @file JSDoc の直後に JSDoc 無し関数がある場合を禁止する（@file 流用防止）",
-          filename: "/repo/webapp/src/lib/epub/no-import.ts",
+          filename: "/repo/src/lib/epub/no-import.ts",
           code: "/**\n * @file import を持たないファイル。\n */\nfunction computeSum(a: number, b: number) { return a + b; }",
           errors: [{ message: /Function `computeSum` must have a preceding TSDoc\/JSDoc comment/ }],
         },
         {
           name: "通常のブロックコメント (/* ... */) や行コメント (//) や空の JSDoc (/** */) のみの場合を禁止する",
-          filename: "/repo/webapp/src/lib/epub/invalid-comments.ts",
+          filename: "/repo/src/lib/epub/invalid-comments.ts",
           code: [
             "/** @file コメント種別検証。 */",
             "// 行コメントのみ",
@@ -341,29 +341,29 @@ describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-p
       valid: [
         {
           name: "catch ブロックで共通 toApiErrorResponse へ委譲することを許可する",
-          filename: "/repo/webapp/app/api/instagram/media/route.ts",
+          filename: "/repo/app/api/instagram/media/route.ts",
           code: 'export async function GET() { try { return NextResponse.json({ items: [] }); } catch (error) { return toApiErrorResponse(error, logger, "failed"); } }',
         },
         {
           name: "try ブロック内の正常 JSON レスポンスを許可する",
-          filename: "/repo/webapp/app/api/user/delete/route.ts",
+          filename: "/repo/app/api/user/delete/route.ts",
           code: 'export async function POST() { try { return NextResponse.json({ ok: true }); } catch (error) { return toApiErrorResponse(error, logger, "failed"); } }',
         },
         {
           name: "Better Auth 管理下の /api/auth ルートは対象外とする",
-          filename: "/repo/webapp/app/api/auth/[...all]/route.ts",
+          filename: "/repo/app/api/auth/[...all]/route.ts",
           code: 'export async function GET() { try { return null; } catch { return NextResponse.json({ error: "x" }, { status: 500 }); } }',
         },
         {
           name: "src/lib/http/error-response.ts 自体での NextResponse.json({ error }) は対象外とする",
-          filename: "/repo/webapp/src/lib/http/error-response.ts",
+          filename: "/repo/src/lib/http/error-response.ts",
           code: 'export function handle() { try { return null; } catch { return NextResponse.json({ error: "x" }, { status: 500 }); } }',
         },
       ],
       invalid: [
         {
           name: "BFF Route Handler の catch 内で NextResponse.json({ error: ... }) を手書きすることを禁止する",
-          filename: "/repo/webapp/app/api/instagram/hashtags/route.ts",
+          filename: "/repo/app/api/instagram/hashtags/route.ts",
           code: 'export async function GET() { try { return NextResponse.json({ hashtags: [] }); } catch (error) { return NextResponse.json({ error: "failed" }, { status: 401 }); } }',
           errors: [{ message: /must not hand-write `NextResponse\.json\(\{ error: \.\.\. \}\)`/ }],
         },
@@ -372,7 +372,7 @@ describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-p
   );
 });
 
-describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みルールのスモーク検証 (webapp/.oxlintrc.json)", () => {
+describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みルールのスモーク検証 (.oxlintrc.json)", () => {
   /** 一時ファイル衝突を避けるためのテスト実行単位の一意トークン */
   const runId = randomUUID().slice(0, 8);
   /** 並行テスト (`bff-document.test.ts` の /api 走査等) に影響しない一時ルート配置ベース */
@@ -1086,12 +1086,12 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
         ...allFixtures.map((fixture) => fixture.relativePath),
         ...existingAllowedTargets.map((target) => target.relativePath),
       ];
-      const repoRootTargetArgs = targetRelativePaths.map((relPath) => `webapp/${relPath}`);
+      const repoRootTargetArgs = targetRelativePaths.map((relPath) => `${relPath}`);
 
       diagnosticsFromWebapp = await runOxlintCli(webappDir, [], targetRelativePaths);
       diagnosticsFromRepoRoot = await runOxlintCli(
         repoRootDir,
-        ["-c", "webapp/.oxlintrc.json"],
+        ["-c", ".oxlintrc.json"],
         repoRootTargetArgs,
       );
     } finally {
@@ -1103,7 +1103,7 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
   }, 30_000);
 
   it.each(violationFixtures)(
-    "違反コード「$label」を webapp/ 実行とリポジトリルート実行の双方でエラー検出すること",
+    "違反コード「$label」を  実行とリポジトリルート実行の双方でエラー検出すること",
     ({ relativePath, expectedErrorCodes, expectedMessagePatterns = [] }) => {
       const webappDiags = diagnosticsFromWebapp.get(relativePath) ?? [];
       const repoRootDiags = diagnosticsFromRepoRoot.get(relativePath) ?? [];
@@ -1125,7 +1125,7 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
   );
 
   it.each([...allowedFixtures, ...existingAllowedTargets])(
-    "許容コード「$label」が webapp/ 実行とリポジトリルート実行の双方でエラー 0 件で通過すること",
+    "許容コード「$label」が  実行とリポジトリルート実行の双方でエラー 0 件で通過すること",
     ({ relativePath }) => {
       expect(diagnosticsFromWebapp.get(relativePath) ?? []).toEqual([]);
       expect(diagnosticsFromRepoRoot.get(relativePath) ?? []).toEqual([]);
