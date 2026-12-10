@@ -65,7 +65,7 @@
     "@vitejs/devtools-rolldown": "0.8.3",
     "@vitejs/devtools-vite": "0.9.1",
     "@vitejs/plugin-react": "6.3.1",
-    "@vitest/browser": "4.1.11",
+    "@vitest/browser": "5.1.2",
     "@vitest/browser-playwright": "4.1.11",
     "eslint-import-resolver-typescript": "4.4.5",
     "eslint-plugin-boundaries": "7.4.5",
