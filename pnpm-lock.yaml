@@ -233,7 +233,7 @@ importers:
     devDependencies:
       '@mermaid-js/mermaid-cli':
         specifier: 12.2.0
-        version: 12.2.0(@types/react@19.3.0)(puppeteer@25.11.0)(tailwindcss@4.3.3)
+        version: 12.2.0(@types/react@19.3.0)(puppeteer@25.11.0)(tailwindcss@4.3.5)
       '@playwright/test':
         specifier: 1.65.2
         version: 1.65.2
@@ -295,8 +295,8 @@ importers:
         specifier: 1.65.2
         version: 1.65.2
       tailwindcss:
-        specifier: 4.3.3
-        version: 4.3.3
+        specifier: 4.3.5
+        version: 4.3.5
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -4133,6 +4133,9 @@ packages:
   tailwindcss@4.3.3:
     resolution: {integrity: sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ==}
 
+  tailwindcss@4.3.5:
+    resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
+
   tapable@2.3.3:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
@@ -4772,9 +4775,9 @@ snapshots:
       react-dom: 19.3.0(react@19.3.0)
       use-sync-external-store: 1.7.0(react@19.3.0)
 
-  '@headlessui/tailwindcss@0.2.2(tailwindcss@4.3.3)':
+  '@headlessui/tailwindcss@0.2.2(tailwindcss@4.3.5)':
     dependencies:
-      tailwindcss: 4.3.3
+      tailwindcss: 4.3.5
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -4986,12 +4989,12 @@ snapshots:
       mermaid: 12.4.1
     optional: true
 
-  '@mermaid-js/mermaid-cli@12.2.0(@types/react@19.3.0)(puppeteer@25.11.0)(tailwindcss@4.3.3)':
+  '@mermaid-js/mermaid-cli@12.2.0(@types/react@19.3.0)(puppeteer@25.11.0)(tailwindcss@4.3.5)':
     dependencies:
       '@fontsource-variable/recursive': 5.3.0
       '@fontsource/open-sans': 5.3.0
       '@fortawesome/fontawesome-free': 7.3.1
-      '@mermaid-js/mermaid-zenuml': 1.0.1(@types/react@19.3.0)(mermaid@12.4.1)(tailwindcss@4.3.3)
+      '@mermaid-js/mermaid-zenuml': 1.0.1(@types/react@19.3.0)(mermaid@12.4.1)(tailwindcss@4.3.5)
       chalk: 6.0.1
       commander: 15.1.0
       import-meta-resolve: 4.2.0
@@ -5008,9 +5011,9 @@ snapshots:
       - playwright-core
       - tailwindcss
 
-  '@mermaid-js/mermaid-zenuml@1.0.1(@types/react@19.3.0)(mermaid@12.4.1)(tailwindcss@4.3.3)':
+  '@mermaid-js/mermaid-zenuml@1.0.1(@types/react@19.3.0)(mermaid@12.4.1)(tailwindcss@4.3.5)':
     dependencies:
-      '@zenuml/core': 3.50.1(@types/react@19.3.0)(tailwindcss@4.3.3)
+      '@zenuml/core': 3.50.1(@types/react@19.3.0)(tailwindcss@4.3.5)
       mermaid: 12.4.1
     transitivePeerDependencies:
       - '@babel/core'
@@ -5840,11 +5843,11 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.0
 
-  '@zenuml/core@3.50.1(@types/react@19.3.0)(tailwindcss@4.3.3)':
+  '@zenuml/core@3.50.1(@types/react@19.3.0)(tailwindcss@4.3.5)':
     dependencies:
       '@floating-ui/react': 0.27.20(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@headlessui/react': 2.2.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@headlessui/tailwindcss': 0.2.2(tailwindcss@4.3.3)
+      '@headlessui/tailwindcss': 0.2.2(tailwindcss@4.3.5)
       antlr4: 4.11.0
       class-variance-authority: 0.7.1
       clsx: 2.1.1
@@ -8115,6 +8118,8 @@ snapshots:
   tailwind-merge@3.7.0: {}
 
   tailwindcss@4.3.3: {}
+
+  tailwindcss@4.3.5: {}
 
   tapable@2.3.3: {}
 
