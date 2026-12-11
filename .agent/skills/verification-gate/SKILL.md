@@ -13,7 +13,7 @@ description: >-
 
 コード・UI・API・設定・ドキュメントの変更を完了とする前に、AI エージェントが必ず実行すべき **完了前検証ゲート（`pnpm verify`）** のチェックリストと、**UI・ユーザーフロー変更時の Playwright E2E テスト追加／更新判断基準** を定めます。
 
-ローカル開発サーバー（`pnpm dev` / `.next`）と Playwright E2E サーバー（`NEXT_DIST_DIR=".next-e2e"`）はビルド出力先を分離しているため、開発サーバー起動中でもロック競合や `stale` キャッシュ汚染を起こさずフル検証を実行できます。また、`.husky/pre-push` により `git push` 前にも `pnpm verify` が機械強制されます。
+`pnpm verify` は先頭で `pnpm clean`（`.next` および `.next-e2e` の削除）を実行してランタイム切替やブランチ移動に伴う `stale` キャッシュ不整合を防止した上で、`pnpm verify:no_clean` によるフル検証を実行します。ローカル開発サーバー（`pnpm dev` / `.next`）と Playwright E2E サーバー（`NEXT_DIST_DIR=".next-e2e"`）はビルド出力先を分離しているため、`pnpm dev` を起動したまま `.next` を削除せずに途中確認を行いたい場合はサブコマンド `pnpm verify:no_clean` を利用できます（完了報告前および `.husky/pre-push` では常にフル `pnpm verify` が強制されます）。
 
 ## Steps
 
@@ -25,15 +25,16 @@ description: >-
 pnpm verify
 ```
 
-`pnpm verify` は以下の 5 段階を順番にすべて実行します。
+`pnpm verify`（`pnpm clean && pnpm verify:no_clean`）は以下の 6 段階を順番にすべて実行します。
 
-| 実行ステップ    | コマンド            | 内訳                                                                                                          |
-| :-------------- | :------------------ | :------------------------------------------------------------------------------------------------------------ |
-| 1. 静的解析     | `pnpm lint`         | `pnpm lint:code`（Oxlint） / `pnpm lint:md`（markdownlint-cli2） / `pnpm lint:openapi`（Redocly CLI）         |
-| 2. 品質検証     | `pnpm check`        | `pnpm format:check`（Oxfmt） / `pnpm typecheck`（`next typegen && tsc --noEmit`） / `pnpm check:mermaid`      |
-| 3. ビルド       | `pnpm build`        | Next.js 本番ビルド（`.next`）                                                                                 |
-| 4. 全テスト     | `pnpm test`         | `pnpm test:small`（Vitest Node） / `pnpm test:medium`（Vitest Browser） / `pnpm test:large`（Playwright E2E） |
-| 5. Dockerビルド | `pnpm docker:build` | 本番 `Dockerfile` ビルド検証                                                                                  |
+| 実行ステップ      | コマンド            | 内訳                                                                                                          |
+| :---------------- | :------------------ | :------------------------------------------------------------------------------------------------------------ |
+| 1. キャッシュ削除 | `pnpm clean`        | `.next` および `.next-e2e` のビルドキャッシュ削除（`verify:no_clean` では省略）                               |
+| 2. 静的解析       | `pnpm lint`         | `pnpm lint:code`（Oxlint） / `pnpm lint:md`（markdownlint-cli2） / `pnpm lint:openapi`（Redocly CLI）         |
+| 3. 品質検証       | `pnpm check`        | `pnpm format:check`（Oxfmt） / `pnpm typecheck`（`next typegen && tsc --noEmit`） / `pnpm check:mermaid`      |
+| 4. ビルド         | `pnpm build`        | Next.js 本番ビルド（`.next`）                                                                                 |
+| 5. 全テスト       | `pnpm test`         | `pnpm test:small`（Vitest Node） / `pnpm test:medium`（Vitest Browser） / `pnpm test:large`（Playwright E2E） |
+| 6. Dockerビルド   | `pnpm docker:build` | 本番 `Dockerfile` ビルド検証                                                                                  |
 
 #### 実行チェックリスト
 
@@ -46,7 +47,7 @@ pnpm verify
 
 - 複数 worktree 等で並行実行する場合は、ポート競合を避けるため `PLAYWRIGHT_APP_PORT=3101 MOCK_INSTAGRAM_PORT=4011 pnpm verify` のようにポートを環境変数で上書きできます。
 - `pnpm check:mermaid` が Chrome / Chromium 未検出で失敗した場合は、エラーメッセージの案内に従ってブラウザを導入するか、`PUPPETEER_EXECUTABLE_PATH` に実行ファイルパスを指定して再実行してください。
-- キャッシュ不整合が疑われる場合は `pnpm clean`（`.next` および `.next-e2e` を削除）を実行した上で `pnpm verify` をやり直してください。
+- `pnpm dev` を起動したまま `.next` を残して途中検証したい場合は `pnpm verify:no_clean` を実行できますが、完了報告前には必ず `pnpm verify` を通過させてください。
 
 ### 2. UI・ユーザーフロー変更時の Playwright E2E テスト追加／更新判断
 
@@ -87,7 +88,7 @@ E2E テストを追加・更新すると判断した場合は、以下の SOP �
 ```markdown
 ### Verification Gate Result
 
-- [x] `pnpm verify` 通過（`lint` / `check` / `build` / `test:small` / `test:medium` / `test:large` / `docker:build` 全ステップ 0 errors、変更対象ファイルで新規 lint 警告 0 件、`lint:md` / `lint:openapi` 0 warnings）
+- [x] `pnpm verify` 通過（`clean` / `lint` / `check` / `build` / `test:small` / `test:medium` / `test:large` / `docker:build` 全ステップ 0 errors、変更対象ファイルで新規 lint 警告 0 件、`lint:md` / `lint:openapi` 0 warnings）
 - [x] E2E テスト追加・更新判断: <追加・更新した理由と対象 spec / または既存 E2E で網羅済みと判断した根拠>
 - [x] `git status` クリーン（意図しない生成物・差分なし）
 ```
