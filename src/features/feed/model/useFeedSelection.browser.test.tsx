@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { render } from "vitest-browser-react";
+import { renderHook } from "vitest-browser-react";
 import type { EpubSortOrder, FeedPostItem } from "@/types/ui";
 import { useFeedSelection } from "./useFeedSelection";
 
@@ -32,117 +31,80 @@ const initialPosts: FeedPostItem[] = [
   },
 ];
 
-/**
- * useFeedSelection の状態遷移をブラウザ上で検証するためのテスト用ハーネス。
- */
-function FeedSelectionHarness() {
-  const [sortOrder, setSortOrder] = useState<EpubSortOrder>("asc");
-  const {
-    sortedFeed,
-    selectedPosts,
-    setFeed,
-    clearFeed,
-    toggleSelect,
-    toggleChildSelect,
-    selectAll,
-    deselectAll,
-  } = useFeedSelection({ sortOrder });
-
-  const carouselPost = sortedFeed.find((post) => post.id === "p-carousel");
-
-  return (
-    <div>
-      <output data-testid="sorted-ids">{sortedFeed.map((post) => post.id).join(",")}</output>
-      <output data-testid="selected-ids">{selectedPosts.map((post) => post.id).join(",")}</output>
-      <output data-testid="carousel-children">
-        {carouselPost?.selectedChildIds === undefined
-          ? "ALL"
-          : carouselPost.selectedChildIds.join(",")}
-      </output>
-
-      <button type="button" onClick={() => setFeed(initialPosts)}>
-        投稿をセット
-      </button>
-      <button type="button" onClick={() => setSortOrder("desc")}>
-        新しい順にする
-      </button>
-      <button type="button" onClick={() => toggleSelect("p-older")}>
-        古い投稿をトグル
-      </button>
-      <button type="button" onClick={() => toggleChildSelect("p-carousel", "c1")}>
-        子画像1をトグル
-      </button>
-      <button type="button" onClick={() => toggleChildSelect("p-carousel", "c2")}>
-        子画像2をトグル
-      </button>
-      <button type="button" onClick={() => toggleSelect("p-carousel")}>
-        カルーセル親をトグル
-      </button>
-      <button type="button" onClick={deselectAll}>
-        全解除
-      </button>
-      <button type="button" onClick={selectAll}>
-        全選択
-      </button>
-      <button type="button" onClick={clearFeed}>
-        クリア
-      </button>
-    </div>
-  );
-}
-
 describe("投稿選択状態フックの振る舞い (useFeedSelection)", () => {
   it("sortOrder に応じて sortedFeed と selectedPosts の順序が同期すること", async () => {
-    const screen = await render(<FeedSelectionHarness />);
+    const { result, rerender, act } = await renderHook(
+      (props?: { sortOrder: EpubSortOrder }) =>
+        useFeedSelection({ sortOrder: props?.sortOrder ?? "asc" }),
+      { initialProps: { sortOrder: "asc" as EpubSortOrder } },
+    );
 
-    await screen.getByRole("button", { name: "投稿をセット" }).click();
-    await expect.element(screen.getByTestId("sorted-ids")).toHaveTextContent("p-older,p-carousel");
-    await expect
-      .element(screen.getByTestId("selected-ids"))
-      .toHaveTextContent("p-older,p-carousel");
+    await act(() => {
+      result.current.setFeed(initialPosts);
+    });
+    expect(result.current.sortedFeed.map((post) => post.id)).toEqual(["p-older", "p-carousel"]);
+    expect(result.current.selectedPosts.map((post) => post.id)).toEqual(["p-older", "p-carousel"]);
 
-    await screen.getByRole("button", { name: "新しい順にする" }).click();
-    await expect.element(screen.getByTestId("sorted-ids")).toHaveTextContent("p-carousel,p-older");
-    await expect
-      .element(screen.getByTestId("selected-ids"))
-      .toHaveTextContent("p-carousel,p-older");
+    await rerender({ sortOrder: "desc" });
+    expect(result.current.sortedFeed.map((post) => post.id)).toEqual(["p-carousel", "p-older"]);
+    expect(result.current.selectedPosts.map((post) => post.id)).toEqual(["p-carousel", "p-older"]);
   });
 
   it("カルーセル子画像をすべて解除すると親が除外され、親再選択で全画像選択へ復帰すること", async () => {
-    const screen = await render(<FeedSelectionHarness />);
+    const { result, act } = await renderHook(() => useFeedSelection({ sortOrder: "asc" }));
 
-    await screen.getByRole("button", { name: "投稿をセット" }).click();
-    await screen.getByRole("button", { name: "子画像1をトグル" }).click();
-    await expect.element(screen.getByTestId("carousel-children")).toHaveTextContent("c2");
+    await act(() => {
+      result.current.setFeed(initialPosts);
+    });
+    await act(() => {
+      result.current.toggleChildSelect("p-carousel", "c1");
+    });
+    expect(
+      result.current.sortedFeed.find((post) => post.id === "p-carousel")?.selectedChildIds,
+    ).toEqual(["c2"]);
 
-    await screen.getByRole("button", { name: "子画像2をトグル" }).click();
-    await expect.element(screen.getByTestId("selected-ids")).toHaveTextContent("p-older");
-    await expect.element(screen.getByTestId("carousel-children")).toHaveTextContent("");
+    await act(() => {
+      result.current.toggleChildSelect("p-carousel", "c2");
+    });
+    expect(result.current.selectedPosts.map((post) => post.id)).toEqual(["p-older"]);
+    expect(
+      result.current.sortedFeed.find((post) => post.id === "p-carousel")?.selectedChildIds,
+    ).toEqual([]);
 
-    await screen.getByRole("button", { name: "カルーセル親をトグル" }).click();
-    await expect
-      .element(screen.getByTestId("selected-ids"))
-      .toHaveTextContent("p-older,p-carousel");
-    await expect.element(screen.getByTestId("carousel-children")).toHaveTextContent("ALL");
+    await act(() => {
+      result.current.toggleSelect("p-carousel");
+    });
+    expect(result.current.selectedPosts.map((post) => post.id)).toEqual(["p-older", "p-carousel"]);
+    expect(
+      result.current.sortedFeed.find((post) => post.id === "p-carousel")?.selectedChildIds,
+    ).toBeUndefined();
   });
 
   it("単体トグル・全解除・全選択・clearFeed で投稿一覧と選択状態が正しく更新されること", async () => {
-    const screen = await render(<FeedSelectionHarness />);
+    const { result, act } = await renderHook(() => useFeedSelection({ sortOrder: "asc" }));
 
-    await screen.getByRole("button", { name: "投稿をセット" }).click();
-    await screen.getByRole("button", { name: "古い投稿をトグル" }).click();
-    await expect.element(screen.getByTestId("selected-ids")).toHaveTextContent("p-carousel");
+    await act(() => {
+      result.current.setFeed(initialPosts);
+    });
+    await act(() => {
+      result.current.toggleSelect("p-older");
+    });
+    expect(result.current.selectedPosts.map((post) => post.id)).toEqual(["p-carousel"]);
 
-    await screen.getByRole("button", { name: "全解除" }).click();
-    await expect.element(screen.getByTestId("selected-ids")).toHaveTextContent("");
+    await act(() => {
+      result.current.deselectAll();
+    });
+    expect(result.current.selectedPosts).toEqual([]);
 
-    await screen.getByRole("button", { name: "全選択" }).click();
-    await expect
-      .element(screen.getByTestId("selected-ids"))
-      .toHaveTextContent("p-older,p-carousel");
+    await act(() => {
+      result.current.selectAll();
+    });
+    expect(result.current.selectedPosts.map((post) => post.id)).toEqual(["p-older", "p-carousel"]);
 
-    await screen.getByRole("button", { name: "クリア" }).click();
-    await expect.element(screen.getByTestId("sorted-ids")).toHaveTextContent("");
-    await expect.element(screen.getByTestId("selected-ids")).toHaveTextContent("");
+    await act(() => {
+      result.current.clearFeed();
+    });
+    expect(result.current.sortedFeed).toEqual([]);
+    expect(result.current.selectedPosts).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { renderHook } from "vitest-browser-react";
 
 /** セッション状態・サインイン・サインアウトの遷移を検証するための Better Auth モック */
 const authMocks = vi.hoisted(() => ({
@@ -23,39 +23,6 @@ vi.mock("@/lib/auth-client", async (importOriginal) => {
 
 import { useAuthFlow } from "./useAuthFlow";
 
-function AuthFlowHarness({
-  onError,
-  onResetDemo,
-  onLoggedOut,
-}: {
-  onError: (msg: string | null) => void;
-  onResetDemo: () => void;
-  onLoggedOut: () => void;
-}) {
-  const flow = useAuthFlow({ onError, onResetDemo, onLoggedOut });
-
-  return (
-    <div>
-      <p data-testid="mode">{flow.appMode}</p>
-      <p data-testid="username">{flow.username}</p>
-      <p data-testid="loading">{String(flow.loadingLogin)}</p>
-      <p data-testid="notice">{flow.logoutNotice?.username ?? ""}</p>
-      <button type="button" onClick={() => void flow.handleLogin()}>
-        ログイン
-      </button>
-      <button type="button" onClick={() => void flow.handleLogout()}>
-        ログアウト
-      </button>
-      <button type="button" onClick={flow.enterDemoMode}>
-        デモ開始
-      </button>
-      <button type="button" onClick={flow.dismissLogoutNotice}>
-        通知を閉じる
-      </button>
-    </div>
-  );
-}
-
 describe("認証フローフック (useAuthFlow)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -68,30 +35,36 @@ describe("認証フローフック (useAuthFlow)", () => {
     authMocks.signInWithInstagram.mockRejectedValue(new Error("OAuth 認証エラー"));
     const onError = vi.fn();
 
-    const screen = await render(
-      <AuthFlowHarness onError={onError} onResetDemo={vi.fn()} onLoggedOut={vi.fn()} />,
+    const { result, act } = await renderHook(() =>
+      useAuthFlow({ onError, onResetDemo: vi.fn(), onLoggedOut: vi.fn() }),
     );
 
-    await screen.getByRole("button", { name: "ログイン" }).click();
+    await act(async () => {
+      await result.current.handleLogin();
+    });
 
     expect(onError).toHaveBeenLastCalledWith("OAuth 認証エラー");
-    await expect.element(screen.getByTestId("loading")).toHaveTextContent("false");
+    expect(result.current.loadingLogin).toBe(false);
   });
 
   it("デモモード中のログアウトは signOut を呼ばず onResetDemo を実行すること", async () => {
     const onResetDemo = vi.fn();
-    const screen = await render(
-      <AuthFlowHarness onError={vi.fn()} onResetDemo={onResetDemo} onLoggedOut={vi.fn()} />,
+    const { result, act } = await renderHook(() =>
+      useAuthFlow({ onError: vi.fn(), onResetDemo, onLoggedOut: vi.fn() }),
     );
 
-    await screen.getByRole("button", { name: "デモ開始" }).click();
-    await expect.element(screen.getByTestId("mode")).toHaveTextContent("demo");
+    await act(() => {
+      result.current.enterDemoMode();
+    });
+    expect(result.current.appMode).toBe("demo");
 
-    await screen.getByRole("button", { name: "ログアウト" }).click();
+    await act(async () => {
+      await result.current.handleLogout();
+    });
 
     expect(authMocks.signOut).not.toHaveBeenCalled();
     expect(onResetDemo).toHaveBeenCalledTimes(1);
-    await expect.element(screen.getByTestId("mode")).toHaveTextContent("real");
+    expect(result.current.appMode).toBe("real");
   });
 
   it("通常ログアウト時に signOut と onLoggedOut を呼び、ログアウト通知のセットと解除ができること", async () => {
@@ -101,17 +74,21 @@ describe("認証フローフック (useAuthFlow)", () => {
     });
     const onLoggedOut = vi.fn();
 
-    const screen = await render(
-      <AuthFlowHarness onError={vi.fn()} onResetDemo={vi.fn()} onLoggedOut={onLoggedOut} />,
+    const { result, act } = await renderHook(() =>
+      useAuthFlow({ onError: vi.fn(), onResetDemo: vi.fn(), onLoggedOut }),
     );
 
-    await screen.getByRole("button", { name: "ログアウト" }).click();
+    await act(async () => {
+      await result.current.handleLogout();
+    });
 
     expect(authMocks.signOut).toHaveBeenCalledTimes(1);
     expect(onLoggedOut).toHaveBeenCalledTimes(1);
-    await expect.element(screen.getByTestId("notice")).toHaveTextContent("alice");
+    expect(result.current.logoutNotice).toEqual({ username: "alice" });
 
-    await screen.getByRole("button", { name: "通知を閉じる" }).click();
-    await expect.element(screen.getByTestId("notice")).toHaveTextContent("");
+    await act(() => {
+      result.current.dismissLogoutNotice();
+    });
+    expect(result.current.logoutNotice).toBeNull();
   });
 });
