@@ -256,7 +256,7 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
       />,
     );
 
-    await expect.element(screen.getByTestId("suggestions")).toHaveTextContent(/100日チャレンジ/);
+    await expect.element(screen.getByTestId("suggestions")).toMatchTextContent(/100日チャレンジ/);
 
     await screen.getByRole("button", { name: "デモ条件適用" }).click();
     await expect.element(screen.getByTestId("hashtag")).toHaveTextContent("100日チャレンジ");

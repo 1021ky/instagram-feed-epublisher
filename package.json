@@ -66,8 +66,7 @@
     "@vitejs/devtools-rolldown": "0.9.1",
     "@vitejs/devtools-vite": "0.9.1",
     "@vitejs/plugin-react": "6.3.1",
-    "@vitest/browser": "4.1.11",
-    "@vitest/browser-playwright": "4.1.11",
+    "@vitest/browser-playwright": "5.1.2",
     "eslint-import-resolver-typescript": "4.4.5",
     "eslint-plugin-boundaries": "7.4.5",
     "husky": "9.1.7",
@@ -79,7 +78,7 @@
     "tailwindcss": "4.3.5",
     "typescript": "^6.0.3",
     "vite": "8.4.1",
-    "vitest": "4.1.11",
+    "vitest": "5.1.2",
     "vitest-browser-react": "2.3.0",
     "zod-openapi": "6.0.3"
   },
