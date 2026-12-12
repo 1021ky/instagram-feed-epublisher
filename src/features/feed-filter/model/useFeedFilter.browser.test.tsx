@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { renderHook } from "vitest-browser-react";
 import type { FeedPostItem } from "@/types/ui";
-import { useFeedFilter, type UseFeedFilterOptions } from "./useFeedFilter";
+import { useFeedFilter } from "./useFeedFilter";
 
 /** ブラウザテスト内でモックへ差し替える前のグローバル fetch の退避参照 */
 const originalFetch = globalThis.fetch;
@@ -14,49 +14,6 @@ function createJsonResponse(body: unknown, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json" },
   });
-}
-
-/**
- * useFeedFilter の状態と操作をブラウザ上で検証するためのハーネスコンポーネント。
- */
-function FeedFilterHarness(props: UseFeedFilterOptions) {
-  const state = useFeedFilter(props);
-
-  return (
-    <div>
-      <p data-testid="hashtag">{state.filter.hashtag ?? ""}</p>
-      <p data-testid="fetch-filter-hashtag">{state.fetchFilter.hashtag ?? ""}</p>
-      <p data-testid="fetch-filter-sort">{state.fetchFilter.sortOrder ?? ""}</p>
-      <p data-testid="collapsed">{String(state.isFilterCollapsed)}</p>
-      <p data-testid="has-fetched">{String(state.hasFetched)}</p>
-      <p data-testid="loading-hashtags">{String(state.isLoadingHashtags)}</p>
-      <p data-testid="suggestions">{state.hashtagSuggestions.map((s) => s.tag).join(",")}</p>
-      <button type="button" onClick={() => void state.handleFetch()}>
-        取得実行
-      </button>
-      <button type="button" onClick={state.applyDemoFilter}>
-        デモ条件適用
-      </button>
-      <button type="button" onClick={state.resetFilter}>
-        条件リセット
-      </button>
-      <button type="button" onClick={state.toggleFilterCollapsed}>
-        折りたたみ切替
-      </button>
-      <button
-        type="button"
-        onClick={() =>
-          state.setFilter((prev) => ({
-            ...prev,
-            startDate: "2026-10-21",
-            endDate: "2026-10-20",
-          }))
-        }
-      >
-        逆転期間を設定
-      </button>
-    </div>
-  );
 }
 
 describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
@@ -78,19 +35,21 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
       }),
     );
 
-    const screen = await render(
-      <FeedFilterHarness
-        isLoggedIn={true}
-        isDemoMode={false}
-        canUseApp={true}
-        sortOrder="asc"
-        onError={vi.fn()}
-        onFeedFetched={vi.fn()}
-      />,
+    const { result } = await renderHook(() =>
+      useFeedFilter({
+        isLoggedIn: true,
+        isDemoMode: false,
+        canUseApp: true,
+        sortOrder: "asc",
+        onError: vi.fn(),
+        onFeedFetched: vi.fn(),
+      }),
     );
 
-    await expect.element(screen.getByTestId("suggestions")).toHaveTextContent("京都カフェ");
-    await expect.element(screen.getByTestId("loading-hashtags")).toHaveTextContent("false");
+    await vi.waitFor(() => {
+      expect(result.current.isLoadingHashtags).toBe(false);
+    });
+    expect(result.current.hashtagSuggestions.map((s) => s.tag)).toEqual(["京都カフェ"]);
   });
 
   it("ハッシュタグ候補取得 API が失敗してもエラー通知せず空配列へフォールバックし、テスト環境では警告ログを抑止すること", async () => {
@@ -98,19 +57,21 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
     const onError = vi.fn();
     globalThis.fetch = vi.fn().mockResolvedValue(createJsonResponse({ error: "API error" }, 500));
 
-    const screen = await render(
-      <FeedFilterHarness
-        isLoggedIn={true}
-        isDemoMode={false}
-        canUseApp={true}
-        sortOrder="asc"
-        onError={onError}
-        onFeedFetched={vi.fn()}
-      />,
+    const { result } = await renderHook(() =>
+      useFeedFilter({
+        isLoggedIn: true,
+        isDemoMode: false,
+        canUseApp: true,
+        sortOrder: "asc",
+        onError,
+        onFeedFetched: vi.fn(),
+      }),
     );
 
-    await expect.element(screen.getByTestId("loading-hashtags")).toHaveTextContent("false");
-    await expect.element(screen.getByTestId("suggestions")).toHaveTextContent("");
+    await vi.waitFor(() => {
+      expect(result.current.isLoadingHashtags).toBe(false);
+    });
+    expect(result.current.hashtagSuggestions).toEqual([]);
     expect(onError).not.toHaveBeenCalled();
     expect(warnSpy).not.toHaveBeenCalled();
   });
@@ -120,18 +81,20 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
     const fetchMock = vi.fn();
     globalThis.fetch = fetchMock;
 
-    const screen = await render(
-      <FeedFilterHarness
-        isLoggedIn={false}
-        isDemoMode={false}
-        canUseApp={false}
-        sortOrder="asc"
-        onError={onError}
-        onFeedFetched={vi.fn()}
-      />,
+    const { result, act } = await renderHook(() =>
+      useFeedFilter({
+        isLoggedIn: false,
+        isDemoMode: false,
+        canUseApp: false,
+        sortOrder: "asc",
+        onError,
+        onFeedFetched: vi.fn(),
+      }),
     );
 
-    await screen.getByRole("button", { name: "取得実行" }).click();
+    await act(async () => {
+      await result.current.handleFetch();
+    });
 
     expect(onError).toHaveBeenCalledWith("先にログインしてください");
     expect(fetchMock).not.toHaveBeenCalled();
@@ -148,19 +111,31 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
     }) as typeof fetch;
     globalThis.fetch = fetchMock;
 
-    const screen = await render(
-      <FeedFilterHarness
-        isLoggedIn={true}
-        isDemoMode={false}
-        canUseApp={true}
-        sortOrder="asc"
-        onError={onError}
-        onFeedFetched={vi.fn()}
-      />,
+    const { result, act } = await renderHook(() =>
+      useFeedFilter({
+        isLoggedIn: true,
+        isDemoMode: false,
+        canUseApp: true,
+        sortOrder: "asc",
+        onError,
+        onFeedFetched: vi.fn(),
+      }),
     );
 
-    await screen.getByRole("button", { name: "逆転期間を設定" }).click();
-    await screen.getByRole("button", { name: "取得実行" }).click();
+    await vi.waitFor(() => {
+      expect(result.current.isLoadingHashtags).toBe(false);
+    });
+
+    await act(() => {
+      result.current.setFilter((prev) => ({
+        ...prev,
+        startDate: "2026-10-21",
+        endDate: "2026-10-20",
+      }));
+    });
+    await act(async () => {
+      await result.current.handleFetch();
+    });
 
     expect(onError).toHaveBeenCalledWith("開始日は終了日以前の日付を指定してください");
     expect(fetchMock).not.toHaveBeenCalledWith(
@@ -189,22 +164,28 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
       });
     }) as typeof fetch;
 
-    const screen = await render(
-      <FeedFilterHarness
-        isLoggedIn={true}
-        isDemoMode={false}
-        canUseApp={true}
-        sortOrder="asc"
-        onError={vi.fn()}
-        onFeedFetched={onFeedFetched}
-        onFetchSuccess={onFetchSuccess}
-      />,
+    const { result, act } = await renderHook(() =>
+      useFeedFilter({
+        isLoggedIn: true,
+        isDemoMode: false,
+        canUseApp: true,
+        sortOrder: "asc",
+        onError: vi.fn(),
+        onFeedFetched,
+        onFetchSuccess,
+      }),
     );
 
-    await screen.getByRole("button", { name: "取得実行" }).click();
+    await vi.waitFor(() => {
+      expect(result.current.isLoadingHashtags).toBe(false);
+    });
 
-    await expect.element(screen.getByTestId("collapsed")).toHaveTextContent("true");
-    await expect.element(screen.getByTestId("has-fetched")).toHaveTextContent("true");
+    await act(async () => {
+      await result.current.handleFetch();
+    });
+
+    expect(result.current.isFilterCollapsed).toBe(true);
+    expect(result.current.hasFetched).toBe(true);
     expect(onFeedFetched).toHaveBeenCalledWith([
       expect.objectContaining({ id: "post-1", selected: true }),
     ]);
@@ -222,22 +203,28 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
       return createJsonResponse({ items: [] });
     }) as typeof fetch;
 
-    const screen = await render(
-      <FeedFilterHarness
-        isLoggedIn={true}
-        isDemoMode={false}
-        canUseApp={true}
-        sortOrder="asc"
-        onError={onError}
-        onFeedFetched={vi.fn()}
-        onFetchSuccess={onFetchSuccess}
-      />,
+    const { result, act } = await renderHook(() =>
+      useFeedFilter({
+        isLoggedIn: true,
+        isDemoMode: false,
+        canUseApp: true,
+        sortOrder: "asc",
+        onError,
+        onFeedFetched: vi.fn(),
+        onFetchSuccess,
+      }),
     );
 
-    await screen.getByRole("button", { name: "取得実行" }).click();
+    await vi.waitFor(() => {
+      expect(result.current.isLoadingHashtags).toBe(false);
+    });
 
-    await expect.element(screen.getByTestId("collapsed")).toHaveTextContent("false");
-    await expect.element(screen.getByTestId("has-fetched")).toHaveTextContent("true");
+    await act(async () => {
+      await result.current.handleFetch();
+    });
+
+    expect(result.current.isFilterCollapsed).toBe(false);
+    expect(result.current.hasFetched).toBe(true);
     expect(onError).toHaveBeenLastCalledWith(
       "フィードが取得できませんでした。指定した条件に該当する投稿がないか、アカウントに投稿がありません。",
     );
@@ -245,30 +232,32 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
   });
 
   it("デモ条件適用とリセットでフィルター状態とサンプルハッシュタグ候補が切り替わること", async () => {
-    const screen = await render(
-      <FeedFilterHarness
-        isLoggedIn={false}
-        isDemoMode={true}
-        canUseApp={true}
-        sortOrder="asc"
-        onError={vi.fn()}
-        onFeedFetched={vi.fn()}
-      />,
+    const { result, act } = await renderHook(() =>
+      useFeedFilter({
+        isLoggedIn: false,
+        isDemoMode: true,
+        canUseApp: true,
+        sortOrder: "asc",
+        onError: vi.fn(),
+        onFeedFetched: vi.fn(),
+      }),
     );
 
-    await expect.element(screen.getByTestId("suggestions")).toMatchTextContent(/100日チャレンジ/);
+    expect(result.current.hashtagSuggestions.map((s) => s.tag)).toContain("100日チャレンジ");
 
-    await screen.getByRole("button", { name: "デモ条件適用" }).click();
-    await expect.element(screen.getByTestId("hashtag")).toHaveTextContent("100日チャレンジ");
-    await expect
-      .element(screen.getByTestId("fetch-filter-hashtag"))
-      .toHaveTextContent("100日チャレンジ");
-    await expect.element(screen.getByTestId("fetch-filter-sort")).toHaveTextContent("asc");
-    await expect.element(screen.getByTestId("has-fetched")).toHaveTextContent("true");
+    await act(() => {
+      result.current.applyDemoFilter();
+    });
+    expect(result.current.filter.hashtag).toBe("100日チャレンジ");
+    expect(result.current.fetchFilter.hashtag).toBe("100日チャレンジ");
+    expect(result.current.fetchFilter.sortOrder).toBe("asc");
+    expect(result.current.hasFetched).toBe(true);
 
-    await screen.getByRole("button", { name: "条件リセット" }).click();
-    await expect.element(screen.getByTestId("hashtag")).toHaveTextContent("");
-    await expect.element(screen.getByTestId("fetch-filter-hashtag")).toHaveTextContent("");
-    await expect.element(screen.getByTestId("has-fetched")).toHaveTextContent("false");
+    await act(() => {
+      result.current.resetFilter();
+    });
+    expect(result.current.filter.hashtag).toBe("");
+    expect(result.current.fetchFilter.hashtag).toBeUndefined();
+    expect(result.current.hasFetched).toBe(false);
   });
 });
