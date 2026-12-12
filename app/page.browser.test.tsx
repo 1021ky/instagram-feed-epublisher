@@ -217,7 +217,7 @@ describe("トップページ全体の結合振る舞い", () => {
       await postListSection.getByRole("button", { name: "新しい順" }).click();
       await expect
         .element(postListSection.getByRole("article").first())
-        .toHaveTextContent(/Day 100 の記録です。/);
+        .toMatchTextContent(/Day 100 の記録です。/);
       await expect
         .element(screen.getByText(/Step 2 の並び順（新しい順）で組版されます/))
         .toBeVisible();
@@ -419,7 +419,7 @@ describe("トップページ全体の結合振る舞い", () => {
 
       const summarySection = screen.getByRole("region", { name: "フィード絞り込み条件サマリー" });
       await expect.element(summarySection).toBeVisible();
-      await expect.element(summarySection).toHaveTextContent(/#京都カフェ \/ 全期間 \/ 1件取得中/);
+      await expect.element(summarySection).toMatchTextContent(/#京都カフェ \/ 全期間 \/ 1件取得中/);
 
       await summarySection.getByRole("button", { name: /絞り込み条件を展開/ }).click();
       await expect.element(filterSection).toBeVisible();

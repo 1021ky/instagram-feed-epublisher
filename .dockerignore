@@ -5,6 +5,7 @@
 node_modules
 .next
 .next-e2e
+.vitest
 certs
 .env*
 !*.env.example
