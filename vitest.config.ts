@@ -1,13 +1,14 @@
 import { createRequire } from "node:module";
 import path from "path";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
 
 const require = createRequire(import.meta.url);
 const serverOnlyPackageDir = path.dirname(require.resolve("server-only"));
 const serverOnlyReactServerEntry = path.join(serverOnlyPackageDir, "empty.js");
 const isVitestRuntime = Boolean(process.env.VITEST);
+const isHtmlReportEnabled = process.env.VITEST_HTML_REPORT === "true";
 
 const commonAlias = {
   "@": path.resolve(import.meta.dirname, "./src"),
@@ -15,6 +16,9 @@ const commonAlias = {
 
 export default defineConfig({
   test: {
+    ...(isHtmlReportEnabled
+      ? { reporters: [...configDefaults.reporters, ["html", { singleFile: true }]] }
+      : {}),
     projects: [
       {
         plugins: [react()],
@@ -96,6 +100,7 @@ export default defineConfig({
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
+            traceView: { mode: "failure-only", ariaSnapshot: true },
           },
         },
       },

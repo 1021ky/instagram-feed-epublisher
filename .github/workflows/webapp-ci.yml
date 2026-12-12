@@ -71,7 +71,25 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Medium tests
+        id: medium-tests
+        env:
+          VITEST_HTML_REPORT: "true"
         run: pnpm test:medium
+
+      - name: Upload Vitest Browser HTML report
+        if: ${{ failure() && steps.medium-tests.outcome == 'failure' }}
+        id: upload-vitest-report
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitest-browser-report
+          path: .vitest/index.html
+          archive: false
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Link Vitest Browser HTML report
+        if: ${{ failure() && steps.upload-vitest-report.outputs.artifact-url != '' }}
+        run: echo "::notice title=Vitest Browser HTML report::https://viewer.vitest.dev/?url=${{ steps.upload-vitest-report.outputs.artifact-url }}"
 
       - name: Large tests
         run: pnpm test:large
