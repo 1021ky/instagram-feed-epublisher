@@ -94,9 +94,7 @@ export async function prepareChapters(input: ChapterPreparationInput): Promise<E
     } else {
       fallbackImageCount += 1;
     }
-    const images = imagesByChapter.get(result.chapterPlanIndex) ?? [];
-    images.push(result.image);
-    imagesByChapter.set(result.chapterPlanIndex, images);
+    imagesByChapter.getOrInsertComputed(result.chapterPlanIndex, () => []).push(result.image);
   }
 
   logger.info("Media download completed", {

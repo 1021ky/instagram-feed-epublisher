@@ -6,10 +6,6 @@
  */
 import type { Locator, Page } from "@playwright/test";
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 export class FeedFilterPage {
   readonly page: Page;
   readonly filterSection: Locator;
@@ -75,7 +71,7 @@ export class FeedFilterPage {
   getHashtagChipButton(tagName: string): Locator {
     const normalized = tagName.replace(/^[#＃]/, "");
     return this.hashtagChipGroup.getByRole("button", {
-      name: new RegExp(`^#${escapeRegExp(normalized)}\\s*\\(\\d+\\)`),
+      name: new RegExp(`^#${RegExp.escape(normalized)}\\s*\\(\\d+\\)`),
     });
   }
 

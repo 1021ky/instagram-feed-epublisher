@@ -117,9 +117,10 @@ describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
     expect(chapter2).toMatch(/<img\b[^>]*width="1176"[^>]*height="1183"[^>]*\/>/);
     expect(chapter2).toMatch(/<img\b[^>]*width="602"[^>]*height="603"[^>]*\/>/);
 
-    const embeddedImages = [...entries.entries()].filter(
-      ([name]) => name.startsWith("OEBPS/images/") && !name.endsWith("/"),
-    );
+    const embeddedImages = entries
+      .entries()
+      .filter(([name]) => name.startsWith("OEBPS/images/") && !name.endsWith("/"))
+      .toArray();
     expect(embeddedImages).toHaveLength(3);
     for (const [, imageBuffer] of embeddedImages) {
       const meta = await sharp(imageBuffer).metadata();
@@ -130,9 +131,7 @@ describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
       expect(meta.height ?? 0).toBeLessThanOrEqual(1200);
     }
 
-    const coverEntry = [...entries.entries()].find(([name]) =>
-      /^OEBPS\/cover\.(jpe?g)$/.test(name),
-    );
+    const coverEntry = entries.entries().find(([name]) => /^OEBPS\/cover\.(jpe?g)$/.test(name));
     expect(coverEntry).toBeDefined();
     const coverMeta = await sharp(coverEntry![1]).metadata();
     expect(coverMeta.format).toBe("jpeg");
@@ -161,9 +160,10 @@ describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
     expect(chapter).not.toContain("<style>");
     expect(chapter).toMatch(/<img\b[^>]*width="\d+"[^>]*height="\d+"[^>]*\/>/);
 
-    const embeddedImages = [...entries.entries()].filter(
-      ([name]) => name.startsWith("OEBPS/images/") && !name.endsWith("/"),
-    );
+    const embeddedImages = entries
+      .entries()
+      .filter(([name]) => name.startsWith("OEBPS/images/") && !name.endsWith("/"))
+      .toArray();
     expect(embeddedImages).toHaveLength(1);
     const meta = await sharp(embeddedImages[0][1]).metadata();
     expect(meta.format).toBe("jpeg");
