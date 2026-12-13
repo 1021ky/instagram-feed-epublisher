@@ -97,21 +97,23 @@ export function ExportModal({ progress, isOpen, onClose, onDownload }: ExportMod
       {isCompleted && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-5">
           <section className="bg-slate-50/80 rounded-xl p-3.5 border border-slate-200/70">
-            <h3 className="text-xs sm:text-sm font-bold text-slate-800 mb-1.5">Send to Kindle</h3>
+            <h3 className="text-xs sm:text-sm font-bold text-slate-800 mb-1.5">
+              Apple Books / Google Play Books
+            </h3>
             <ol className="text-[11px] sm:text-xs text-slate-500 space-y-1 pl-4 list-decimal leading-relaxed m-0">
-              <li>ダウンロードした EPUB を開く</li>
-              <li>Amazon の「Send to Kindle」へアップロード</li>
-              <li>Kindle ライブラリ同期後に端末で読む</li>
+              <li>ダウンロードした EPUB を端末や PC に保存してください</li>
+              <li>Apple Books や Google Play Books へ追加・アップロードしてください</li>
+              <li>見開きや単ページで写真集として閲覧できます</li>
             </ol>
           </section>
           <section className="bg-slate-50/80 rounded-xl p-3.5 border border-slate-200/70">
             <h3 className="text-xs sm:text-sm font-bold text-slate-800 mb-1.5">
-              Apple Books / Kobo
+              Amazon KDP（Kindle）
             </h3>
             <ol className="text-[11px] sm:text-xs text-slate-500 space-y-1 pl-4 list-decimal leading-relaxed m-0">
-              <li>ダウンロードした EPUB を Files または Finder に保存</li>
-              <li>Apple Books や Kobo Desktop / アプリへ追加</li>
-              <li>ライブラリから表紙付きで閲覧</li>
+              <li>ダウンロードした EPUB を Kindle Previewer で開いてください</li>
+              <li>見開き表示や画像・テキストの仕上がりを確認してください</li>
+              <li>Kindle Direct Publishing（KDP）へ原稿としてアップロードできます</li>
             </ol>
           </section>
         </div>

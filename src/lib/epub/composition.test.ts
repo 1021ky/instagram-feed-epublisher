@@ -119,8 +119,9 @@ describe("EPUB 生成 Composition Root (generateFeedEpub / generateDemoEpub)", (
       expect(itemCount).toBe(1);
       const entries = readEpubEntries(buffer);
       expect(entries.get("mimetype")?.toString("utf8")).toBe("application/epub+zip");
-      expect(entries.has("OEBPS/feed-2.xhtml")).toBe(true);
-      expect(entries.has("OEBPS/feed-1.xhtml")).toBe(false);
+      expect(entries.has("OEBPS/feed-2-photo-1.xhtml")).toBe(true);
+      expect(entries.has("OEBPS/feed-2-caption-1.xhtml")).toBe(true);
+      expect(entries.has("OEBPS/feed-1-photo-1.xhtml")).toBe(false);
     });
 
     it("fetchGraphMedia が InstagramGraphApiError を送出した場合にそのまま伝播すること", async () => {
@@ -152,8 +153,13 @@ describe("EPUB 生成 Composition Root (generateFeedEpub / generateDemoEpub)", (
           selectedMediaIds: ["demo-001", "demo-002"],
         },
         expectedCount: 2,
-        presentChapters: ["OEBPS/demo-001.xhtml", "OEBPS/demo-002.xhtml"],
-        absentChapters: ["OEBPS/demo-003.xhtml"],
+        presentChapters: [
+          "OEBPS/demo-001-photo-1.xhtml",
+          "OEBPS/demo-001-caption-1.xhtml",
+          "OEBPS/demo-002-photo-1.xhtml",
+          "OEBPS/demo-002-caption-1.xhtml",
+        ],
+        absentChapters: ["OEBPS/demo-003-photo-1.xhtml"],
       },
       {
         label: "excludedMediaIds で対象デモ投稿を除外",
@@ -162,8 +168,13 @@ describe("EPUB 生成 Composition Root (generateFeedEpub / generateDemoEpub)", (
           excludedMediaIds: ["demo-002"],
         },
         expectedCount: 2,
-        presentChapters: ["OEBPS/demo-001.xhtml", "OEBPS/demo-003.xhtml"],
-        absentChapters: ["OEBPS/demo-002.xhtml"],
+        presentChapters: [
+          "OEBPS/demo-001-photo-1.xhtml",
+          "OEBPS/demo-001-caption-1.xhtml",
+          "OEBPS/demo-003-photo-1.xhtml",
+          "OEBPS/demo-003-caption-1.xhtml",
+        ],
+        absentChapters: ["OEBPS/demo-002-photo-1.xhtml"],
       },
     ])(
       "サーバー側デモデータ正本に対して $label した有効な EPUB を返すこと",

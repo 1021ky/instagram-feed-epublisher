@@ -1,8 +1,9 @@
 /**
- * @file EPUB 実生成パイプライン（画像最適化・width/height属性・外部style.css統一・表紙軽量化）の結合テスト。
+ * @file 固定レイアウト EPUB 3 実生成パイプライン（画像最適化・見開き分離・長文分割・サブセットTTF・1600x2560表紙・XHTML検証）の結合テスト。
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { parseHTML } from "linkedom";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
@@ -17,8 +18,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
-  it("フィクスチャ画像（単体・カルーセル）から生成した EPUB が軽量化され、XHTML に width/height 付与と外部 style.css 統一が反映されていること", async () => {
+describe("固定レイアウト EPUB 3 実生成出力の結合検証 (renderEpubToBuffer)", () => {
+  it("単体・カルーセル・長文キャプション投稿から 3 ストア準拠の固定レイアウト EPUB 3 が軽量に生成され全 XHTML・アセット参照が整合していること", async () => {
     const fixture1Path = path.resolve(
       process.cwd(),
       "src/__fixtures__/images/feed_img_sample01.png",
@@ -50,12 +51,14 @@ describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
       } as Response;
     });
 
+    const longCaption = "京都の街並みを記録した写真集の長文キャプションです。".repeat(60);
+
     const epubBuffer = await renderEpubToBuffer(
       {
         items: [
           {
             id: "p1",
-            caption: "サンプル投稿1",
+            caption: longCaption,
             media_url: "https://example.com/sample01.png",
             permalink: "https://www.instagram.com/p/sample1/",
             timestamp: "2026-01-01T00:00:00.000Z",
@@ -84,7 +87,7 @@ describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
           },
         ],
         metadata: {
-          title: "結合テスト書籍",
+          title: "結合テスト写真集",
           author: "テスト著者",
           contact: "test@example.com",
           instagramUrl: "https://www.instagram.com/test/",
@@ -96,26 +99,57 @@ describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
     );
 
     const rawInputTotal = fixture1.length * 2 + fixture2.length;
-    // 非圧縮 PNG 合計（約 1.24MB）から大幅に削減されていること
-    expect(epubBuffer.length).toBeLessThan(rawInputTotal * 0.4);
+    // サブセット TTF 2本を含めても元の非圧縮 PNG 合計より十分に軽量であること
+    expect(epubBuffer.length).toBeLessThan(rawInputTotal * 0.75);
 
     const entries = readEpubEntries(epubBuffer);
 
     const styleCss = entries.get("OEBPS/style.css")?.toString("utf-8") ?? "";
-    expect(styleCss).toContain("max-width: 100%");
-    expect(styleCss).toContain(".carousel-page");
+    expect(styleCss).toContain(".photo-page");
+    expect(styleCss).toContain(".caption-page");
+    expect(styleCss).toContain("fonts/NotoSansJP-Regular.ttf");
 
-    const chapter1 = entries.get("OEBPS/p1.xhtml")?.toString("utf-8") ?? "";
-    const chapter2 = entries.get("OEBPS/p2.xhtml")?.toString("utf-8") ?? "";
+    const opf = entries.get("OEBPS/content.opf")?.toString("utf-8") ?? "";
+    expect(opf).toContain('<meta property="rendition:layout">pre-paginated</meta>');
+    expect(opf).toContain('<meta name="fixed-layout" content="true" />');
+    expect(opf).toContain('<meta name="original-resolution" content="1200x1920" />');
+    expect(opf).toContain('media-type="font/ttf"');
 
-    expect(chapter1).toContain('<link rel="stylesheet" type="text/css" href="style.css" />');
-    expect(chapter1).not.toContain("<style>");
-    expect(chapter1).toMatch(/<img\b[^>]*width="602"[^>]*height="603"[^>]*\/>/);
+    // 投稿 p1 は写真 1 枚 + 長文キャプション複数ページへ分割されること
+    expect(entries.has("OEBPS/p1-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/p1-caption-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/p1-caption-2.xhtml")).toBe(true);
 
-    expect(chapter2).toContain('<link rel="stylesheet" type="text/css" href="style.css" />');
-    expect(chapter2).not.toContain("<style>");
-    expect(chapter2).toMatch(/<img\b[^>]*width="1176"[^>]*height="1183"[^>]*\/>/);
-    expect(chapter2).toMatch(/<img\b[^>]*width="602"[^>]*height="603"[^>]*\/>/);
+    // 投稿 p2 はカルーセル写真 2 枚 + キャプション 1 ページへ展開されること
+    expect(entries.has("OEBPS/p2-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/p2-photo-2.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/p2-caption-1.xhtml")).toBe(true);
+
+    // 全 XHTML ファイルが viewport 宣言を持ち、XML パースエラー 0 件であること
+    const xhtmlEntries = [...entries.entries()].filter(([name]) => name.endsWith(".xhtml"));
+    expect(xhtmlEntries.length).toBeGreaterThanOrEqual(7);
+    for (const [, buf] of xhtmlEntries) {
+      const content = buf.toString("utf-8");
+      expect(content).toContain('<meta name="viewport" content="width=1200, height=1920" />');
+      expect(content).not.toContain("<style>");
+      const { document } = parseHTML(content);
+      expect(document.querySelectorAll("parsererror")).toHaveLength(0);
+    }
+
+    const p1Photo = entries.get("OEBPS/p1-photo-1.xhtml")?.toString("utf-8") ?? "";
+    const p2Photo1 = entries.get("OEBPS/p2-photo-1.xhtml")?.toString("utf-8") ?? "";
+    const p2Photo2 = entries.get("OEBPS/p2-photo-2.xhtml")?.toString("utf-8") ?? "";
+    expect(p1Photo).toMatch(/<img\b[^>]*width="602"[^>]*height="603"[^>]*\/>/);
+    expect(p2Photo1).toMatch(/<img\b[^>]*width="1176"[^>]*height="1183"[^>]*\/>/);
+    expect(p2Photo2).toMatch(/<img\b[^>]*width="602"[^>]*height="603"[^>]*\/>/);
+
+    // 埋め込みフォント 2 本がサブセット化されて同梱されていること
+    const regularFont = entries.get("OEBPS/fonts/NotoSansJP-Regular.ttf");
+    const boldFont = entries.get("OEBPS/fonts/NotoSansJP-Bold.ttf");
+    expect(regularFont?.byteLength ?? 0).toBeGreaterThan(1000);
+    expect(regularFont?.byteLength ?? 0).toBeLessThan(500_000);
+    expect(boldFont?.byteLength ?? 0).toBeGreaterThan(1000);
+    expect(boldFont?.byteLength ?? 0).toBeLessThan(500_000);
 
     const embeddedImages = [...entries.entries()].filter(
       ([name]) => name.startsWith("OEBPS/images/") && !name.endsWith("/"),
@@ -124,10 +158,11 @@ describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
     for (const [, imageBuffer] of embeddedImages) {
       const meta = await sharp(imageBuffer).metadata();
       expect(meta.format).toBe("jpeg");
+      expect(meta.space).toBe("srgb");
       expect(meta.hasAlpha).toBe(false);
       expect(meta.exif).toBeUndefined();
-      expect(meta.width ?? 0).toBeLessThanOrEqual(1200);
-      expect(meta.height ?? 0).toBeLessThanOrEqual(1200);
+      expect(meta.width ?? 0).toBeLessThanOrEqual(1600);
+      expect(meta.height ?? 0).toBeLessThanOrEqual(1600);
     }
 
     const coverEntry = [...entries.entries()].find(([name]) =>
@@ -136,11 +171,12 @@ describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
     expect(coverEntry).toBeDefined();
     const coverMeta = await sharp(coverEntry![1]).metadata();
     expect(coverMeta.format).toBe("jpeg");
-    expect(coverMeta.width).toBe(1200);
-    expect(coverMeta.height).toBe(1600);
+    expect(coverMeta.space).toBe("srgb");
+    expect(coverMeta.width).toBe(1600);
+    expect(coverMeta.height).toBe(2560);
   });
 
-  it("デモデータの SVG data URL を含む投稿も JPEG 化および width/height 付きで EPUB 生成できること", async () => {
+  it("デモデータの SVG data URL を含む投稿も固定レイアウト写真ページ・キャプションページ付きで EPUB 生成できること", async () => {
     const demoPost = sampleDemoFeedData.posts[0];
     const epubBuffer = await renderEpubToBuffer(
       {
@@ -157,9 +193,13 @@ describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
     );
 
     const entries = readEpubEntries(epubBuffer);
-    const chapter = entries.get(`OEBPS/${demoPost.id}.xhtml`)?.toString("utf-8") ?? "";
-    expect(chapter).not.toContain("<style>");
-    expect(chapter).toMatch(/<img\b[^>]*width="\d+"[^>]*height="\d+"[^>]*\/>/);
+    const photoPage = entries.get(`OEBPS/${demoPost.id}-photo-1.xhtml`)?.toString("utf-8") ?? "";
+    const captionPage =
+      entries.get(`OEBPS/${demoPost.id}-caption-1.xhtml`)?.toString("utf-8") ?? "";
+    expect(photoPage).not.toContain("<style>");
+    expect(photoPage).toContain('<meta name="viewport" content="width=1200, height=1920" />');
+    expect(photoPage).toMatch(/<img\b[^>]*width="\d+"[^>]*height="\d+"[^>]*\/>/);
+    expect(captionPage).toContain('<meta name="viewport" content="width=1200, height=1920" />');
 
     const embeddedImages = [...entries.entries()].filter(
       ([name]) => name.startsWith("OEBPS/images/") && !name.endsWith("/"),
@@ -167,7 +207,7 @@ describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
     expect(embeddedImages).toHaveLength(1);
     const meta = await sharp(embeddedImages[0][1]).metadata();
     expect(meta.format).toBe("jpeg");
-    expect(meta.width ?? 0).toBeLessThanOrEqual(1200);
-    expect(meta.height ?? 0).toBeLessThanOrEqual(1200);
+    expect(meta.width ?? 0).toBeLessThanOrEqual(1600);
+    expect(meta.height ?? 0).toBeLessThanOrEqual(1600);
   });
 });

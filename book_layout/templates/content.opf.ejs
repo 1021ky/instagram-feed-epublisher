@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf"
+         version="3.0"
+         unique-identifier="BookId"
+         xml:lang="<%= lang || "ja" %>"
+         prefix="ibooks: http://vocabulary.itunes.apple.com/rdf/ibooks/vocabulary-extensions-1.0/ rendition: http://www.idpf.org/vocab/rendition/#">
+    <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+        <dc:identifier id="BookId">urn:uuid:<%= uuid %></dc:identifier>
+        <dc:title><%= title %></dc:title>
+        <dc:language><%= lang || "ja" %></dc:language>
+        <meta property="dcterms:modified"><%= (new Date()).toISOString().split(".")[0] + "Z" %></meta>
+        <dc:creator id="creator"><%= author.length ? author.join(", ") : author %></dc:creator>
+        <meta refines="#creator" property="file-as"><%= author.length ? author.join(", ") : author %></meta>
+        <dc:publisher><%= publisher || "anonymous" %></dc:publisher>
+        <dc:date><%= formatIsoDate(date) %></dc:date>
+        <dc:rights>Copyright &#x00A9; <%= new Date().getUTCFullYear() %> by <%= publisher || "anonymous" %></dc:rights>
+        <% if (locals.coverMetaContent) { %><meta name="cover" content="<%= locals.coverMetaContent %>" /><% } %>
+        <meta property="ibooks:specified-fonts">true</meta>
+        <% if (locals.rendition && locals.rendition.layout) { %><meta property="rendition:layout"><%= locals.rendition.layout %></meta><% } %>
+        <% if (locals.rendition && locals.rendition.orientation) { %><meta property="rendition:orientation"><%= locals.rendition.orientation %></meta><% } %>
+        <% if (locals.rendition && locals.rendition.spread) { %><meta property="rendition:spread"><%= locals.rendition.spread %></meta><% } %>
+        <% if (locals.rendition && locals.rendition.layout === "pre-paginated") { %>
+        <meta name="fixed-layout" content="true" />
+        <% if (locals.viewport && locals.viewport.width && locals.viewport.height) { %><meta name="original-resolution" content="<%= locals.viewport.width %>x<%= locals.viewport.height %>" /><% } %>
+        <meta name="orientation-lock" content="none" />
+        <% } %>
+        <% collections.forEach(function(collection, index){ %>
+        <meta property="belongs-to-collection" id="collectionNum<%= index %>"><%= collection.name %></meta>
+        <% if (collection.type) { %><meta refines="#collectionNum<%= index %>" property="collection-type"><%= collection.type %></meta><% } %>
+        <% if (collection.position) { %><meta refines="#collectionNum<%= index %>" property="group-position"><%= collection.position %></meta><% } %>
+        <% }) %>
+    </metadata>
+    <manifest>
+        <% if (locals.cover) { %><item id="cover" href="cover.xhtml" media-type="application/xhtml+xml" properties="svg" /><% } %>
+        <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml" />
+        <item id="toc" href="toc.xhtml" media-type="application/xhtml+xml" properties="nav" />
+        <item id="css" href="style.css" media-type="text/css" />
+        <% if (locals.cover) { %><item id="image_cover" href="cover.<%= coverExtension %>" media-type="<%= coverMediaType %>" properties="cover-image" /><% } %>
+        <% images.forEach(function(image, index){ %>
+        <item id="image_<%= index %>" href="images/<%= image.id %>.<%= image.extension %>" media-type="<%= image.mediaType %>"<% if (image.isCoverImage) { %> properties="cover-image"<% } %> />
+        <% }) %>
+        <% audioVideo.forEach(function(media, index){ %>
+        <item id="media_<%= index %>" href="audiovideo/<%= media.id %>.<%= media.extension %>" media-type="<%= media.mediaType %>" />
+        <% }) %>
+        <% content.forEach(function(item, index){ %>
+        <% if (!item.isCover) { %><item id="content_<%= index %>_<%= item.id %>" href="<%= item.href %>" media-type="application/xhtml+xml" /><% } %>
+        <% }) %>
+        <% fonts.forEach(function(font, index){ %>
+        <item id="font_<%= index %>" href="fonts/<%= font %>" media-type="<%= getFontMediaType(font) %>" />
+        <% }) %>
+    </manifest>
+    <spine toc="ncx" page-progression-direction="<%= locals.pageProgressionDirection || "ltr" %>">
+        <% if (locals.cover) { %><itemref idref="cover"<% if (locals.rendition && locals.rendition.layout === "pre-paginated") { %> properties="rendition:page-spread-center"<% } %> /><% } %>
+        <% content.forEach(function(item, index){ %>
+        <% if (item.beforeToc && !item.isCover) { %><itemref idref="content_<%= index %>_<%= item.id %>"<% if (item.properties) { %> properties="<%= item.properties %>"<% } %> /><% } %>
+        <% }) %>
+        <% if (locals.showToC) { %><itemref idref="toc" /><% } %>
+        <% content.forEach(function(item, index){ %>
+        <% if (!item.beforeToc && !item.isCover) { %><itemref idref="content_<%= index %>_<%= item.id %>"<% if (item.properties) { %> properties="<%= item.properties %>"<% } %> /><% } %>
+        <% }) %>
+    </spine>
+    <guide>
+        <% if (locals.cover) { %><reference type="cover" title="表紙" href="cover.xhtml" /><% } %>
+        <% if (locals.showToC) { %><reference type="toc" title="<%= tocTitle %>" href="toc.xhtml" /><% } %>
+        <reference type="text" title="本文" href="<%= locals.startOfContentHref %>" />
+    </guide>
+</package>

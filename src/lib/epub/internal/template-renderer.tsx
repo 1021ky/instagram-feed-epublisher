@@ -1,5 +1,5 @@
 /**
- * @file React TSX コンポーネントを用いて EPUB 各章の XHTML マークアップとスタイルを生成するレンダラー。
+ * @file React TSX コンポーネントを用いて固定レイアウト EPUB 3 の写真ページ・キャプションページ XHTML とスタイルを生成するレンダラー。
  */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -12,7 +12,7 @@ import { renderJsxToStaticMarkup } from "./jsx-renderer";
 const logger = getLogger("epub.template-renderer");
 
 /**
- * EPUB 章内に配置する 1 枚の画像情報。
+ * EPUB ページ内に配置する 1 枚の画像情報。
  */
 export interface ChapterImage {
   /** 画像のファイル URL（file://...）またはパス */
@@ -24,23 +24,39 @@ export interface ChapterImage {
 }
 
 /**
- * EPUB 章 HTML レンダリング時の入力パラメータ。
+ * 固定レイアウト写真ページのレンダリング入力パラメータ。
  */
-export interface RenderChapterHtmlInput {
-  /** プレースホルダー展開済みの章タイトル */
+export interface RenderPhotoPageInput {
+  /** 代替テキスト（alt）生成に用いる投稿タイトル */
   title: string;
-  /** 章に含める画像一覧（1枚目〜N枚目） */
-  images: readonly ChapterImage[];
-  /** 投稿キャプション本文（任意） */
-  caption?: string;
-  /** 元の Instagram 投稿 URL */
-  postUrl: string;
+  /** 配置する画像情報 */
+  image: ChapterImage;
+  /** 投稿内での画像連番（0 始まり） */
+  imageIndex: number;
+  /** 投稿内の総画像枚数 */
+  totalImages: number;
 }
 
 /**
- * EPUB レイアウト CSS を格納する `book_layout` ディレクトリの配置パスを解決する。
+ * 固定レイアウトキャプションページのレンダリング入力パラメータ。
  */
-function getLayoutDir(): string {
+export interface RenderCaptionPageInput {
+  /** 1 ページ目の見出しに表示する章タイトル */
+  title: string;
+  /** 当該ページ分のキャプション本文（空文字時は本文段落を省略） */
+  caption: string;
+  /** 元の Instagram 投稿 URL */
+  postUrl: string;
+  /** タイトル見出し `<h1>` を表示するか（1 ページ目のみ true） */
+  showTitle: boolean;
+  /** 元投稿リンクを表示するか（最終ページのみ true） */
+  showPostLink: boolean;
+}
+
+/**
+ * EPUB レイアウト CSS・テンプレートを格納する `book_layout` ディレクトリの配置パスを解決します。
+ */
+export function getLayoutDir(): string {
   const candidates = [
     path.resolve(process.cwd(), "book_layout"),
     path.resolve(process.cwd(), "..", "book_layout"),
@@ -51,6 +67,13 @@ function getLayoutDir(): string {
     }
   }
   return candidates[0];
+}
+
+/**
+ * アプリ固有の EPUB テンプレートディレクトリ（`book_layout/templates`）のパスを返します。
+ */
+export function getLayoutTemplatesDir(): string {
+  return path.join(getLayoutDir(), "templates");
 }
 
 /**
@@ -99,44 +122,62 @@ function resolveImageDimensions(
 }
 
 /**
- * 1 枚分の章画像を表す `<img>` 要素を構築します。
+ * アクセシビリティ基準に沿った画像ごとの意味ある代替テキストを生成します。
  */
-function renderChapterImage(image: ChapterImage): React.ReactElement {
-  const dimensions = resolveImageDimensions(image.width, image.height);
-  return <img src={image.src} alt="Instagram Post Image" {...dimensions} />;
+export function buildImageAltText(title: string, imageIndex: number, totalImages: number): string {
+  const trimmedTitle = title.trim() || "投稿";
+  if (totalImages > 1) {
+    return `${trimmedTitle} の写真（${imageIndex + 1}/${totalImages}）`;
+  }
+  return `${trimmedTitle} の写真`;
 }
 
 /**
- * 1投稿分の EPUB 章本文（1枚目タイトル+画像、2枚目以降改ページ画像、末尾キャプション+元投稿リンク）を表す JSX 要素を構築します。
+ * 1 枚分の固定レイアウト写真ページを表す JSX 要素を構築します。
  */
-export function buildChapterDocumentElement({
+export function buildPhotoPageElement({
   title,
-  images,
-  caption,
-  postUrl,
-}: RenderChapterHtmlInput): React.ReactElement {
-  const [firstImage, ...subsequentImages] = images;
-  const captionText = caption ?? "";
+  image,
+  imageIndex,
+  totalImages,
+}: RenderPhotoPageInput): React.ReactElement {
+  const dimensions = resolveImageDimensions(image.width, image.height);
+  const alt = buildImageAltText(title, imageIndex, totalImages);
 
   return (
-    <>
-      <h1>{title}</h1>
-      {firstImage ? renderChapterImage(firstImage) : null}
-      {subsequentImages.map((image, index) => (
-        <div key={index} className="carousel-page">
-          {renderChapterImage(image)}
-        </div>
-      ))}
-      <p className="caption">{renderMultilineText(captionText)}</p>
-      <p className="post-link">
-        <a href={postUrl}>Instagramで元の投稿を見る</a>
-      </p>
-    </>
+    <div className="photo-page">
+      <div className="photo-frame">
+        <img className="photo-image" src={image.src} alt={alt} {...dimensions} />
+      </div>
+    </div>
   );
 }
 
 /**
- * 生成した章 HTML フラグメントが XHTML として有効かを検証します。
+ * 1 ページ分の固定レイアウトキャプションページを表す JSX 要素を構築します。
+ */
+export function buildCaptionPageElement({
+  title,
+  caption,
+  postUrl,
+  showTitle,
+  showPostLink,
+}: RenderCaptionPageInput): React.ReactElement {
+  return (
+    <div className="caption-page">
+      {showTitle ? <h1 className="caption-title">{title}</h1> : null}
+      {caption.length > 0 ? <p className="caption">{renderMultilineText(caption)}</p> : null}
+      {showPostLink ? (
+        <p className="post-link">
+          <a href={postUrl}>Instagramで元の投稿を見る</a>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * 生成したページ HTML フラグメントが XHTML として有効かを検証します。
  */
 function validateXhtmlFragment(html: string): boolean {
   try {
@@ -160,13 +201,21 @@ function validateXhtmlFragment(html: string): boolean {
 }
 
 /**
- * 1投稿分の EPUB 章本文 HTML を TSX コンポーネントから安全にレンダリングします。
+ * 1 枚分の固定レイアウト写真ページ HTML を TSX コンポーネントから安全にレンダリングします。
  */
-export async function renderChapterHtml(input: RenderChapterHtmlInput): Promise<string> {
-  const element = buildChapterDocumentElement(input);
+export async function renderPhotoPageHtml(input: RenderPhotoPageInput): Promise<string> {
+  const element = buildPhotoPageElement(input);
   const html = await renderJsxToStaticMarkup(element);
-
   validateXhtmlFragment(html);
+  return html;
+}
 
+/**
+ * 1 ページ分の固定レイアウトキャプションページ HTML を TSX コンポーネントから安全にレンダリングします。
+ */
+export async function renderCaptionPageHtml(input: RenderCaptionPageInput): Promise<string> {
+  const element = buildCaptionPageElement(input);
+  const html = await renderJsxToStaticMarkup(element);
+  validateXhtmlFragment(html);
   return html;
 }

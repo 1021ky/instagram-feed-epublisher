@@ -53,8 +53,10 @@ describe("エクスポートモーダル (ExportModal)", () => {
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
     expect(html).toContain("EPUBの準備ができました");
-    expect(html).toContain("Send to Kindle");
-    expect(html).toContain("Apple Books / Kobo");
+    expect(html).toContain("Apple Books / Google Play Books");
+    expect(html).toContain("Amazon KDP（Kindle）");
+    expect(html).toContain("Kindle Previewer");
+    expect(html).not.toContain("Send to Kindle");
     expect(html).toContain("EPUBをダウンロード");
   });
 

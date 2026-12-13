@@ -1,0 +1,290 @@
+diff --git a/lib/index.d.ts b/lib/index.d.ts
+index 94bb47e34fe542a90469f96c5ec084e64270ac99..30fb28cc106cb304921de91b08ff2a3347861854 100644
+--- a/lib/index.d.ts
++++ b/lib/index.d.ts
+@@ -1,5 +1,14 @@
+ export declare const defaultAllowedAttributes: string[];
+ export declare const defaultAllowedXhtml11Tags: string[];
++export interface EpubViewport {
++    width: number;
++    height: number;
++}
++export interface EpubRenditionOptions {
++    layout?: "reflowable" | "pre-paginated";
++    orientation?: "auto" | "portrait" | "landscape";
++    spread?: "auto" | "none" | "landscape" | "both";
++}
+ export interface EpubContentOptions {
+     title: string;
+     data: string;
+@@ -8,6 +17,8 @@ export interface EpubContentOptions {
+     filename?: string;
+     excludeFromToc?: boolean;
+     beforeToc?: boolean;
++    properties?: string | string[];
++    viewport?: EpubViewport;
+ }
+ export interface EpubOptions {
+     title: string;
+@@ -30,6 +41,10 @@ export interface EpubOptions {
+     customNcxTocTemplatePath?: string;
+     customHtmlTocTemplatePath?: string;
+     customHtmlCoverTemplatePath?: string;
++    customHtmlContentTemplatePath?: string;
++    rendition?: EpubRenditionOptions;
++    viewport?: EpubViewport;
++    pageProgressionDirection?: "ltr" | "rtl";
+     version?: number;
+     userAgent?: string;
+     verbose?: boolean;
+@@ -50,6 +65,8 @@ interface EpubContent {
+     excludeFromToc: boolean;
+     beforeToc: boolean;
+     isCover: boolean;
++    properties: string | null;
++    viewport: EpubViewport | null;
+ }
+ interface EpubMedia {
+     id: string;
+@@ -94,6 +111,12 @@ export declare class EPub {
+     customNcxTocTemplatePath: string | null;
+     customHtmlCoverTemplatePath: string | null;
+     customHtmlTocTemplatePath: string | null;
++    customHtmlContentTemplatePath: string | null;
++    rendition: EpubRenditionOptions | null;
++    viewport: EpubViewport | null;
++    pageProgressionDirection: "ltr" | "rtl" | null;
++    getFontMediaType: (fontFilename: string) => string;
++    formatIsoDate: (dateInput?: string) => string;
+     version: number;
+     userAgent: string;
+     verbose: boolean;
+diff --git a/lib/index.js b/lib/index.js
+index ff76e3d4f33cf2c571cc3545eb3386fc5bb25e31..22f5b3c9bd5a03ca45cd5ea569abb02e86c7ce59 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -240,6 +240,52 @@ function uuid() {
+         return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+     });
+ }
++function normalizeProperties(properties) {
++    if (Array.isArray(properties)) {
++        const normalized = properties.map((item) => item.trim()).filter(Boolean);
++        return normalized.length > 0 ? normalized.join(" ") : null;
++    }
++    if (typeof properties === "string") {
++        const trimmed = properties.trim();
++        return trimmed.length > 0 ? trimmed : null;
++    }
++    return null;
++}
++function normalizeViewport(viewport) {
++    if (!viewport) {
++        return null;
++    }
++    const width = Math.round(viewport.width);
++    const height = Math.round(viewport.height);
++    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
++        throw new Error(`Invalid viewport dimensions: ${viewport.width}x${viewport.height}`);
++    }
++    return { width, height };
++}
++function getFontMediaType(fontFilename) {
++    const lower = fontFilename.toLowerCase();
++    if (lower.endsWith(".ttf")) {
++        return "font/ttf";
++    }
++    if (lower.endsWith(".otf")) {
++        return "font/otf";
++    }
++    if (lower.endsWith(".woff2")) {
++        return "font/woff2";
++    }
++    if (lower.endsWith(".woff")) {
++        return "font/woff";
++    }
++    return mime.getType(fontFilename) ?? "font/ttf";
++}
++function formatIsoDate(dateInput) {
++    const parsed = dateInput ? new Date(dateInput) : new Date();
++    const validDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
++    const year = validDate.getUTCFullYear();
++    const month = String(validDate.getUTCMonth() + 1).padStart(2, "0");
++    const day = String(validDate.getUTCDate()).padStart(2, "0");
++    return `${year}-${month}-${day}`;
++}
+ // Current directory
+ const __dirname = fileURLToPath(new URL(".", import.meta.url));
+ export class EPub {
+@@ -272,6 +318,12 @@ export class EPub {
+     customNcxTocTemplatePath;
+     customHtmlCoverTemplatePath;
+     customHtmlTocTemplatePath;
++    customHtmlContentTemplatePath;
++    rendition;
++    viewport;
++    pageProgressionDirection;
++    getFontMediaType = getFontMediaType;
++    formatIsoDate = formatIsoDate;
+     version;
+     userAgent;
+     verbose;
+@@ -323,6 +375,24 @@ export class EPub {
+         this.customNcxTocTemplatePath = options.customNcxTocTemplatePath ?? null;
+         this.customHtmlTocTemplatePath = options.customHtmlTocTemplatePath ?? null;
+         this.customHtmlCoverTemplatePath = options.customHtmlCoverTemplatePath ?? null;
++        this.customHtmlContentTemplatePath = options.customHtmlContentTemplatePath ?? null;
++        if (options.rendition) {
++            if (options.rendition.layout && !["reflowable", "pre-paginated"].includes(options.rendition.layout)) {
++                throw new Error(`Invalid rendition.layout: ${options.rendition.layout}.`);
++            }
++            if (options.rendition.orientation && !["auto", "portrait", "landscape"].includes(options.rendition.orientation)) {
++                throw new Error(`Invalid rendition.orientation: ${options.rendition.orientation}.`);
++            }
++            if (options.rendition.spread && !["auto", "none", "landscape", "both"].includes(options.rendition.spread)) {
++                throw new Error(`Invalid rendition.spread: ${options.rendition.spread}.`);
++            }
++        }
++        this.rendition = options.rendition ?? null;
++        this.viewport = normalizeViewport(options.viewport);
++        if (options.pageProgressionDirection && !["ltr", "rtl"].includes(options.pageProgressionDirection)) {
++            throw new Error(`Invalid pageProgressionDirection: ${options.pageProgressionDirection}. Allowed values are "ltr" and "rtl".`);
++        }
++        this.pageProgressionDirection = options.pageProgressionDirection ?? null;
+         this.version = options.version ?? 3;
+         this.downloadAudioVideoFiles = this.version !== 2 ? (options.downloadAudioVideoFiles ?? false) : false; // Disable audio/video downloads for EPUB 2
+         this.userAgent =
+@@ -371,10 +441,15 @@ export class EPub {
+                 excludeFromToc: true,
+                 beforeToc: true,
+                 isCover: true,
++                properties: this.rendition?.layout === "pre-paginated" ? "rendition:page-spread-center" : null,
++                viewport: this.viewport,
+             });
+         }
+         // Parse contents & save media
+-        const contentTemplatePath = resolve(__dirname, "../templates/content.xhtml.ejs");
++        const contentTemplatePath = this.customHtmlContentTemplatePath || resolve(__dirname, "../templates/content.xhtml.ejs");
++        if (!existsSync(contentTemplatePath)) {
++            throw new Error("Could not resolve path to content template HTML.");
++        }
+         const contentOffset = this.content.length;
+         this.content.push(...options.content.map((content, i) => {
+             const index = contentOffset + i;
+@@ -428,6 +503,8 @@ export class EPub {
+                 excludeFromToc: content.excludeFromToc === true, // Default to false
+                 beforeToc: content.beforeToc === true, // Default to false
+                 isCover: false,
++                properties: normalizeProperties(content.properties),
++                viewport: normalizeViewport(content.viewport) ?? this.viewport,
+             };
+         }));
+         // Prepare the cover meta
+@@ -569,7 +646,7 @@ export class EPub {
+ `
+             : `<?xml version="1.0" encoding="UTF-8"?>
+ <!DOCTYPE html>
+-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${this.lang}">
++<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${this.lang}" lang="${this.lang}">
+ `;
+         // Copy the CSS style
+         if (!this.css) {
+diff --git a/templates/content.xhtml.ejs b/templates/content.xhtml.ejs
+index 4fed8381761aa5793ca4aee2d859ab2b2527551c..4ed0591c61dc7a613c52148dda5aff36475b2929 100644
+--- a/templates/content.xhtml.ejs
++++ b/templates/content.xhtml.ejs
+@@ -1,7 +1,9 @@
+ <%= docHeader %>
+ <head>
++    <meta charset="UTF-8" />
+     <title><%= encodeXML(title || "") %></title>
+-    <link rel="stylesheet" type="text/css" href="style.css" />
++<% if (locals.viewport && locals.viewport.width && locals.viewport.height) { %>    <meta name="viewport" content="width=<%= locals.viewport.width %>, height=<%= locals.viewport.height %>" />
++<% } %>    <link rel="stylesheet" type="text/css" href="style.css" />
+ </head>
+ <body>
+     <% if (title && appendChapterTitles) { %>
+diff --git a/templates/epub3/content.opf.ejs b/templates/epub3/content.opf.ejs
+index 964af44ea6f3481d571f308e41edcf054dc4bfa7..9e8a328c545fe01fc361bc083c71f3d66325121c 100644
+--- a/templates/epub3/content.opf.ejs
++++ b/templates/epub3/content.opf.ejs
+@@ -4,9 +4,9 @@
+          unique-identifier="BookId"
+          xmlns:dc="http://purl.org/dc/elements/1.1/"
+          xmlns:dcterms="http://purl.org/dc/terms/"
+-         xml:lang="en"
++         xml:lang="<%= lang || "en" %>"
+          xmlns:media="http://www.idpf.org/epub/vocab/overlays/#"
+-         prefix="ibooks: http://vocabulary.itunes.apple.com/rdf/ibooks/vocabulary-extensions-1.0/">
++         prefix="ibooks: http://vocabulary.itunes.apple.com/rdf/ibooks/vocabulary-extensions-1.0/ rendition: http://www.idpf.org/vocab/rendition/#">
+     <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"
+               xmlns:opf="http://www.idpf.org/2007/opf">
+         <dc:identifier id="BookId"><%= uuid %></dc:identifier>
+@@ -21,7 +21,7 @@
+         <meta refines="#creator" property="file-as"><%= author.length ? author.join(",") : author %></meta>
+         <meta property="dcterms:publisher"><%= publisher || "anonymous" %></meta>
+         <dc:publisher><%= publisher || "anonymous" %></dc:publisher>
+-        <% var date = new Date(); var year = date.getFullYear(); var month = date.getMonth() + 1; var day = date.getDate(); var stringDate = "" + year + "-" + month + "-" + day; %>
++        <% var stringDate = formatIsoDate(date); %>
+         <meta property="dcterms:date"><%= stringDate %></meta>
+         <dc:date><%= stringDate %></dc:date>
+         <meta property="dcterms:rights">All rights reserved</meta>
+@@ -29,6 +29,9 @@
+         <% if(locals.coverMetaContent) { %><meta name="cover" content="<%= locals.coverMetaContent %>"/><% } %>
+         <meta name="generator" content="epub-gen" />
+         <meta property="ibooks:specified-fonts">true</meta>
++        <% if (locals.rendition && locals.rendition.layout) { %><meta property="rendition:layout"><%= locals.rendition.layout %></meta><% } %>
++        <% if (locals.rendition && locals.rendition.orientation) { %><meta property="rendition:orientation"><%= locals.rendition.orientation %></meta><% } %>
++        <% if (locals.rendition && locals.rendition.spread) { %><meta property="rendition:spread"><%= locals.rendition.spread %></meta><% } %>
+         <% collections.forEach(function(collection, index){ %>
+         <meta property="belongs-to-collection" id="collectionNum<%= index %>"><%= collection.name %></meta>
+         <% if(collection.type) { %><meta refines="#collectionNum<%= index %>" property="collection-type"><%= collection.type %></meta><% } %>
+@@ -50,19 +53,19 @@
+         <% content.forEach(function(content, index){ %>
+         <% if(!content.isCover){ %><item id="content_<%= index %>_<%= content.id %>" href="<%= content.href %>" media-type="application/xhtml+xml" /><% } %>
+         <% }) %>
+-        <% fonts.forEach(function(font, index){%><item id="font_<%= index%>" href="fonts/<%= font %>" media-type="application/x-font-ttf" /><%})%>
++        <% fonts.forEach(function(font, index){%><item id="font_<%= index%>" href="fonts/<%= font %>" media-type="<%= getFontMediaType(font) %>" /><%})%>
+     </manifest>
+-    <spine toc="ncx">
+-        <% if (locals.cover) { %><itemref idref="cover"/><% } %>
++    <spine toc="ncx"<% if (locals.pageProgressionDirection) { %> page-progression-direction="<%= locals.pageProgressionDirection %>"<% } %>>
++        <% if (locals.cover) { %><itemref idref="cover"<% if (locals.rendition && locals.rendition.layout === "pre-paginated") { %> properties="rendition:page-spread-center"<% } %> /><% } %>
+         <% content.forEach(function(content, index){ %>
+             <% if(content.beforeToc && !content.isCover){ %>
+-                <itemref idref="content_<%= index %>_<%= content.id %>"/>
++                <itemref idref="content_<%= index %>_<%= content.id %>"<% if (content.properties) { %> properties="<%= content.properties %>"<% } %> />
+             <% } %>
+         <% }) %>
+         <% if (locals.showToC) { %><itemref idref="toc" /><% } %>
+         <% content.forEach(function(content, index){ %>
+-            <% if(!content.beforeToc){ %>
+-                <itemref idref="content_<%= index %>_<%= content.id %>"/>
++            <% if(!content.beforeToc && !content.isCover){ %>
++                <itemref idref="content_<%= index %>_<%= content.id %>"<% if (content.properties) { %> properties="<%= content.properties %>"<% } %> />
+             <% } %>
+         <% }) %>
+     </spine>
+diff --git a/templates/epub3/cover.xhtml.ejs b/templates/epub3/cover.xhtml.ejs
+index a7002117d4a57c4255eadf888be80da86bc21ae9..90e97c81c245125fe4c58264cd8f9e56021aeaea 100644
+--- a/templates/epub3/cover.xhtml.ejs
++++ b/templates/epub3/cover.xhtml.ejs
+@@ -2,7 +2,8 @@
+ <head>
+     <meta charset="UTF-8" />
+     <title><%= encodeXML(bookTitle || "") %></title>
+-    <link rel="stylesheet" type="text/css" href="style.css" />
++<% if (locals.viewport && locals.viewport.width && locals.viewport.height) { %>    <meta name="viewport" content="width=<%= locals.viewport.width %>, height=<%= locals.viewport.height %>" />
++<% } %>    <link rel="stylesheet" type="text/css" href="style.css" />
+ </head>
+ <body class="cover">
+     <div class="cover" epub:type="cover">
+@@ -13,7 +14,7 @@
+             width="100%"
+             height="100%"
+             viewBox="0 0 <%= coverDimensions.width %> <%= coverDimensions.height %>"
+-            preserveAspectRatio="none"
++            preserveAspectRatio="xMidYMid meet"
+         >
+             <image
+                 width="<%= coverDimensions.width %>"

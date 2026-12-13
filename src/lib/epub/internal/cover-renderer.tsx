@@ -15,8 +15,15 @@ import sharp from "sharp";
 import { getLogger } from "@/lib/logger";
 import { resolveCoverTheme } from "../themes";
 import type { CoverThemeId, EpubMetadata } from "../types";
+import { COVER_DIMENSIONS } from "./page-layout";
 
 const logger = getLogger("epub.cover-renderer");
+
+/** 白・明るい背景の表紙で電子書籍ストアの白地背景と区別しやすくする KDP ガイドライン推奨枠線対象テーマ */
+const LIGHT_COVER_BORDER_THEMES = new Set<CoverThemeId>(["white", "ivory"]);
+
+/** 明るい表紙テーマへ適用する 4px の淡灰色枠線スタイル */
+const LIGHT_COVER_BORDER_STYLE = "4px solid #d1d5db";
 
 /**
  * 表紙 JPEG の圧縮品質（1–100）。
@@ -102,7 +109,11 @@ export function buildCoverElement(
   const subtitle = metadata.subtitle || "";
   const author = metadata.author || "";
   const instagramUrl = metadata.instagramUrl || "";
-  const theme = resolveCoverTheme(themeId ?? metadata.coverTheme);
+  const resolvedThemeId = themeId ?? metadata.coverTheme;
+  const theme = resolveCoverTheme(resolvedThemeId);
+  const borderStyle = LIGHT_COVER_BORDER_THEMES.has(theme.id)
+    ? LIGHT_COVER_BORDER_STYLE
+    : undefined;
 
   return (
     <div
@@ -111,38 +122,40 @@ export function buildCoverElement(
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        width: "1200px",
-        height: "1600px",
+        width: `${COVER_DIMENSIONS.width}px`,
+        height: `${COVER_DIMENSIONS.height}px`,
         backgroundColor: theme.pageBackground,
         fontFamily: "Noto Sans JP",
+        boxSizing: "border-box",
+        ...(borderStyle ? { border: borderStyle } : {}),
       }}
     >
       <div
         style={{
           display: "flex",
           flexDirection: "column",
-          width: "920px",
+          width: "1240px",
           backgroundImage: theme.cardBackground,
-          borderRadius: "24px",
-          padding: "80px",
-          boxShadow: "0 40px 80px rgba(15, 23, 42, 0.25)",
-          borderTop: `12px solid ${theme.accentColor}`,
+          borderRadius: "32px",
+          padding: "112px",
+          boxShadow: "0 48px 96px rgba(15, 23, 42, 0.25)",
+          borderTop: `16px solid ${theme.accentColor}`,
         }}
       >
         <div
           style={{
-            width: "120px",
-            height: "10px",
+            width: "160px",
+            height: "12px",
             borderRadius: "999px",
             backgroundColor: theme.accentColor,
-            marginBottom: "40px",
+            marginBottom: "52px",
           }}
         />
         <h1
           style={{
-            margin: "0 0 24px 0",
-            fontSize: "56px",
-            lineHeight: 1.1,
+            margin: "0 0 32px 0",
+            fontSize: "76px",
+            lineHeight: 1.15,
             fontWeight: 700,
             color: theme.textColor,
             letterSpacing: theme.titleLetterSpacing ?? "0.02em",
@@ -154,9 +167,9 @@ export function buildCoverElement(
         {subtitle ? (
           <p
             style={{
-              margin: "0 0 36px 0",
-              fontSize: "28px",
-              lineHeight: 1.4,
+              margin: "0 0 48px 0",
+              fontSize: "38px",
+              lineHeight: 1.45,
               color: theme.metaColor,
               fontWeight: 400,
               wordBreak: "break-word",
@@ -168,8 +181,8 @@ export function buildCoverElement(
         {author ? (
           <p
             style={{
-              margin: "0 0 12px 0",
-              fontSize: "22px",
+              margin: "0 0 16px 0",
+              fontSize: "30px",
               color: theme.metaColor,
               fontWeight: 400,
               wordBreak: "break-word",
@@ -182,7 +195,7 @@ export function buildCoverElement(
           <p
             style={{
               margin: "0",
-              fontSize: "22px",
+              fontSize: "30px",
               color: theme.metaColor,
               fontWeight: 400,
               wordBreak: "break-word",
@@ -207,8 +220,8 @@ export async function renderCoverSvg(
   const element = buildCoverElement(metadata, themeId);
 
   return await satori(element, {
-    width: 1200,
-    height: 1600,
+    width: COVER_DIMENSIONS.width,
+    height: COVER_DIMENSIONS.height,
     fonts: [
       {
         name: "Noto Sans JP",
@@ -239,6 +252,7 @@ export async function renderCoverJpg(
 
   logger.debug("Rasterizing cover SVG to JPEG with sharp");
   const jpegBuffer = await sharp(Buffer.from(svg))
+    .toColourspace("srgb")
     .jpeg({ quality: COVER_JPEG_QUALITY, mozjpeg: true })
     .toBuffer();
 

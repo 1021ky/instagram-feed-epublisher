@@ -130,8 +130,10 @@ describe("一時ディレクトリ管理付き EPUB 生成 (renderEpubToBuffer)"
 
     const entries = readEpubEntries(result);
     expect(entries.get("mimetype")?.toString("utf8")).toBe("application/epub+zip");
-    expect(entries.has("OEBPS/1.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/2.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1-caption-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/2-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/2-caption-1.xhtml")).toBe(true);
 
     const remainingDirs = (await readdir(os.tmpdir())).filter((name) =>
       name.startsWith(tempPrefix),
@@ -186,15 +188,15 @@ describe("依存注入による共通 EPUB 生成パイプライン (generateEpu
       label: "selectedMediaIds で 1 件のみ抽出",
       payload: { ...baseNormalizedPayload, selectedMediaIds: ["2"] },
       expectedCount: 1,
-      presentChapter: "OEBPS/2.xhtml",
-      absentChapter: "OEBPS/1.xhtml",
+      presentChapter: "OEBPS/2-photo-1.xhtml",
+      absentChapter: "OEBPS/1-photo-1.xhtml",
     },
     {
       label: "excludedMediaIds で 1 件を除外",
       payload: { ...baseNormalizedPayload, excludedMediaIds: ["2"] },
       expectedCount: 1,
-      presentChapter: "OEBPS/1.xhtml",
-      absentChapter: "OEBPS/2.xhtml",
+      presentChapter: "OEBPS/1-photo-1.xhtml",
+      absentChapter: "OEBPS/2-photo-1.xhtml",
     },
   ])(
     "注入された fetchItems の結果へフィルタと選択条件 ($label) を適用して EPUB Buffer を返すこと",

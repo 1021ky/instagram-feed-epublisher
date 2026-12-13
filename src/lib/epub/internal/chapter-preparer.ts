@@ -1,5 +1,5 @@
 /**
- * @file 投稿リストの選定・ソート・カルーセル展開および並列メディア取得を行い、EPUBチャプター材料を準備するモジュール。
+ * @file 投稿リストの選定・ソート・カルーセル展開および並列メディア取得を行い、固定レイアウト EPUB 3 のページ配列を準備するモジュール。
  */
 import { DEFAULT_TIME_ZONE, sortItemsByTimestamp } from "@/lib/format";
 import { type InstagramMedia, resolveMediaImagesForEpub } from "@/lib/instagram";
@@ -10,8 +10,10 @@ import {
 import { getLogger } from "@/lib/logger";
 import { DEFAULT_CHAPTER_TITLE_TEMPLATE, resolveChapterTitle } from "../chapter-title";
 import type { EpubChapter, EpubSortOrder } from "../types";
+import { paginateCaption } from "./caption-paginator";
 import { saveMediaBinary } from "./media-downloader";
-import { type ChapterImage, renderChapterHtml } from "./template-renderer";
+import { resolvePostSpreadProperties } from "./page-layout";
+import { type ChapterImage, renderCaptionPageHtml, renderPhotoPageHtml } from "./template-renderer";
 
 const logger = getLogger("epub.chapter-preparer");
 
@@ -29,12 +31,11 @@ export type ChapterPreparationInput = {
 };
 
 /**
- * 1 チャプター（1 投稿 = 1 チャプター）分の構成計画。
+ * 1 投稿分の固定レイアウトページ展開計画。
  */
 type ChapterPlan = {
   sourceItem: InstagramMedia;
   title: string;
-  filename: string;
   downloadItems: InstagramMedia[];
 };
 
@@ -47,7 +48,76 @@ type ImageDownloadTask = {
 };
 
 /**
- * 投稿リストからチャプター HTML 配列を同時実行数制限付きで並列準備します。
+ * 1 投稿分の写真ページ群とキャプション自動分割ページ群を固定レイアウト `EpubChapter[]` へ組み立てます。
+ */
+async function buildPostPages(
+  plan: ChapterPlan,
+  images: readonly ChapterImage[],
+): Promise<{ pages: EpubChapter[]; photoPageCount: number; captionPageCount: number }> {
+  const captionSlices = paginateCaption({
+    title: plan.title,
+    caption: plan.sourceItem.caption,
+  });
+
+  const [photoHtmlList, captionHtmlList] = await Promise.all([
+    Promise.all(
+      images.map((image, imageIndex) =>
+        renderPhotoPageHtml({
+          title: plan.title,
+          image,
+          imageIndex,
+          totalImages: images.length,
+        }),
+      ),
+    ),
+    Promise.all(
+      captionSlices.map((slice) =>
+        renderCaptionPageHtml({
+          title: plan.title,
+          caption: slice.text,
+          postUrl: plan.sourceItem.permalink,
+          showTitle: slice.showTitle,
+          showPostLink: slice.showPostLink,
+        }),
+      ),
+    ),
+  ]);
+
+  const totalPostPages = photoHtmlList.length + captionHtmlList.length;
+  const spreadProperties = resolvePostSpreadProperties(totalPostPages);
+  const pages: EpubChapter[] = [];
+
+  for (const [imageIndex, html] of photoHtmlList.entries()) {
+    const pageIndex = pages.length;
+    pages.push({
+      title: plan.title,
+      data: html,
+      filename: `${plan.sourceItem.id}-photo-${imageIndex + 1}.xhtml`,
+      excludeFromToc: pageIndex > 0,
+      properties: spreadProperties[pageIndex],
+    });
+  }
+
+  for (const [sliceIndex, html] of captionHtmlList.entries()) {
+    const pageIndex = pages.length;
+    pages.push({
+      title: plan.title,
+      data: html,
+      filename: `${plan.sourceItem.id}-caption-${sliceIndex + 1}.xhtml`,
+      excludeFromToc: pageIndex > 0,
+      properties: spreadProperties[pageIndex],
+    });
+  }
+
+  return {
+    pages,
+    photoPageCount: photoHtmlList.length,
+    captionPageCount: captionHtmlList.length,
+  };
+}
+
+/**
+ * 投稿リストから固定レイアウト用の写真ページ＋キャプションページ配列を並列準備します。
  * カルーセル内の複数画像も含めてフラットなダウンロードタスク列へ展開するため、
  * 完了順が前後しても投稿順・スライド順が決定的に維持されます。
  */
@@ -60,13 +130,6 @@ export async function prepareChapters(input: ChapterPreparationInput): Promise<E
     input.selectedCarouselChildren,
   );
   const downloadTasks = flattenDownloadTasks(chapterPlans);
-
-  logger.debug("Downloading media for chapters", {
-    itemCount: preparedItems.length,
-    chapterCount: chapterPlans.length,
-    downloadTaskCount: downloadTasks.length,
-    concurrency: INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
-  });
 
   const downloadStartTime = Date.now();
   const binaries = await fetchMediaBinaries(downloadTasks.map((task) => task.downloadItem));
@@ -99,30 +162,30 @@ export async function prepareChapters(input: ChapterPreparationInput): Promise<E
     imagesByChapter.set(result.chapterPlanIndex, images);
   }
 
-  logger.info("Media download completed", {
-    chapterCount: chapterPlans.length,
+  const postResults = await Promise.all(
+    chapterPlans.map((plan, index) => buildPostPages(plan, imagesByChapter.get(index) ?? [])),
+  );
+
+  const pages = postResults.flatMap((result) => result.pages);
+  const photoPageCount = postResults.reduce((sum, result) => sum + result.photoPageCount, 0);
+  const captionPageCount = postResults.reduce((sum, result) => sum + result.captionPageCount, 0);
+  const multiPageCaptionPostCount = postResults.filter(
+    (result) => result.captionPageCount > 1,
+  ).length;
+
+  logger.info("固定レイアウト EPUB ページの準備を完了しました", {
+    postCount: chapterPlans.length,
+    totalPageCount: pages.length,
+    photoPageCount,
+    captionPageCount,
+    multiPageCaptionPostCount,
     concurrency: INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
     durationMs: Date.now() - downloadStartTime,
     optimizedImageCount,
     fallbackImageCount,
   });
 
-  return Promise.all(
-    chapterPlans.map(async (plan, index) => {
-      const html = await renderChapterHtml({
-        title: plan.title,
-        images: imagesByChapter.get(index) ?? [],
-        caption: plan.sourceItem.caption,
-        postUrl: plan.sourceItem.permalink,
-      });
-
-      return {
-        title: plan.title,
-        data: html,
-        filename: plan.filename,
-      };
-    }),
-  );
+  return pages;
 }
 
 /**
@@ -141,7 +204,7 @@ function prepareItems(
     Number.isNaN(Date.parse(item.timestamp)),
   ).length;
   if (invalidTimestampCount > 0) {
-    logger.debug("一部のEPUB項目で不正なtimestampを検出したため元の順序を維持します", {
+    logger.warn("一部のEPUB項目で不正なtimestampを検出したため元の順序を維持します", {
       invalidTimestampCount,
     });
   }
@@ -186,7 +249,7 @@ function resolveDownloadItemsForPost(
 }
 
 /**
- * 収録対象投稿から 1 ポスト 1 チャプターの構成計画配列を構築します。
+ * 収録対象投稿から 1 ポスト単位の構成計画配列を構築します。
  * 0 枚選択でスキップされた投稿は欠番とせず、後続の掲載順番号 `{N}` を詰めて採番します。
  */
 function planChapters(
@@ -214,7 +277,6 @@ function planChapters(
     plans.push({
       sourceItem: item,
       title,
-      filename: `${item.id}.xhtml`,
       downloadItems,
     });
   }

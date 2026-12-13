@@ -8,7 +8,8 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 ## 1. このリポジトリで管理しているもの
 
 - **Web アプリケーション本体 (`app/`・`src/`)**: Next.js (App Router) によるフロントエンド、Better Auth を用いた Instagram SSO、フィード取得・EPUB 生成 API Route。
-- **EPUB レイアウトスタイル (`book_layout/`)**: 電子書籍の共通スタイルシート（CSS）。
+- **EPUB レイアウトスタイル・テンプレート (`book_layout/`)**: 固定レイアウト EPUB 3 用の共通スタイルシート（`layout.css`）および 3 ストア準拠 EJS テンプレート（`templates/`）。
+- **依存ライブラリパッチ (`patches/`)**: `@lesjoursfr/html-to-epub` への EPUB 3 固定レイアウト対応 `pnpm patch`（Upstream 取り込みまでの暫定管理）。
 - **設計・運用ドキュメント (`docs/`)**: 要件定義、アーキテクチャ、データフロー、ER図・フローチャート等の設計資産（`docs/designdoc/`）およびドキュメント更新ポリシー。
 - **プロジェクト共通スクリプト (`scripts/`)**: Mermaid 図面検証等のリポジトリ共通スクリプト。
 - **CI/CD ワークフロー (`.github/workflows/`)**: GitHub Actions によるコード・Markdown・Mermaid・型・テストの総合自動検証。
@@ -24,7 +25,8 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 ├── .husky/               # Git フック（pre-commit: lint-staged / pre-push: pnpm verify）
 ├── AGENTS.md             # AIエージェント向け共通ガイドライン・完了前検証ゲート参照
 ├── app/                  # Next.js App Router のページ・API Route Handler
-├── book_layout/          # EPUB 生成時の CSS レイアウトスタイル
+├── book_layout/          # 固定レイアウト EPUB 3 用の CSS・EJS テンプレート
+├── patches/              # 依存ライブラリ（html-to-epub）への pnpm パッチ
 ├── docs/                 # 設計資産・ドキュメント更新ポリシー
 │   ├── adr/              # アーキテクチャ決定記録 (ADR)
 │   ├── designdoc/        # 設計ドキュメント・Mermaid 図面
@@ -76,6 +78,7 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
   - [ADR-0002: Next.js Route Handler の責務分離と Zod v4 ＋ `zod-openapi` による BFF 契約管理](docs/adr/0002-api-validation-and-openapi-architecture.md)
   - [ADR-0003: EPUB 各ページタイトルの一括テンプレート設計と TSX 章レンダリングへの移行](docs/adr/0003-chapter-title-template-and-epub-tsx-rendering.md)
   - [ADR-0004: BFF Route Handler の責務と「引数渡し DI ＋ `composition.ts`」によるサービス疎結合化](docs/adr/0004-bff-route-service-di-and-composition-root.md)
+  - [ADR-0005: 3 ストア対応 EPUB 3 固定レイアウト（写真集）アーキテクチャおよび `html-to-epub` パッチ運用方針](docs/adr/0005-fixed-layout-epub3-photo-book-architecture.md)
 
 ---
 

@@ -41,6 +41,12 @@ describe("エクスポートモーダルの操作 (ExportModal)", () => {
     );
 
     await expect.element(screen.getByRole("dialog")).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Apple Books / Google Play Books" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Amazon KDP（Kindle）" }))
+      .toBeVisible();
 
     const downloadButton = screen.getByRole("button", { name: "EPUBをダウンロード" });
     const closeButton = screen.getByRole("button", { name: "閉じる" });
