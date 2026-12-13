@@ -93,7 +93,7 @@ flowchart TD
 #### ② セキュリティとベースイメージ (Debian Bookworm Slim + Satori / sharp)
 
 - **非 root ユーザー実行**: コンテナ内部では `nodejs:nodejs`（UID 1001）ユーザーを作成し、一般ユーザーとして Next.js を実行しています。万が一アプリケーションに脆弱性があった場合でも、コンテナエスケープやホスト侵害を防止します。
-- **Node.js 24 Bookworm Slim & Satori + sharp による超軽量表紙生成**: EPUB の表紙画像生成エンジンを Playwright（Headless Chromium）から Vercel 製の `satori` および高速画像処理ライブラリ `sharp`（`cover-renderer.tsx`）へ刷新しました。これにより、重厚な Chromium バイナリ本体（数百MB）や OS の共有ライブラリ群、apt による外部フォント追加を全廃し、コンテナイメージサイズを最小限に抑え、コールドスタート高速化とゼロ遅延生成を実現しています。
+- **Node.js Bookworm Slim（`Dockerfile` 準拠）& Satori + sharp による超軽量表紙生成**: EPUB の表紙画像生成エンジンを Playwright（Headless Chromium）から Vercel 製の `satori` および高速画像処理ライブラリ `sharp`（`cover-renderer.tsx`）へ刷新しました。これにより、重厚な Chromium バイナリ本体（数百MB）や OS の共有ライブラリ群、apt による外部フォント追加を全廃し、コンテナイメージサイズを最小限に抑え、コールドスタート高速化とゼロ遅延生成を実現しています。
 - **スタンドアロン環境での静的アセット・テンプレート配置**: Next.js の `standalone` ビルドは動的ファイル読み込み（`fs.readFile` や `@lesjoursfr/html-to-epub` の EJS テンプレート解決）の対象ファイルを自動バンドル対象外とすることがあります。そのため、EPUB 生成に必要な `book_layout`（CSS/アセット群）および `templates`（HTML/XHTMLテンプレート群）は Dockerfile の runner ステージで明示的に COPY 配置し、コード側（`epub-builder.ts`, `template-renderer.ts`）でも standalone 配下を含む動的フォールバック解決を行うことで、コンテナ上での安定した電子書籍出力を保証しています。
 
 ---

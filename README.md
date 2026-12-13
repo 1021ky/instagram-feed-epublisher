@@ -47,6 +47,7 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 ├── e2e/                  # Playwright E2E テスト
 ├── package.json          # アプリ依存関係・開発コマンド
 ├── pnpm-lock.yaml        # 依存 lockfile
+├── pnpm-workspace.yaml   # pnpm ビルドスクリプト許可設定
 ├── next.config.mjs       # Next.js 設定
 └── tsconfig.json         # TypeScript 設定
 ```
@@ -88,8 +89,8 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 
 ### 開発ツール・ランタイム
 
-- **Node.js**: `>= 24.12.0`（リポジトリ直下の `.node-version` 準拠）
-- **パッケージマネージャー**: `pnpm` (`10.x`)
+- **Node.js**: リポジトリ直下の [`.node-version`](.node-version) 準拠（`package.json` の `engines.node` 参照）
+- **パッケージマネージャー**: `pnpm`（`package.json` の `packageManager` 準拠）
 - **[mkcert](https://github.com/FiloSottile/mkcert)**: ローカル開発環境で HTTPS を有効化するために必要（Instagram OAuth は HTTPS が必須）
 
 ### 外部アカウント・権限
@@ -106,8 +107,10 @@ Next.js (App Router) + TypeScript + Better Auth を採用し、同一オリジ�
 ### ステップ 1: 依存関係のインストール
 
 ```bash
-pnpm install --allow-build=puppeteer
+pnpm install
 ```
+
+（`pnpm-workspace.yaml` の `allowBuilds` により `puppeteer` のビルドスクリプトが自動許可されます。）
 
 ### ステップ 2: ローカル HTTPS 証明書の作成 (mkcert)
 
@@ -184,7 +187,7 @@ pnpm dev
 
 #### パターン B: Docker Compose で起動（推奨）
 
-コンテナ内で隔離された Node.js 24 環境で起動します。ホスト側のソースコード変更が即座にホットリロードされます。
+コンテナ内で隔離された Node.js 環境（`Dockerfile.dev` 準拠）で起動します。ホスト側のソースコード変更が即座にホットリロードされます。
 
 ```bash
 # プロジェクトルートから実行
@@ -212,7 +215,7 @@ docker compose up
 
 #### Pre-push（`.husky/pre-push`）
 
-`git push` の直前に `pnpm verify`（全 Lint・フォーマット・型チェック・Mermaid 検証・本番ビルド・Small/Medium/Large 全テスト）が自動実行されます。検証に失敗した場合はプッシュがブロックされます。
+`git push` の直前に `pnpm verify`（ビルドキャッシュ削除 `clean`・全 Lint・フォーマット・型チェック・Mermaid 検証・本番ビルド・Small/Medium/Large 全テスト・Docker ビルド）が自動実行されます。検証に失敗した場合はプッシュがブロックされます。
 
 ### 主な開発コマンド
 
@@ -228,8 +231,14 @@ pnpm clean
 # 本番用ビルド（クリーンビルドは pnpm build:clean）
 pnpm build
 
-# 完了前フル検証ゲート（lint -> check -> build -> test の全件実行）
+# 本番 Dockerfile のビルド検証
+pnpm docker:build
+
+# 完了前フル検証ゲート（clean -> verify:no_clean の全件実行）
 pnpm verify
+
+# キャッシュ削除なしのフル検証（lint -> check -> build -> test -> docker:build）
+pnpm verify:no_clean
 
 # 全種別の Lint 実行（lint:code && lint:md && lint:openapi）
 pnpm lint
