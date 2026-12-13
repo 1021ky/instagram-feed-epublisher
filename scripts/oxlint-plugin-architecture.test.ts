@@ -1,27 +1,16 @@
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { RuleTester } from "oxlint/plugins-dev";
 import { beforeAll, describe, expect, it } from "vitest";
 import { rules } from "./oxlint-plugin-architecture.mjs";
+import { type OxlintDiagnostic, repoRootDir, runOxlintCli } from "./oxlint-test-helpers";
 
-const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 /** `リポジトリルート` ディレクトリの絶対パス */
-const webappDir = path.resolve(import.meta.dirname, "..");
-/** リポジトリルートの絶対パス */
-const repoRootDir = webappDir;
-/** 実 CLI スモークテストで使用する `oxlint` 実行バイナリパス */
-const oxlintBinPath = path.join(
-  webappDir,
-  "node_modules",
-  ".bin",
-  process.platform === "win32" ? "oxlint.cmd" : "oxlint",
-);
+const webappDir = repoRootDir;
 
 /** RuleTester の動的スイート名を Vitest の describe へ委譲するためのエイリアス */
 const registerSuite = describe;
@@ -46,19 +35,6 @@ const ruleTester = new RuleTester({
   },
 });
 
-/** Oxlint `--format json` が出力する 1 件の診断オブジェクト */
-interface OxlintDiagnostic {
-  code?: string;
-  severity?: string;
-  message?: string;
-  filename?: string;
-}
-
-/** Oxlint `--format json` のルート出力構造 */
-interface OxlintJsonReport {
-  diagnostics?: OxlintDiagnostic[];
-}
-
 /** 実 CLI スモークテストで生成する一時ファイル定義 */
 interface SmokeFixture {
   label: string;
@@ -69,54 +45,6 @@ interface SmokeFixture {
   expectedErrorCodes: readonly string[];
   /** エラーコードを持たない診断（`reportUnusedDisableDirectives` 等）向けの期待メッセージ正規表現一覧 */
   expectedMessagePatterns?: readonly RegExp[];
-}
-
-/**
- * 指定された作業ディレクトリから実際の `oxlint` CLI を `--format json` で実行し、
- * ファイルパス（`リポジトリルート` 相対の POSIX 形式）ごとのエラー診断一覧を返す。
- */
-async function runOxlintCli(
-  cwd: string,
-  configArgs: string[],
-  targetPaths: string[],
-): Promise<Map<string, OxlintDiagnostic[]>> {
-  let stdout = "";
-  try {
-    const result = await execFileAsync(
-      oxlintBinPath,
-      [...configArgs, "--format", "json", ...targetPaths],
-      {
-        cwd,
-        maxBuffer: 10 * 1024 * 1024,
-      },
-    );
-    stdout = result.stdout;
-  } catch (error) {
-    const execError = error as { stdout?: string; stderr?: string; message?: string };
-    if (typeof execError.stdout === "string" && execError.stdout.trim().startsWith("{")) {
-      stdout = execError.stdout;
-    } else {
-      throw new Error(
-        `oxlint CLI execution failed unexpectedly: ${execError.stderr || execError.message || String(error)}`,
-      );
-    }
-  }
-
-  const parsed = JSON.parse(stdout) as OxlintJsonReport;
-  const byFile = new Map<string, OxlintDiagnostic[]>();
-
-  for (const diagnostic of parsed.diagnostics ?? []) {
-    if (diagnostic.severity !== "error" || !diagnostic.filename) {
-      continue;
-    }
-    const absoluteFile = path.resolve(cwd, diagnostic.filename);
-    const key = path.relative(webappDir, absoluteFile).replaceAll("\\", "/");
-    const existing = byFile.get(key) ?? [];
-    existing.push(diagnostic);
-    byFile.set(key, existing);
-  }
-
-  return byFile;
 }
 
 describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-architecture)", () => {
@@ -783,6 +711,32 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       expectedErrorCodes: ["eslint(no-restricted-properties)"],
     },
     {
+      label:
+        "クライアント到達コード (src/features/**) での Map.getOrInsertComputed / RegExp.escape 呼び出し",
+      relativePath: `src/features/feed/model/__oxlint-smoke-${runId}-browser-compat.ts`,
+      content: [
+        "/** @file 一時スモーク検証用モデル。 */",
+        "/** 検証用の未対応ブラウザ API 呼び出し。 */",
+        "export function checkClientCompat(m: Map<string, number[]>, s: string) {",
+        "  m.getOrInsertComputed(s, () => []).push(1);",
+        "  return RegExp.escape(s);",
+        "}",
+      ].join("\n"),
+      expectedErrorCodes: ["eslint(no-restricted-properties)"],
+    },
+    {
+      label: "クライアント API ラッパー (src/lib/client/**) での Map.getOrInsert 呼び出し",
+      relativePath: `src/lib/client/__oxlint-smoke-${runId}-browser-compat.ts`,
+      content: [
+        "/** @file 一時スモーク検証用クライアントモジュール。 */",
+        "/** 検証用の未対応ブラウザ API 呼び出し。 */",
+        "export function checkClientMap(m: Map<string, number>, k: string) {",
+        "  return m.getOrInsert(k, 0);",
+        "}",
+      ].join("\n"),
+      expectedErrorCodes: ["eslint(no-restricted-properties)"],
+    },
+    {
       label: "未使用の oxlint-disable ディレクティブ残存 (reportUnusedDisableDirectives)",
       relativePath: `src/lib/format/__oxlint-smoke-${runId}-unused-disable.ts`,
       content: [
@@ -1021,6 +975,20 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
       ].join("\n"),
       expectedErrorCodes: [],
     },
+    {
+      label:
+        "サーバー内部モジュール (src/lib/epub/internal/**) での Map.getOrInsertComputed / RegExp.escape 呼び出し",
+      relativePath: `src/lib/epub/internal/__oxlint-smoke-${runId}-server-compat.ts`,
+      content: [
+        "/** @file 一時スモーク検証用サーバー内部モジュール。 */",
+        "/** 検証用のサーバー専用 Node 26 API 呼び出し。 */",
+        "export function checkServerCompat(m: Map<string, number[]>, s: string) {",
+        "  m.getOrInsertComputed(s, () => []).push(1);",
+        "  return RegExp.escape(s);",
+        "}",
+      ].join("\n"),
+      expectedErrorCodes: [],
+    },
   ];
 
   /** 既存リポジトリファイルのうち規約上の例外としてエラー 0 件で通過すべき対象（一時作成・削除対象外） */
@@ -1097,7 +1065,7 @@ describe("実 Oxlint CLI によるアーキテクチャ境界・組み込みル�
     } finally {
       await Promise.allSettled(createdPaths.map((filePath) => rm(filePath, { force: true })));
       await Promise.allSettled(
-        [...createdDirs].map((dirPath) => rm(dirPath, { recursive: true, force: true })),
+        createdDirs.values().map((dirPath) => rm(dirPath, { recursive: true, force: true })),
       );
     }
   }, 30_000);

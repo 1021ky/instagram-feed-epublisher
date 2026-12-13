@@ -53,15 +53,8 @@ export const test = base.extend<E2EFixtures>({
   hashtagApiMock: async ({ page }, use) => {
     const controller: HashtagApiMockController = {
       holdHashtagRequest: async () => {
-        let markArrived!: () => void;
-        let releaseGate!: () => void;
-
-        const arrived = new Promise<void>((resolve) => {
-          markArrived = resolve;
-        });
-        const gate = new Promise<void>((resolve) => {
-          releaseGate = resolve;
-        });
+        const { promise: arrived, resolve: markArrived } = Promise.withResolvers<void>();
+        const { promise: gate, resolve: releaseGate } = Promise.withResolvers<void>();
 
         await page.route("**/api/instagram/hashtags*", async (route) => {
           markArrived();
