@@ -2,30 +2,19 @@
  * @file テスト規約カスタム Oxlint プラグイン（`oxlint-plugin-testing.mjs`）の単体テストおよび
  * `.oxlintrc.json`（Vitest 組み込みルール・テスト表記規約・`node:fs/promises` モック禁止）の実 CLI スモークテスト。
  */
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { RuleTester } from "oxlint/plugins-dev";
 import { beforeAll, describe, expect, it } from "vitest";
 import { rules } from "./oxlint-plugin-testing.mjs";
+import { type OxlintDiagnostic, repoRootDir, runOxlintCli } from "./oxlint-test-helpers";
 
-const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 /** `リポジトリルート` ディレクトリの絶対パス */
-const webappDir = path.resolve(import.meta.dirname, "..");
-/** リポジトリルートの絶対パス */
-const repoRootDir = webappDir;
-/** 実 CLI スモークテストで使用する `oxlint` 実行バイナリパス */
-const oxlintBinPath = path.join(
-  webappDir,
-  "node_modules",
-  ".bin",
-  process.platform === "win32" ? "oxlint.cmd" : "oxlint",
-);
+const webappDir = repoRootDir;
 
 /** RuleTester の動的スイート名を Vitest の describe へ委譲するためのエイリアス */
 const registerSuite = describe;
@@ -50,19 +39,6 @@ const ruleTester = new RuleTester({
   },
 });
 
-/** Oxlint `--format json` が出力する 1 件の診断オブジェクト */
-interface OxlintDiagnostic {
-  code?: string;
-  severity?: string;
-  message?: string;
-  filename?: string;
-}
-
-/** Oxlint `--format json` のルート出力構造 */
-interface OxlintJsonReport {
-  diagnostics?: OxlintDiagnostic[];
-}
-
 /** 実 CLI スモークテストで生成する一時ファイル定義 */
 interface SmokeFixture {
   label: string;
@@ -71,54 +47,6 @@ interface SmokeFixture {
   content: string;
   /** 期待されるエラー診断コード（空配列の場合はエラー 0 件を期待） */
   expectedErrorCodes: readonly string[];
-}
-
-/**
- * 指定された作業ディレクトリから実際の `oxlint` CLI を `--format json` で実行し、
- * ファイルパス（`リポジトリルート` 相対の POSIX 形式）ごとのエラー診断一覧を返す。
- */
-async function runOxlintCli(
-  cwd: string,
-  configArgs: string[],
-  targetPaths: string[],
-): Promise<Map<string, OxlintDiagnostic[]>> {
-  let stdout = "";
-  try {
-    const result = await execFileAsync(
-      oxlintBinPath,
-      [...configArgs, "--format", "json", ...targetPaths],
-      {
-        cwd,
-        maxBuffer: 10 * 1024 * 1024,
-      },
-    );
-    stdout = result.stdout;
-  } catch (error) {
-    const execError = error as { stdout?: string; stderr?: string; message?: string };
-    if (typeof execError.stdout === "string" && execError.stdout.trim().startsWith("{")) {
-      stdout = execError.stdout;
-    } else {
-      throw new Error(
-        `oxlint CLI execution failed unexpectedly: ${execError.stderr || execError.message || String(error)}`,
-      );
-    }
-  }
-
-  const parsed = JSON.parse(stdout) as OxlintJsonReport;
-  const byFile = new Map<string, OxlintDiagnostic[]>();
-
-  for (const diagnostic of parsed.diagnostics ?? []) {
-    if (diagnostic.severity !== "error" || !diagnostic.filename) {
-      continue;
-    }
-    const absoluteFile = path.resolve(cwd, diagnostic.filename);
-    const key = path.relative(webappDir, absoluteFile).replaceAll("\\", "/");
-    const existing = byFile.get(key) ?? [];
-    existing.push(diagnostic);
-    byFile.set(key, existing);
-  }
-
-  return byFile;
 }
 
 describe("テスト規約カスタム Oxlint プラグイン (oxlint-plugin-testing)", () => {

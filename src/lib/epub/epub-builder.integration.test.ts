@@ -160,9 +160,10 @@ describe("固定レイアウト EPUB 3 実生成出力の結合検証 (renderEpu
     expect(boldFont?.byteLength ?? 0).toBeGreaterThan(1000);
     expect(boldFont?.byteLength ?? 0).toBeLessThan(500_000);
 
-    const embeddedImages = [...entries.entries()].filter(
-      ([name]) => name.startsWith("OEBPS/images/") && !name.endsWith("/"),
-    );
+    const embeddedImages = entries
+      .entries()
+      .filter(([name]) => name.startsWith("OEBPS/images/") && !name.endsWith("/"))
+      .toArray();
     expect(embeddedImages).toHaveLength(3);
     for (const [, imageBuffer] of embeddedImages) {
       const meta = await sharp(imageBuffer).metadata();
@@ -174,9 +175,7 @@ describe("固定レイアウト EPUB 3 実生成出力の結合検証 (renderEpu
       expect(meta.height ?? 0).toBeLessThanOrEqual(1600);
     }
 
-    const coverEntry = [...entries.entries()].find(([name]) =>
-      /^OEBPS\/cover\.(jpe?g)$/.test(name),
-    );
+    const coverEntry = entries.entries().find(([name]) => /^OEBPS\/cover\.(jpe?g)$/.test(name));
     expect(coverEntry).toBeDefined();
     const coverMeta = await sharp(coverEntry![1]).metadata();
     expect(coverMeta.format).toBe("jpeg");
@@ -210,9 +209,10 @@ describe("固定レイアウト EPUB 3 実生成出力の結合検証 (renderEpu
     expect(photoPage).toMatch(/<img\b[^>]*width="\d+"[^>]*height="\d+"[^>]*\/>/);
     expect(captionPage).toContain('<meta name="viewport" content="width=1200, height=1920" />');
 
-    const embeddedImages = [...entries.entries()].filter(
-      ([name]) => name.startsWith("OEBPS/images/") && !name.endsWith("/"),
-    );
+    const embeddedImages = entries
+      .entries()
+      .filter(([name]) => name.startsWith("OEBPS/images/") && !name.endsWith("/"))
+      .toArray();
     expect(embeddedImages).toHaveLength(1);
     const meta = await sharp(embeddedImages[0][1]).metadata();
     expect(meta.format).toBe("jpeg");

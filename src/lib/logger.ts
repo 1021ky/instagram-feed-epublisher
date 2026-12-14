@@ -173,10 +173,9 @@ function normalizeLogValue(value: unknown, seen = new WeakSet<object>()): unknow
 
     if (value instanceof Map) {
       return Object.fromEntries(
-        Array.from(value.entries(), ([entryKey, entryValue]) => [
-          String(entryKey),
-          normalizeLogValue(entryValue, seen),
-        ]),
+        value
+          .entries()
+          .map(([entryKey, entryValue]) => [String(entryKey), normalizeLogValue(entryValue, seen)]),
       );
     }
 
