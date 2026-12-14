@@ -1,9 +1,17 @@
 {
+  // 本ファイルは Oxlint 設定の正本。各設定には「どのような違反パターンを防ぐ／例外として許容するか」をコメントで明記する。
+  // 組み込みルール・外部プラグイン設定の発火確認（`oxlint 設定テスト`）は、設定の追加・変更時に使い捨ての
+  // スクリプト等で実施して手順と結果を PR 本文へ記録する（リポジトリ・ CI には置かない）。
+  // 自作 JS プラグイン（`scripts/oxlint-plugin-*.mjs`）のみ `RuleTester` の単体テストで担保する。
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Next.js が自動生成・上書きする型宣言ファイルは手編集しないため検査対象外とする。
   "ignorePatterns": ["next-env.d.ts"],
   "options": {
+    // 不要になった `oxlint-disable` コメントの残存をエラーにし、無効化コメントの放置・乱用を防ぐ。
     "reportUnusedDisableDirectives": "error"
   },
+  // 全ファイル共通で有効化する組み込みプラグイン（既定の correctness カテゴリが対象）。
+  // React / Next.js / jsx-a11y / Vitest など対象ファイルを限定すべきプラグインは各 overrides で付与する。
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "jsdoc"],
   "rules": {
     "jsdoc/no-blank-blocks": "error",
@@ -16,18 +24,27 @@
     "jsdoc/require-template-description": "error"
   },
   "settings": {
+    // `nextjs/*` ルール（`no-html-link-for-pages` 等）が `app/` を解決するための Next.js プロジェクトルート。
     "next": {
       "rootDir": ["."]
     },
+    // eslint-plugin-boundaries が `@/` エイリアスや相対パスを tsconfig 基準で解決し、
+    // 依存先の要素種別（Atoms / Feature / lib internal 等）を判定できるようにする。
     "import/resolver": {
       "typescript": {
         "project": ["./tsconfig.json"]
       }
     },
+    // 旧形式のテンプレート記法を無効化し、`{{ from.element.captured.* }}` 形式のみを使う。
     "boundaries/legacy-templates": false,
+    // 解決できないエイリアス import を「外部モジュール」とみなして素通りさせるのを防ぎ、
+    // `boundaries/no-unknown-dependencies` で未定義の依存先として検知できるようにする。
     "boundaries/flag-as-external": {
       "unresolvableAlias": false
     },
+    // 依存方向ルールで用いるアーキテクチャ要素の定義（ADR-0002 / ADR-0004 / Atomic Design）。
+    // `app/api` や `src/lib/*/internal` など具体的なパターンを先に置き、汎用パターンより優先してマッチさせる。
+    // `capture` したドメイン名は「同一ドメインの internal/ にのみ依存可」といった条件判定に使う。
     "boundaries/elements": [
       {
         "type": "api-route",
@@ -98,6 +115,8 @@
         "partialMatch": false
       }
     ],
+    // ファイル単位のカテゴリ定義。テストファイル（本番コードからの import 禁止に使用）、
+    // Feature 内 React フック（`use[A-Z]*`）、フック以外の純粋モデル（React / UI 非依存を強制）を区別する。
     "boundaries/files": [
       {
         "category": "test-file",
@@ -127,6 +146,10 @@
   },
   "overrides": [
     {
+      // アプリ実装コード全般（テスト含む）の構造規約。
+      // - import/no-cycle: モジュール間の循環依存（初期化順序不定・層の崩れ）を防ぐ。
+      // - architecture/*（自作プラグイン）: バレルでの `export *`（公開 API の意図しない拡大）、
+      //   `@file` ヘッダー欠落、TSDoc 欠落、BFF Route Handler でのエラー JSON 手書き（共通エラー変換の迂回）を検知する。
       "files": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx"],
       "jsPlugins": ["./scripts/oxlint-plugin-architecture.mjs"],
       "rules": {
@@ -138,6 +161,9 @@
       }
     },
     {
+      // 本番コード（テスト・型宣言を除く）の依存方向を eslint-plugin-boundaries で強制する。
+      // - no-unknown-files / no-unknown-dependencies: 要素定義に属さないファイル配置・依存先を検知し、境界外の抜け道を塞ぐ。
+      // - dependencies: `default: disallow` とし、以下の policies で明示的に許可した方向のみ依存を認める。
       "files": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx"],
       "excludeFiles": [
         "**/*.test.ts",
@@ -160,16 +186,19 @@
             "checkUnknownLocals": true,
             "checkInternals": true,
             "policies": [
+              // 同一要素内（同じ層・同じドメイン内）の相互参照は常に許可する。
               {
                 "allow": {
                   "dependency": { "relationship": { "to": "internal" } }
                 }
               },
+              // npm パッケージ（外部モジュール）は全層から利用可とする（React 等の層別制約は後続の disallow で追加）。
               {
                 "allow": {
                   "to": { "module": { "origin": "external" } }
                 }
               },
+              // Node 標準モジュール（`node:*`）はサーバー側 lib と fixtures に限定し、UI 層や Route Handler への混入を防ぐ。
               {
                 "from": {
                   "element": {
@@ -186,6 +215,7 @@
                   "to": { "module": { "origin": "core" } }
                 }
               },
+              // API Route は `index.server.ts` / `index.ts` の公開境界とサーバーロガーのみ参照可（internal/ 直参照を禁止）。
               {
                 "from": { "element": { "type": "api-route" } },
                 "allow": [
@@ -207,6 +237,8 @@
                   }
                 ]
               },
+              // App ページは UI 各層・ Feature の `index.ts`、クライアント API ラッパー、ドメイン公開境界、
+              // クライアント共用の lib ルートモジュール、型定義のみ参照可（サーバー実装の誤混入を防ぐ）。
               {
                 "from": { "element": { "type": "app-page" } },
                 "allow": [
@@ -246,6 +278,7 @@
                   { "to": { "element": { "type": "types" } } }
                 ]
               },
+              // Atomic Design: Molecules は Atoms の公開 API のみ参照可（上位層・ドメインへの逆方向依存を禁止）。
               {
                 "from": { "element": { "type": "molecule" } },
                 "allow": [
@@ -259,6 +292,7 @@
                   }
                 ]
               },
+              // Organisms は下位 UI 層の公開 API とクライアント向け lib のみ参照可（Feature への逆方向依存を禁止）。
               {
                 "from": { "element": { "type": "organism" } },
                 "allow": [
@@ -290,6 +324,7 @@
                   { "to": { "element": { "type": "types" } } }
                 ]
               },
+              // Feature は UI 各層の公開 API とクライアント向け lib のみ参照可（他 Feature への直接依存を禁止）。
               {
                 "from": { "element": { "type": "feature" } },
                 "allow": [
@@ -321,6 +356,7 @@
                   { "to": { "element": { "type": "types" } } }
                 ]
               },
+              // クライアント API ラッパーはドメイン公開スキーマ（`index.ts`）・環境変数アクセサ・型定義のみ参照可。
               {
                 "from": { "element": { "type": "lib-client" } },
                 "allow": [
@@ -343,6 +379,8 @@
                   { "to": { "element": { "type": "types" } } }
                 ]
               },
+              // ドメイン lib は他ドメインの公開境界・自ドメインの internal/・ドメイン横断基盤のみ参照可
+              // （他ドメインの internal/ 直参照を禁止）。
               {
                 "from": { "element": { "type": "lib-domain" } },
                 "allow": [
@@ -374,6 +412,7 @@
                   { "to": { "element": { "type": "types" } } }
                 ]
               },
+              // ドメイン internal/ は自ドメイン実装と他ドメインの公開境界のみ参照可。
               {
                 "from": { "element": { "type": "lib-domain-internal" } },
                 "allow": [
@@ -405,6 +444,7 @@
                   { "to": { "element": { "type": "types" } } }
                 ]
               },
+              // 例外: EPUB 組版内部は投稿画像の取得に Instagram internal の `media-fetcher.ts` のみ直接利用を許可する。
               {
                 "from": {
                   "element": {
@@ -424,6 +464,7 @@
                   }
                 ]
               },
+              // ドメイン横断基盤（`src/lib/internal`）・ lib ルートは下位の共通基盤のみ参照可（ドメインへの逆依存を禁止）。
               {
                 "from": { "element": { "type": "lib-internal" } },
                 "allow": [
@@ -442,6 +483,7 @@
                 "from": { "element": { "type": "lib-root" } },
                 "allow": [{ "to": { "element": { "type": "types" } } }]
               },
+              // 共通型定義はドメイン公開スキーマからの型のみ import 可（実行時依存を持たない）。
               {
                 "from": { "element": { "type": "types" } },
                 "allow": [
@@ -456,6 +498,7 @@
                   }
                 ]
               },
+              // テスト用 fixtures はドメイン公開境界と型定義のみ参照可。
               {
                 "from": { "element": { "type": "fixtures" } },
                 "allow": [
@@ -470,6 +513,8 @@
                   { "to": { "element": { "type": "types" } } }
                 ]
               },
+              // 以下は許可ポリシーより優先する禁止ルール。
+              // Feature の純粋モデルは React / UI 非依存に保ち、ロジックを単体テスト可能にする。
               {
                 "from": { "file": { "categories": "feature-pure-model" } },
                 "disallow": [
@@ -483,6 +528,7 @@
                 ],
                 "message": "Pure model files under `src/features/*/model/` (excluding `use[A-Z]*.ts`) must remain React- and UI-independent."
               },
+              // Atoms は React の実行時 import を禁止し、型参照（`import type`）のみ許可する。
               {
                 "from": { "element": { "type": "atom" } },
                 "disallow": [
@@ -495,6 +541,7 @@
                 ],
                 "message": "Runtime imports from `react` / `react-dom` are forbidden inside `src/components/atoms/`. Use `import type` for React types only."
               },
+              // 本番コードからテストファイルへの依存（テストヘルパーのバンドル混入）を禁止する。
               {
                 "disallow": [{ "to": { "file": { "categories": "test-file" } } }],
                 "message": "Production code must not import test files."
@@ -505,6 +552,8 @@
       }
     },
     {
+      // BFF Route Handler は入力パース・認証・ HTTP 応答変換に専念させるため、ファイル I/O 等の Node 標準モジュール直 import を禁止し、
+      // 低レベル処理を `src/lib/` 側（`index.server.ts` 経由）へ閉じ込める（ADR-0004）。
       "files": ["app/api/**/route.ts", "app/api/**/route.tsx"],
       "excludeFiles": ["**/*.test.*", "**/*.spec.*"],
       "rules": {
@@ -512,6 +561,7 @@
       }
     },
     {
+      // アプリコードでの `console.*` 直書きを禁止し、構造化ロガー（`@/lib/logger` / `@/lib/client/logger`）へ統一する。
       "files": [
         "app/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
         "src/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
@@ -521,6 +571,7 @@
       }
     },
     {
+      // 例外: ロガー実装自体（console sink）とテストコードでは `console.*` を許容する。
       "files": [
         "src/lib/logger.ts",
         "src/lib/client/logger.ts",
@@ -532,6 +583,8 @@
       }
     },
     {
+      // `process.env` の直参照を禁止し、Zod による遅延評価型の実行時検証を行う `src/lib/env.ts` のアクセサへ集約する
+      // （未設定・不正値の見落としを防ぐ）。`env.ts` 自体とテストコードは対象外。
       "files": [
         "app/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
         "src/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
@@ -547,6 +600,8 @@
       }
     },
     {
+      // フロントエンド UI / Feature 層からの `fetch` 直呼び出しを禁止し、エラー詳細抽出・ Zod レスポンス検証を備えた
+      // `src/lib/client/` の API ラッパー経由に統一する（`globalThis.fetch` 経由の迂回も `checkGlobalObject` で検知）。
       "files": [
         "app/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
         "src/components/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
@@ -574,6 +629,9 @@
       }
     },
     {
+      // ブラウザに届くコード（UI 層・クライアント lib・クライアントと共用する `src/lib` の公開スキーマ／純粋関数）で、
+      // 対応ブラウザが限られる新しい Baseline API（`getOrInsert*` / `RegExp.escape` / `Promise.try`）の利用を禁止し、
+      // Safari 等での実行時エラーを防ぐ。サーバー専用モジュール（Node.js 実行）では利用を許容する。
       "files": [
         "app/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
         "src/components/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
@@ -630,6 +688,9 @@
       }
     },
     {
+      // クライアント API ラッパーでは生の `.json()` / `.text()` / `JSON.parse()` を禁止し、`api-client.ts` の
+      // Zod ランタイム検証付きヘルパー経由に統一する（未検証レスポンスの流入を防ぐ）。
+      // 同一ルールの設定は override で上書きされるため、上記 Baseline API 禁止もここで再掲する。
       "files": ["src/lib/client/**/*.{ts,tsx}"],
       "excludeFiles": [
         "src/lib/client/api-client.ts",
@@ -675,6 +736,8 @@
       }
     },
     {
+      // React コードの品質規約。Hooks の呼び出し規則・依存配列漏れ、key 欠落、危険な innerHTML、
+      // render 中／effect 内の同期 setState、ネストした不安定コンポーネント定義などのバグパターンを防ぐ。
       "files": ["app/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"],
       "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "react", "jsdoc"],
       "rules": {
@@ -704,6 +767,8 @@
       }
     },
     {
+      // 画面を描画する TSX（EPUB 本文 XHTML を生成する `src/lib/epub` 含む）への静的アクセシビリティ検査。
+      // alt 欠落・ラベル未関連付け・キーボード操作不能なクリック要素・不正な ARIA 属性等を検知する。
       "files": [
         "app/**/*.tsx",
         "src/components/**/*.tsx",
@@ -766,6 +831,8 @@
       }
     },
     {
+      // Next.js 固有の品質規約。async Client Component、`<a>` による内部遷移、`<img>` 直書き、同期スクリプト、
+      // `next/head` の誤用など、パフォーマンス劣化やビルド／実行時不具合につながるパターンを防ぐ。
       "files": [
         "app/**/*.{ts,tsx}",
         "src/components/**/*.{ts,tsx}",
@@ -816,6 +883,10 @@
       }
     },
     {
+      // Vitest 単体・結合テストの品質規約。`.only` / `.skip` の残存、条件付き／テスト外 `expect`、重複タイトル、
+      // アサーション欠落、フック配置・順序の乱れ、コメントアウト済みテスト、ループ内テスト定義（`prefer-each`）を検知する。
+      // testing/*（自作プラグイン）で日本語テストタイトル・一時採番プレフィックス禁止・`node:fs/promises` モック禁止を強制する。
+      // 型推論で十分な `vi.fn()` への型引数強制と `toThrow()` へのメッセージ引数強制はノイズが大きいため無効化する。
       "files": ["**/*.test.{ts,tsx}"],
       "plugins": [
         "eslint",
@@ -857,6 +928,8 @@
       }
     },
     {
+      // Playwright E2E 全体（spec・POM・fixture）の品質規約。`.only` / `.skip` / 条件付き `expect` の残存、
+      // 固定時間待機・ `force` 操作・ ElementHandle・ `page.pause()`・非 Web-First アサーション・ `await` 漏れを検知する。
       "files": ["e2e/**/*.ts"],
       "jsPlugins": ["./scripts/oxlint-plugin-playwright.mjs"],
       "plugins": ["eslint", "typescript", "unicorn", "oxc", "vitest", "jsdoc"],
@@ -875,6 +948,8 @@
       }
     },
     {
+      // E2E spec は Custom Fixture 経由の import と POM 経由の操作に限定し（直接ロケータ・ `page.goto` 禁止）、
+      // テストタイトルは日本語・一時採番プレフィックス禁止とする。
       "files": ["e2e/**/*.spec.ts"],
       "jsPlugins": [
         "./scripts/oxlint-plugin-playwright.mjs",
@@ -888,6 +963,7 @@
       }
     },
     {
+      // Page Object は操作とロケータ提供に専念させ（アサーションは spec 側）、ユーザー視点のロケータを優先させる。
       "files": ["e2e/pages/**/*.ts"],
       "jsPlugins": ["./scripts/oxlint-plugin-playwright.mjs"],
       "rules": {
