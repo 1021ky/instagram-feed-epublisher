@@ -1,5 +1,9 @@
 #!/usr/bin/env sh
+if command -v pnpm >/dev/null 2>&1; then
+  exec pnpm exec lint-staged
+fi
 if command -v corepack >/dev/null 2>&1; then
   exec corepack pnpm exec lint-staged
 fi
-exec pnpm exec lint-staged
+echo "ERROR: neither pnpm nor corepack is available" >&2
+exit 1

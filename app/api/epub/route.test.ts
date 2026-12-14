@@ -3,7 +3,7 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import type { InstagramMedia } from "@/lib/instagram";
 
@@ -76,9 +76,12 @@ function createImageResponse(imageBytes: Buffer): Response {
 describe("EPUB 生成 API (POST /api/epub)", () => {
   let sampleImageBytes: Buffer;
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
+  beforeAll(async () => {
     sampleImageBytes = await readFile(sampleImagePath);
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
     vi.mocked(resolveInstagramAccessToken).mockResolvedValue("token");
     vi.mocked(fetchGraphMedia).mockResolvedValue(mockItems);
     globalThis.fetch = vi
@@ -117,8 +120,9 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
       "attachment; filename=instagram-feed.epub",
     );
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
-    expect(entries.has("OEBPS/2.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/1.xhtml")).toBe(false);
+    expect(entries.has("OEBPS/2-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/2-caption-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1-photo-1.xhtml")).toBe(false);
     expect(entries.get("OEBPS/content.opf")?.toString("utf8")).toContain("My Book");
   });
 
@@ -145,7 +149,7 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     expect(response.status).toBe(200);
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
     const opf = entries.get("OEBPS/content.opf")?.toString("utf8") ?? "";
-    expect(opf.indexOf("1.xhtml")).toBeLessThan(opf.indexOf("2.xhtml"));
+    expect(opf.indexOf("1-photo-1.xhtml")).toBeLessThan(opf.indexOf("2-photo-1.xhtml"));
   });
 
   it("selectedMediaIds未指定時はexcludedMediaIdsで除外できる", async () => {
@@ -172,8 +176,9 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
 
     expect(response.status).toBe(200);
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
-    expect(entries.has("OEBPS/2.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/1.xhtml")).toBe(false);
+    expect(entries.has("OEBPS/2-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/2-caption-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1-photo-1.xhtml")).toBe(false);
   });
 
   it.each([
@@ -274,8 +279,8 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
 
     expect(response.status).toBe(200);
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
-    expect(entries.has("OEBPS/1.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/2.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/2-photo-1.xhtml")).toBe(true);
   });
 
   it("fetchGraphMediaにフィルタ条件（期間・ハッシュタグ・件数）を引き渡す", async () => {
@@ -356,9 +361,10 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
 
     expect(response.status).toBe(200);
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
-    expect(entries.has("OEBPS/1.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/1_1.xhtml")).toBe(false);
-    expect(entries.has("OEBPS/1_2.xhtml")).toBe(false);
+    expect(entries.has("OEBPS/1-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1-photo-2.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1-caption-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/1-photo-3.xhtml")).toBe(false);
     expect(globalThis.fetch).toHaveBeenCalledWith("https://cdn.example.com/c1.jpg");
     expect(globalThis.fetch).toHaveBeenCalledWith("https://cdn.example.com/c3.jpg");
     expect(globalThis.fetch).not.toHaveBeenCalledWith("https://cdn.example.com/c2.jpg");

@@ -59,7 +59,7 @@ export function EpubExportActionSection({
               className="text-emerald-700 font-semibold underline text-sm hover:text-emerald-900 cursor-pointer whitespace-nowrap min-h-[44px] px-1 inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 rounded"
               onClick={onReopenModal}
             >
-              転送ガイド・ダウンロードを再表示
+              ダウンロード画面を再表示
             </button>
           }
         />

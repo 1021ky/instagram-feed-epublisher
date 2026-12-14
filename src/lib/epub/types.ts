@@ -20,12 +20,16 @@ export type EpubMetadata = {
 };
 
 /**
- * 生成用に整形したEPUB章データ。
+ * 生成用に整形したEPUBページ（章または見開き構成ページ）データ。
  */
 export type EpubChapter = {
   title: string;
   data: string;
   filename: string;
+  /** 目次（toc.xhtml / toc.ncx）へ掲載しない補助ページかどうか */
+  excludeFromToc?: boolean;
+  /** スパイン itemref の properties 属性（例: `page-spread-left`） */
+  properties?: string;
 };
 
 /**
@@ -36,6 +40,8 @@ export type EpubBuildMaterials = {
   chapters: EpubChapter[];
   coverPath: string;
   cssContent: string;
+  /** EPUB へ埋め込む TTF フォントファイルのパス一覧 */
+  fontPaths?: string[];
 };
 
 /**

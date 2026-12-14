@@ -58,10 +58,14 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
     const opf = entries.get("OEBPS/content.opf")?.toString("utf8") ?? "";
     expect(opf).toContain("Demo Book");
-    expect(entries.has("OEBPS/demo-001.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/demo-002.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/demo-003.xhtml")).toBe(false);
-    expect(opf.indexOf("demo-001.xhtml")).toBeLessThan(opf.indexOf("demo-002.xhtml"));
+    expect(entries.has("OEBPS/demo-001-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-001-caption-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-002-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-002-caption-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-003-photo-1.xhtml")).toBe(false);
+    expect(opf.indexOf("demo-001-photo-1.xhtml")).toBeLessThan(
+      opf.indexOf("demo-002-photo-1.xhtml"),
+    );
     const toc = entries.get("OEBPS/toc.xhtml")?.toString("utf8") ?? "";
     expect(toc).toContain("Day 1:");
   });
@@ -84,7 +88,9 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     expect(response.status).toBe(200);
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
     const opf = entries.get("OEBPS/content.opf")?.toString("utf8") ?? "";
-    expect(opf.indexOf("demo-001.xhtml")).toBeLessThan(opf.indexOf("demo-002.xhtml"));
+    expect(opf.indexOf("demo-001-photo-1.xhtml")).toBeLessThan(
+      opf.indexOf("demo-002-photo-1.xhtml"),
+    );
   });
 
   it("未指定時はデフォルトテーマと降順（desc）で EPUB を生成する", async () => {
@@ -104,7 +110,9 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     expect(response.status).toBe(200);
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
     const opf = entries.get("OEBPS/content.opf")?.toString("utf8") ?? "";
-    expect(opf.indexOf("demo-002.xhtml")).toBeLessThan(opf.indexOf("demo-001.xhtml"));
+    expect(opf.indexOf("demo-002-photo-1.xhtml")).toBeLessThan(
+      opf.indexOf("demo-001-photo-1.xhtml"),
+    );
   });
 
   it("selectedMediaIds 未指定時はフィルター条件に従ってサンプルデータ全体から収録する", async () => {
@@ -122,9 +130,9 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
 
     expect(response.status).toBe(200);
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
-    expect(entries.has("OEBPS/demo-001.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/demo-002.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/demo-003.xhtml")).toBe(false);
+    expect(entries.has("OEBPS/demo-001-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-002-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-003-photo-1.xhtml")).toBe(false);
   });
 
   it("excludedMediaIds 指定時は該当するデモ投稿を除外して EPUB を生成する", async () => {
@@ -141,9 +149,9 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
 
     expect(response.status).toBe(200);
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
-    expect(entries.has("OEBPS/demo-001.xhtml")).toBe(true);
-    expect(entries.has("OEBPS/demo-002.xhtml")).toBe(false);
-    expect(entries.has("OEBPS/demo-003.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-001-photo-1.xhtml")).toBe(true);
+    expect(entries.has("OEBPS/demo-002-photo-1.xhtml")).toBe(false);
+    expect(entries.has("OEBPS/demo-003-photo-1.xhtml")).toBe(true);
   });
 
   it("クライアントから余剰な items フィールドが送信されても無視し、サーバー側正本のみを使用する", async () => {
@@ -171,9 +179,9 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     expect(requestedUrls.every((url) => !url.includes("evil.example.com"))).toBe(true);
 
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
-    const chapterHtml = entries.get("OEBPS/demo-001.xhtml")?.toString("utf8") ?? "";
-    expect(chapterHtml).not.toContain("evil.example.com");
-    expect(chapterHtml).toContain("https://www.instagram.com/p/demo001/");
+    const captionHtml = entries.get("OEBPS/demo-001-caption-1.xhtml")?.toString("utf8") ?? "";
+    expect(captionHtml).not.toContain("evil.example.com");
+    expect(captionHtml).toContain("https://www.instagram.com/p/demo001/");
   });
 
   it.each([

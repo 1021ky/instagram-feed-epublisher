@@ -10,17 +10,16 @@ const logger = getLogger("epub.media-downloader");
 
 /**
  * 本文画像リサイズ時の長辺上限（px）。
- * 1080px 以下では縦長投稿（1080×1350 等）の Retina 画面での精細さが落ちる一方、
- * 無制限や 1600px 以上ではリーダーのデコード負荷と EPUB 容量が増大するため 1200px としている。
+ * 固定レイアウト写真集（1200x1920 基準・Retina タブレット表示）での高精細さと
+ * EPUB 総容量・リーダー描画速度のバランスから 1600px とする（元画像が上限未満の場合は拡大しない）。
  */
-export const MAX_IMAGE_DIMENSION = 1200;
+export const MAX_IMAGE_DIMENSION = 1600;
 
 /**
  * 本文画像 JPEG の圧縮品質（1–100）。
- * 90 以上では電子書籍リーダー上の見た目差に対してファイルサイズが過剰に増える一方、
- * 75 以下では写真細部や文字入り画像に JPEG ノイズが目立ちやすいため、画質と軽量化のバランスを取って 80 としている。
+ * 写真集として暗部・グラデーションのブロックノイズを抑えつつ軽量化を両立するため 85 としている。
  */
-export const IMAGE_JPEG_QUALITY = 80;
+export const IMAGE_JPEG_QUALITY = 85;
 
 /** 透過領域を JPEG へ変換する際の白背景色。 */
 const JPEG_FLATTEN_BACKGROUND = "#ffffff";
@@ -59,8 +58,9 @@ async function optimizeMediaImage(buffer: Buffer, itemId: string): Promise<Optim
         fit: "inside",
         withoutEnlargement: true,
       })
-      // 透過 PNG やデモ SVG のアルファ領域が JPEG 変換で黒塗りになるのを防ぐ
+      // 透過 PNG やデモ SVG のアルファ領域が JPEG 変換で黒塗りになるのを防ぎ、sRGB へ統一
       .flatten({ background: JPEG_FLATTEN_BACKGROUND })
+      .toColourspace("srgb")
       .jpeg({ quality: IMAGE_JPEG_QUALITY, mozjpeg: true })
       .toBuffer({ resolveWithObject: true });
 

@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
-import { saveMediaBinary } from "./media-downloader";
+import { MAX_IMAGE_DIMENSION, saveMediaBinary } from "./media-downloader";
 
 /** デモモードと同等の角丸・viewBox 付き SVG 画像文字列（透過コーナー白背景補完の検証用）。 */
 const demoStyleSvg = `
@@ -56,28 +56,28 @@ afterEach(async () => {
 describe("EPUB 用メディア最適化・保存 (saveMediaBinary)", () => {
   it.each([
     {
-      label: "長辺上限を超過する横長画像 (2400x1200 -> 1200x600)",
-      inputWidth: 2400,
-      inputHeight: 1200,
+      label: "長辺上限を超過する横長画像 (3200x1600 -> 1600x800)",
+      inputWidth: 3200,
+      inputHeight: 1600,
       alpha: 1,
-      expectedWidth: 1200,
-      expectedHeight: 600,
+      expectedWidth: 1600,
+      expectedHeight: 800,
     },
     {
-      label: "長辺上限を超過する縦長画像 (1600x2400 -> 800x1200)",
+      label: "長辺上限を超過する縦長画像 (1600x2400 -> 1067x1600)",
       inputWidth: 1600,
       inputHeight: 2400,
       alpha: 1,
-      expectedWidth: 800,
-      expectedHeight: 1200,
+      expectedWidth: 1067,
+      expectedHeight: 1600,
     },
     {
-      label: "長辺上限ちょうどの正方形画像 (1200x1200 -> 1200x1200)",
-      inputWidth: 1200,
-      inputHeight: 1200,
+      label: "長辺上限ちょうどの正方形画像 (1600x1600 -> 1600x1600)",
+      inputWidth: 1600,
+      inputHeight: 1600,
       alpha: 1,
-      expectedWidth: 1200,
-      expectedHeight: 1200,
+      expectedWidth: 1600,
+      expectedHeight: 1600,
     },
     {
       label: "長辺上限未満の小さい画像 (400x300 -> 拡大せず 400x300)",
@@ -88,7 +88,7 @@ describe("EPUB 用メディア最適化・保存 (saveMediaBinary)", () => {
       expectedHeight: 300,
     },
     {
-      label: "透過チャンネル付き PNG 画像 (800x600 -> 800x600 JPEG)",
+      label: "透過チャンネル付き PNG 画像 (800x600 -> 800x600 sRGB JPEG)",
       inputWidth: 800,
       inputHeight: 600,
       alpha: 0.5,
@@ -96,7 +96,7 @@ describe("EPUB 用メディア最適化・保存 (saveMediaBinary)", () => {
       expectedHeight: 600,
     },
   ])(
-    "$label を JPEG 最適化して保存し確定サイズを返すこと",
+    "$label を sRGB JPEG 最適化して保存し確定サイズを返すこと",
     async ({ inputWidth, inputHeight, alpha, expectedWidth, expectedHeight }) => {
       const outputDir = await createTempDir();
       const pngBuffer = await createTestPngBuffer(inputWidth, inputHeight, { alpha });
@@ -112,6 +112,7 @@ describe("EPUB 用メディア最適化・保存 (saveMediaBinary)", () => {
       const writtenBuffer = await readFile(result.filePath);
       const meta = await sharp(writtenBuffer).metadata();
       expect(meta.format).toBe("jpeg");
+      expect(meta.space).toBe("srgb");
       expect(meta.width).toBe(expectedWidth);
       expect(meta.height).toBe(expectedHeight);
       expect(meta.hasAlpha).toBe(false);
@@ -162,8 +163,8 @@ describe("EPUB 用メディア最適化・保存 (saveMediaBinary)", () => {
     expect(result.filePath).toBe(path.join(outputDir, "demo-1.jpg"));
     expect(result.width).toBeGreaterThan(0);
     expect(result.height).toBeGreaterThan(0);
-    expect(result.width).toBeLessThanOrEqual(1200);
-    expect(result.height).toBeLessThanOrEqual(1200);
+    expect(result.width).toBeLessThanOrEqual(MAX_IMAGE_DIMENSION);
+    expect(result.height).toBeLessThanOrEqual(MAX_IMAGE_DIMENSION);
 
     const writtenBuffer = await readFile(result.filePath);
     const { data, info } = await sharp(writtenBuffer)

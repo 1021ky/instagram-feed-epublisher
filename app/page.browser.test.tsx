@@ -328,7 +328,7 @@ describe("トップページ全体の結合振る舞い", () => {
       expect(screen.container.querySelector("[inert]")).toBeNull();
 
       await expect.element(screen.getByText("EPUBの書き出しが完了しました")).toBeVisible();
-      await screen.getByRole("button", { name: "転送ガイド・ダウンロードを再表示" }).click();
+      await screen.getByRole("button", { name: "ダウンロード画面を再表示" }).click();
       await expect.element(screen.getByRole("dialog")).toBeVisible();
     });
 

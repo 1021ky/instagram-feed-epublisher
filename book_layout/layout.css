@@ -1,33 +1,150 @@
-body {
-  font-family: sans-serif;
-  line-height: 1.6;
+/* ==========================================================================
+   固定レイアウト（1200x1920・1.6:1）写真集スタイルシート
+   ========================================================================== */
+
+@font-face {
+  font-family: "Noto Sans JP";
+  font-style: normal;
+  font-weight: 400;
+  src: url("fonts/NotoSansJP-Regular.ttf") format("truetype");
 }
 
-img {
-  max-width: 100%;
-  max-height: 90vh;
+@font-face {
+  font-family: "Noto Sans JP";
+  font-style: normal;
+  font-weight: 700;
+  src: url("fonts/NotoSansJP-Bold.ttf") format("truetype");
+}
+
+html,
+body,
+div,
+h1,
+p,
+img,
+a,
+ol,
+li,
+nav {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 1200px;
+  height: 1920px;
+  overflow: hidden;
+  background-color: #ffffff;
+  color: #111827;
+  font-family: "Noto Sans JP", sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* 表紙ページ */
+body.cover,
+div.cover {
+  width: 1200px;
+  height: 1920px;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+/* 写真ページ（切り抜きなしで中央収容するギャラリーレイアウト） */
+.photo-page {
+  display: table;
+  width: 1200px;
+  height: 1920px;
+  padding: 72px 56px;
+  background-color: #ffffff;
+}
+
+.photo-frame {
+  display: table-cell;
+  width: 1088px;
+  height: 1776px;
+  vertical-align: middle;
+  text-align: center;
+}
+
+.photo-image {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 1088px;
+  max-height: 1776px;
   width: auto;
   height: auto;
-  display: block;
-  margin: 0 auto;
-  object-fit: contain;
-  page-break-inside: avoid;
-  break-inside: avoid;
 }
 
-.carousel-page {
-  page-break-before: always;
-  break-before: page;
-  text-align: center;
+/* キャプションページ（選択可能なライブテキスト。7インチタブレットで文字高 2mm 以上を確保） */
+.caption-page {
+  width: 1200px;
+  height: 1920px;
+  padding: 112px 96px;
+  background-color: #ffffff;
+}
+
+.caption-title {
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #0f172a;
+  padding-bottom: 24px;
+  margin-bottom: 40px;
+  border-bottom: 2px solid #e2e8f0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 p.caption {
-  margin-top: 1em;
-  white-space: pre-wrap;
+  font-size: 38px;
+  font-weight: 400;
+  line-height: 1.65;
+  color: #1f2937;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 p.post-link {
-  font-size: 0.8em;
-  text-align: center;
-  margin-top: 2em;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.5;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid #e2e8f0;
+}
+
+p.post-link a {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+/* ナビゲーション文書（toc.xhtml） */
+.toc-page {
+  padding: 96px 88px;
+}
+
+.toc-title {
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.35;
+  margin-bottom: 36px;
+  color: #0f172a;
+}
+
+.toc-list {
+  list-style: none;
+}
+
+.toc-item {
+  font-size: 32px;
+  line-height: 1.6;
+  margin-bottom: 16px;
+}
+
+.toc-item a {
+  color: #1f2937;
+  text-decoration: none;
 }

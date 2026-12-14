@@ -45,7 +45,7 @@ describe("エクスポートモーダル (ExportModal)", () => {
     expect(html).toBe("");
   });
 
-  it("完了時に利用ガイドとダウンロードボタンが描画されること", () => {
+  it("完了時にダウンロードボタンと閉じるボタンが描画されストア別手順ガイドを含まないこと", () => {
     const html = renderToStaticMarkup(
       <ExportModal isOpen progress={completedProgress} onClose={vi.fn()} onDownload={vi.fn()} />,
     );
@@ -53,9 +53,13 @@ describe("エクスポートモーダル (ExportModal)", () => {
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
     expect(html).toContain("EPUBの準備ができました");
-    expect(html).toContain("Send to Kindle");
-    expect(html).toContain("Apple Books / Kobo");
+    expect(html).toContain("完了しました");
     expect(html).toContain("EPUBをダウンロード");
+    expect(html).toContain("閉じる");
+    expect(html).not.toContain("Apple Books");
+    expect(html).not.toContain("Google Play Books");
+    expect(html).not.toContain("Kindle Previewer");
+    expect(html).not.toContain("Send to Kindle");
   });
 
   it("生成処理中（status=generating）のときプログレスバーが表示されること", () => {

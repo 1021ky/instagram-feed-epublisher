@@ -1,0 +1,50 @@
+<%#
+  EPUB ナビゲーション文書（OEBPS/toc.xhtml）を生成する EJS テンプレート。
+
+  役割:
+  - 電子書籍リーダーのシステム目次パネルに表示される目次（epub:type="toc"）を定義する。
+  - 表紙および本文開始位置のランドマーク（epub:type="landmarks"）を定義する。
+
+  設計意図:
+  - 固定レイアウト写真集では 200 投稿規模でも目次ページが溢れないよう、
+    manifest には properties="nav" として宣言しつつ spine からは既定で除外
+    （showToC: false）する運用としている。
+  - XML 宣言の前に空白やコメントを出さないため、レンダリング時に出力から
+    除外される EJS のテンプレートコメント構文を使用している。
+-%>
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="<%= lang || "ja" %>" lang="<%= lang || "ja" %>">
+<head>
+    <meta charset="UTF-8" />
+    <title><%= tocTitle %></title>
+<% if (locals.viewport && locals.viewport.width && locals.viewport.height) { %>    <meta name="viewport" content="width=<%= locals.viewport.width %>, height=<%= locals.viewport.height %>" />
+<% } %>    <link rel="stylesheet" type="text/css" href="style.css" />
+</head>
+<body class="toc-page">
+    <h1 class="toc-title"><%= tocTitle %></h1>
+    <nav id="toc" epub:type="toc">
+        <ol class="toc-list">
+            <% content.forEach(function(item, index){ %>
+                <% if (!item.excludeFromToc && item.beforeToc) { %>
+                <li class="toc-item"><a href="<%= item.href %>"><%= item.title || ("Chapter " + (1 + index)) %></a></li>
+                <% } %>
+            <% }) %>
+            <% content.forEach(function(item, index){ %>
+                <% if (!item.excludeFromToc && !item.beforeToc) { %>
+                <li class="toc-item"><a href="<%= item.href %>"><%= item.title || ("Chapter " + (1 + index)) %></a></li>
+                <% } %>
+            <% }) %>
+        </ol>
+    </nav>
+    <%# リーダーUI用のランドマーク定義（本文には非表示） -%>
+    <nav epub:type="landmarks" hidden="hidden">
+        <h2>ランドマーク</h2>
+        <ol>
+            <% if (locals.cover) { %><li><a epub:type="cover" href="cover.xhtml">表紙</a></li><% } %>
+            <% if (locals.showToC) { %><li><a epub:type="toc" href="#toc"><%= tocTitle %></a></li><% } %>
+            <li><a epub:type="bodymatter" href="<%= locals.startOfContentHref %>">本文</a></li>
+        </ol>
+    </nav>
+</body>
+</html>

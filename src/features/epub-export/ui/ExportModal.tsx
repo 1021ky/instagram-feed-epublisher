@@ -1,5 +1,5 @@
 /**
- * @file EPUB 書き出しの進捗・エラー・完了後ガイドをモーダル表示し、生成中の誤クローズ防止と再ダウンロード操作を提供する。
+ * @file EPUB 書き出しの進捗・エラー・完了状態をモーダル表示し、生成中の誤クローズ防止と再ダウンロード操作を提供する。
  */
 "use client";
 
@@ -22,7 +22,7 @@ export interface ExportModalProps {
 }
 
 /**
- * EPUB エクスポートの進捗と完了後の利用ガイドを表示する。
+ * EPUB エクスポートの進捗と完了後のダウンロード操作を表示する。
  */
 export function ExportModal({ progress, isOpen, onClose, onDownload }: ExportModalProps) {
   const isCompleted = progress.status === "completed";
@@ -92,29 +92,6 @@ export function ExportModal({ progress, isOpen, onClose, onDownload }: ExportMod
         <p className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm my-4">
           {progress.error}
         </p>
-      )}
-
-      {isCompleted && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-5">
-          <section className="bg-slate-50/80 rounded-xl p-3.5 border border-slate-200/70">
-            <h3 className="text-xs sm:text-sm font-bold text-slate-800 mb-1.5">Send to Kindle</h3>
-            <ol className="text-[11px] sm:text-xs text-slate-500 space-y-1 pl-4 list-decimal leading-relaxed m-0">
-              <li>ダウンロードした EPUB を開く</li>
-              <li>Amazon の「Send to Kindle」へアップロード</li>
-              <li>Kindle ライブラリ同期後に端末で読む</li>
-            </ol>
-          </section>
-          <section className="bg-slate-50/80 rounded-xl p-3.5 border border-slate-200/70">
-            <h3 className="text-xs sm:text-sm font-bold text-slate-800 mb-1.5">
-              Apple Books / Kobo
-            </h3>
-            <ol className="text-[11px] sm:text-xs text-slate-500 space-y-1 pl-4 list-decimal leading-relaxed m-0">
-              <li>ダウンロードした EPUB を Files または Finder に保存</li>
-              <li>Apple Books や Kobo Desktop / アプリへ追加</li>
-              <li>ライブラリから表紙付きで閲覧</li>
-            </ol>
-          </section>
-        </div>
       )}
 
       <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
