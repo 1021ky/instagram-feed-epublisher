@@ -21,7 +21,7 @@ Verify that all mechanical Playwright Best Practice and POM rules pass with zero
 
 - You MUST run `pnpm lint` (`oxlint .`) and verify 0 errors and 0 warnings across `e2e/**/*.ts`.
 - You MUST run `pnpm exec tsc --noEmit` and verify 0 type errors.
-- You MUST run `pnpm test` (`vitest`) to ensure the linter rule unit tests (`scripts/oxlint-plugin-playwright.test.ts`) and application unit/integration tests pass.
+- You MUST run `pnpm test:small` and `pnpm test:large` to verify application unit tests and Playwright E2E suites pass.
 - If any error is reported, you MUST fix the root cause in the Page Object or spec file rather than disabling lint rules with `oxlint-disable` or `eslint-disable` comments.
 
 ### 2. Audit Page Object Model (POM) Responsibility Boundaries
@@ -83,4 +83,4 @@ Record the self-review results before concluding the task.
 - **Test passes locally once but fails intermittently (Flakiness)**:
   Check whether an action is triggered before hydration or async data loading completes. Ensure the Page Object locator targets a user-visible element and that `.spec.ts` awaits a Web-First Assertion (`await expect(...).toBeVisible()`) before or after the interaction.
 - **Linter rule suppression temptation**:
-  You MUST NOT add `// oxlint-disable` or `// eslint-disable` to bypass `playwright-best-practices/*` rules. Refactor the Page Object or spec file instead.
+  You MUST NOT add `// oxlint-disable` or `// eslint-disable` to bypass Playwright or POM lint rules in `.oxlintrc.json`. Refactor the Page Object or spec file instead.

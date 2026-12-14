@@ -7,6 +7,6 @@ Whenever you read, create, or modify any file in `e2e/`, you **MUST** follow the
 2. **Mandatory Self-Review SOP**:
    - After implementing or updating E2E code and before concluding your task, you **MUST** read and execute [`.agent/skills/playwright-e2e-self-review/SKILL.md`](../../.agent/skills/playwright-e2e-self-review/SKILL.md) (`playwright-e2e-self-review.sop.md`).
 3. **Mechanical Static Analysis Enforcement (`oxlint`)**:
-   - All files in `e2e/` are checked by `oxlint` using [`scripts/oxlint-plugin-playwright.mjs`](../scripts/oxlint-plugin-playwright.mjs).
-   - You **MUST** run `pnpm lint` and `pnpm exec tsc --noEmit` to verify zero errors.
-   - You **MUST NOT** bypass any `playwright-best-practices/*` lint rules with disable comments.
+   - All files in `e2e/` are checked by `oxlint` (`pnpm lint`; source of truth: [`.oxlintrc.json`](../.oxlintrc.json)) using Oxlint built-in rules, `eslint-plugin-playwright`, and Japanese test-title rules.
+   - You **MUST** run `pnpm lint` and `pnpm typecheck` to verify zero errors.
+   - You **MUST NOT** bypass lint rules with `oxlint-disable` / `eslint-disable` comments.

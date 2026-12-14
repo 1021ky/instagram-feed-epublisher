@@ -280,7 +280,7 @@ pnpm doc:apischema
 ## 7. 今後やりたいこと (Roadmap / TODO)
 
 - [x] **Playwright による E2E テスト基盤の整備**
-  - Page Object Model (POM) + Custom Fixture 構造、Oxlint カスタムプラグインによる静的コード解析（10ルール）、および OpenAPI 3.1 モックサーバー連携による安全なフルスタック E2E スイートを構築済み。
+  - Page Object Model (POM) + Custom Fixture 構造、Oxlint（組み込みルール ＋ `eslint-plugin-playwright`）による静的コード解析、および OpenAPI 3.1 モックサーバー連携による安全なフルスタック E2E スイートを構築済み。
 - [ ] **EPUB 生成プレビュー・プログレス表示の向上**
   - 多数の画像を含む投稿の取得・変換時の進捗状況（プログレスバー）やエラーハンドリングの強化。
 - [x] **本番デプロイ環境の整備（Google Cloud Run）**

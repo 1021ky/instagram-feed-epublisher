@@ -1,6 +1,6 @@
 ---
 description: "Playwright E2E テストのベストプラクティス・POM構造・Agent-SOP遵守ルール"
-applyTo: ["e2e/**", "playwright.config.ts", "scripts/oxlint-plugin-playwright*"]
+applyTo: ["e2e/**", "playwright.config.ts"]
 ---
 
 # Playwright E2E テスト実装・レビュー規約（AIエージェント向け指示）
@@ -22,6 +22,6 @@ applyTo: ["e2e/**", "playwright.config.ts", "scripts/oxlint-plugin-playwright*"]
 - `.spec.ts` での `e2e/fixtures/test.ts` からの `{ test, expect }` インポート強制
 - `.spec.ts` での日本語テストタイトル必須および一時採番（`UT-`/`IT-`/`TC-`/`E2E-`）禁止
 - Page Object（`e2e/pages/*.ts`）内での `expect(...)` アサーション記述禁止
-- Page Object 内での脆弱な CSS クラス / ID / XPath セレクタ禁止（`getByRole`, `getByLabel`, `getByPlaceholder`, `getByText` を優先）
+- Page Object 内での生セレクタ（`locator(...)`）禁止とユーザー視点ロケータ優先（例外は `.oxlintrc.json` の `playwright/no-raw-locators` `allowed` を正本参照）
 - 非 Web-First アサーション（`expect(await locator.isVisible())` 等）の禁止と `await` 漏れ防止
-- `waitForTimeout`、`{ force: true }`、`page.$` / `page.$$`、`page.pause()`、`test.only` の禁止
+- `waitForTimeout`、`{ force: true }`、`page.$` / `page.$$`、`page.$eval`、`page.pause()`、`networkidle`、`waitForSelector`、`test.only` / `test.skip` / 条件付き `expect` の禁止
