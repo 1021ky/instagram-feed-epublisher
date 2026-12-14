@@ -8,10 +8,13 @@ import { z } from "zod";
  */
 export const ApiErrorResponseSchema = z
   .object({
-    error: z.string().min(1).meta({
-      description: "利用者向けエラーメッセージ",
-      example: "未ログインです",
-    }),
+    error: z
+      .string()
+      .min(1)
+      .meta({
+        description: "利用者向けエラーメッセージ",
+        examples: ["未ログインです"],
+      }),
   })
   .meta({
     id: "BffErrorResponse",

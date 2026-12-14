@@ -8,7 +8,11 @@
   "ignorePatterns": ["next-env.d.ts"],
   "options": {
     // 無効化コメントの放置や乱用を防ぎ、不要になった抑制指示を速やかに回収できるようにする。
-    "reportUnusedDisableDirectives": "error"
+    "reportUnusedDisableDirectives": "error",
+    // 構文解析だけでは検知できない非同期や型依存の不具合を静的解析段階で捉えるため、型情報付き解析を有効化する。
+    "typeAware": true,
+    // 静的解析と並行して型エラー（`next typegen` 生成型を含む）も同時に検知し、ローカル／CI での見落としを防ぐ。
+    "typeCheck": true
   },
   // 全ファイル共通の静的解析基盤。特定の実行環境やテストフレームワークに依存するプラグインは誤検知を避けるため対象ファイルの overrides で付与する。
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "jsdoc"],
@@ -140,6 +144,28 @@
     ]
   },
   "overrides": [
+    {
+      // 型情報に依存する非同期バグ・分岐漏れ・非推奨 API 依存・危険な代入を静的段階で防ぎ、コードの安全性と保守性を高める。
+      // 例外（`checksVoidReturn.attributes: false`）: React JSX のイベントハンドラ属性へ `async` 関数を直接渡す記述は一般的であり、不要なラッパー追加やノイズを避けるため JSX 属性のみ許容する。
+      "files": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
+      "rules": {
+        "typescript/no-floating-promises": "error",
+        "typescript/no-misused-promises": [
+          "error",
+          {
+            "checksVoidReturn": {
+              "attributes": false
+            }
+          }
+        ],
+        "typescript/await-thenable": "error",
+        "typescript/switch-exhaustiveness-check": "error",
+        "typescript/no-deprecated": "error",
+        "typescript/no-unnecessary-type-assertion": "error",
+        "typescript/no-unsafe-enum-assignment": "error",
+        "typescript/no-unsafe-class-instance-assignment": "error"
+      }
+    },
     {
       // モジュールの循環依存による初期化不整合を防ぎ、公開 API の最小化・設計意図の可視化・BFF エラー応答の一貫性を保つ。
       "files": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx"],

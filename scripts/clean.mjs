@@ -19,9 +19,9 @@ function isMainModule() {
 
 /**
  * 指定されたベースディレクトリ配下の Next.js ビルド・E2E キャッシュディレクトリを削除する。
- * @param baseDir 対象ディレクトリを探索する基準パス（既定値はリポジトリルート）
- * @param consoleRef ログ出力先のコンソールオブジェクト
- * @returns 実際に削除されたディレクトリ名の一覧
+ * @param {string} [baseDir] - 対象ディレクトリを探索する基準パス（既定値はリポジトリルート）
+ * @param {Pick<Console, "info">} [consoleRef] - ログ出力先のコンソールオブジェクト
+ * @returns {string[]} 実際に削除されたディレクトリ名の一覧
  */
 export function cleanNextDistDirs(
   baseDir = resolve(import.meta.dirname, ".."),

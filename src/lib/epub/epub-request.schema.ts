@@ -54,7 +54,7 @@ export const CoverThemeIdSchema = z
   .meta({
     id: "CoverThemeId",
     description: "EPUB表紙のカラーテーマ識別子",
-    example: DEFAULT_COVER_THEME_ID,
+    examples: [DEFAULT_COVER_THEME_ID],
   });
 
 const EPUB_MAX_COUNT_ERROR = `filter.maxCount は 1 以上 ${MAX_MEDIA_MAX_COUNT} 以下の整数で指定してください`;
@@ -76,17 +76,20 @@ const OptionalEpubDateStringSchema = z
  */
 export const EpubFilterSchema = z
   .object({
-    hashtag: z.string().optional().meta({
-      description: "絞り込み対象のハッシュタグ（先頭 # 任意）",
-      example: "100日チャレンジ",
-    }),
+    hashtag: z
+      .string()
+      .optional()
+      .meta({
+        description: "絞り込み対象のハッシュタグ（先頭 # 任意）",
+        examples: ["100日チャレンジ"],
+      }),
     startDate: OptionalEpubDateStringSchema.meta({
       description: "取得開始日（YYYY-MM-DD）",
-      example: "2026-09-01",
+      examples: ["2026-09-01"],
     }),
     endDate: OptionalEpubDateStringSchema.meta({
       description: "取得終了日（YYYY-MM-DD）",
-      example: "2026-10-20",
+      examples: ["2026-10-20"],
     }),
     maxCount: z
       .int({ error: EPUB_MAX_COUNT_ERROR })
@@ -94,7 +97,7 @@ export const EpubFilterSchema = z
       .max(MAX_MEDIA_MAX_COUNT, EPUB_MAX_COUNT_ERROR)
       .meta({
         description: `収録する最大投稿件数（1〜${MAX_MEDIA_MAX_COUNT}の整数）`,
-        example: 200,
+        examples: [200],
       }),
     sortOrder: EpubSortOrderSchema.optional(),
   })
@@ -121,7 +124,7 @@ export const EpubTitleSchema = z
   .min(1, "書籍タイトルを入力してください")
   .meta({
     description: "EPUB書籍のタイトル（空文字・空白のみ不可）",
-    example: "@exampleの投稿記録",
+    examples: ["@exampleの投稿記録"],
   });
 
 /**
@@ -142,7 +145,7 @@ export const ChapterTitleTemplateSchema = z
     id: "ChapterTitleTemplate",
     description:
       "EPUB各ページの章タイトルテンプレート（1〜50文字、{N}で掲載順・{YYYY/MM/DD}で投稿年月日を展開）",
-    example: DEFAULT_CHAPTER_TITLE_TEMPLATE,
+    examples: [DEFAULT_CHAPTER_TITLE_TEMPLATE],
   });
 
 /**
@@ -157,7 +160,7 @@ export const TimeZoneSchema = z
   .meta({
     id: "IanaTimeZone",
     description: "投稿年月日({YYYY/MM/DD})の変換に用いるIANAタイムゾーン識別子（未指定時はUTC）",
-    example: "Asia/Tokyo",
+    examples: ["Asia/Tokyo"],
   });
 
 /**
@@ -166,17 +169,20 @@ export const TimeZoneSchema = z
 export const EpubMetadataSchema = z
   .object({
     title: EpubTitleSchema,
-    subtitle: z.string().optional().meta({
-      description: "書籍のサブタイトル（任意）",
-      example: "100日チャレンジの振り返り",
-    }),
+    subtitle: z
+      .string()
+      .optional()
+      .meta({
+        description: "書籍のサブタイトル（任意）",
+        examples: ["100日チャレンジの振り返り"],
+      }),
     author: z
       .string({ error: "metadata.author は文字列で指定してください" })
       .optional()
       .default("")
       .meta({
         description: "著者名（任意）",
-        example: "@example",
+        examples: ["@example"],
       }),
     contact: z
       .string({ error: "metadata.contact は文字列で指定してください" })
@@ -184,7 +190,7 @@ export const EpubMetadataSchema = z
       .default("")
       .meta({
         description: "連絡先（任意）",
-        example: "contact@example.com",
+        examples: ["contact@example.com"],
       }),
     instagramUrl: z
       .string({ error: "metadata.instagramUrl は文字列で指定してください" })
@@ -192,12 +198,15 @@ export const EpubMetadataSchema = z
       .default("")
       .meta({
         description: "InstagramプロフィールURL（任意）",
-        example: "https://instagram.com/example",
+        examples: ["https://instagram.com/example"],
       }),
-    language: z.string().optional().meta({
-      description: "EPUB言語コード（未指定時は ja）",
-      example: "ja",
-    }),
+    language: z
+      .string()
+      .optional()
+      .meta({
+        description: "EPUB言語コード（未指定時は ja）",
+        examples: ["ja"],
+      }),
     coverTheme: CoverThemeIdSchema.optional(),
   })
   .meta({

@@ -74,7 +74,10 @@ describe("EPUB クライアント API ラッパー (requestEpub)", () => {
       );
 
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-      const parsedBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+      const parsedBody = JSON.parse(typeof init.body === "string" ? init.body : "") as Record<
+        string,
+        unknown
+      >;
       expect("demoMode" in parsedBody).toBe(false);
       expect("items" in parsedBody).toBe(false);
     },
@@ -100,7 +103,7 @@ describe("EPUB クライアント API ラッパー (requestEpub)", () => {
         ok: false,
         status,
         text: async () => text,
-      } as Response);
+      });
 
       await expect(requestEpub(baseRequestBody)).rejects.toThrow(expectedMessage);
     },

@@ -10,7 +10,7 @@ import { rules } from "./oxlint-plugin-testing.mjs";
 
 /** RuleTester の動的スイート名を Vitest の describe へ委譲するためのエイリアス */
 const registerSuite = describe;
-RuleTester.describe = ((text: string, fn: () => void) => {
+RuleTester.describe = (text: string, fn: () => void) => {
   const label =
     text === "valid"
       ? "正常系（許可されるコード）"
@@ -18,7 +18,7 @@ RuleTester.describe = ((text: string, fn: () => void) => {
         ? "異常系（違反として検出されるコード）"
         : text;
   return registerSuite(label, fn);
-}) as typeof RuleTester.describe;
+};
 RuleTester.it = it;
 
 /** TypeScript / TSX 構文でテスト規約ルールを検証するための Oxlint RuleTester インスタンス */

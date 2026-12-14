@@ -51,7 +51,7 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
       ok: true,
       status: 200,
       json: async () => ({ data: createMediaItems(1) }),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     await fetchGraphMedia("token", {
@@ -95,14 +95,14 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
             next: "https://graph.instagram.com/me/media?after=cursor-page-2",
           },
         }),
-      } as Response)
+      })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
         json: async () => ({
           data: page2,
         }),
-      } as Response);
+      });
     globalThis.fetch = fetchMock;
 
     const items = await fetchGraphMedia("token", {
@@ -135,7 +135,7 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
             next: "https://graph.instagram.com/me/media?after=cursor-2",
           },
         }),
-      } as Response)
+      })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
@@ -146,7 +146,7 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
             next: "https://graph.instagram.com/me/media?after=cursor-3",
           },
         }),
-      } as Response);
+      });
     globalThis.fetch = fetchMock;
 
     const items = await fetchGraphMedia("token", {
@@ -218,7 +218,7 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
           next: "https://graph.instagram.com/me/media?after=cursor-next",
         },
       }),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     const items = await fetchGraphMedia("token", {
@@ -256,7 +256,7 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
           next: "https://graph.instagram.com/me/media?after=cursor-more",
         },
       }),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     const items = await fetchGraphMedia("token", {
@@ -302,7 +302,7 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
           next: "https://graph.instagram.com/me/media?after=same-cursor",
         },
       }),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     const items = await fetchGraphMedia("token", {
@@ -334,19 +334,19 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
             next: "https://graph.instagram.com/me/media?after=cursor-p2",
           },
         }),
-      } as Response)
+      })
       .mockResolvedValueOnce({
         ok: false,
         status: 503,
         text: async () => "Service Unavailable",
-      } as Response)
+      })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
         json: async () => ({
           data: page2,
         }),
-      } as Response);
+      });
     globalThis.fetch = fetchMock;
 
     const items = await fetchGraphMedia("token", {
@@ -368,7 +368,7 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
       ok: true,
       status: 200,
       json: async () => ({ data: createMediaItems(1) }),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     await fetchGraphMedia("token", {
@@ -386,7 +386,7 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
       ok: true,
       status: 200,
       json: async () => ({ data: createMediaItems(1) }),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     await fetchGraphMedia("token", { maxScanItems: 10 });

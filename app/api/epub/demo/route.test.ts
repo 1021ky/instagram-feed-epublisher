@@ -174,7 +174,9 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     );
 
     expect(response.status).toBe(200);
-    const requestedUrls = fetchSpy.mock.calls.map(([input]) => String(input));
+    const requestedUrls = fetchSpy.mock.calls.map(([input]) =>
+      typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url,
+    );
     expect(requestedUrls.length).toBeGreaterThan(0);
     expect(requestedUrls.every((url) => !url.includes("evil.example.com"))).toBe(true);
 

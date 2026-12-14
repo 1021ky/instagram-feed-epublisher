@@ -7,10 +7,6 @@ import { useEpubExport } from "./useEpubExport";
 
 /** ブラウザテスト内で差し替える前のグローバル fetch の退避参照 */
 const originalFetch = globalThis.fetch;
-/** ブラウザテスト内で差し替える前の URL.createObjectURL の退避参照 */
-const originalCreateObjectURL = window.URL.createObjectURL;
-/** ブラウザテスト内で差し替える前の URL.revokeObjectURL の退避参照 */
-const originalRevokeObjectURL = window.URL.revokeObjectURL;
 
 /** EPUB 生成呼び出し時に渡す基準フィルター条件 */
 const sampleFilter: FeedFilter = {
@@ -109,22 +105,24 @@ function EpubExportHarness({
 }
 
 describe("EPUB 書き出し状態フックの振る舞い (useEpubExport)", () => {
+  let createObjectUrlSpy: ReturnType<typeof vi.spyOn>;
+  let revokeObjectUrlSpy: ReturnType<typeof vi.spyOn>;
+  let anchorClickSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     globalThis.fetch = vi.fn();
     let blobIndex = 0;
-    window.URL.createObjectURL = vi.fn(() => {
+    createObjectUrlSpy = vi.spyOn(window.URL, "createObjectURL").mockImplementation(() => {
       blobIndex += 1;
       return `blob:mock-epub-${blobIndex}`;
     });
-    window.URL.revokeObjectURL = vi.fn();
-    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    revokeObjectUrlSpy = vi.spyOn(window.URL, "revokeObjectURL").mockImplementation(() => {});
+    anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   });
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
-    window.URL.createObjectURL = originalCreateObjectURL;
-    window.URL.revokeObjectURL = originalRevokeObjectURL;
     vi.restoreAllMocks();
   });
 
@@ -177,18 +175,18 @@ describe("EPUB 書き出し状態フックの振る舞い (useEpubExport)", () =
     await screen.getByRole("button", { name: "EPUB生成" }).click();
     await expect.element(screen.getByTestId("status")).toHaveTextContent("completed");
     await expect.element(screen.getByTestId("modal-open")).toHaveTextContent("true");
-    expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1);
-    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
+    expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
+    expect(anchorClickSpy).toHaveBeenCalledTimes(1);
 
     await screen.getByRole("button", { name: "再ダウンロード" }).click();
-    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(2);
+    expect(anchorClickSpy).toHaveBeenCalledTimes(2);
 
     await screen.getByRole("button", { name: "EPUB生成" }).click();
     await expect.element(screen.getByTestId("status")).toHaveTextContent("completed");
-    expect(window.URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock-epub-1");
+    expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:mock-epub-1");
 
     await screen.unmount();
-    expect(window.URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock-epub-2");
+    expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:mock-epub-2");
   });
 
   it("生成 API が失敗した場合にエラー状態とエラーモーダル表示へ遷移すること", async () => {
@@ -244,7 +242,9 @@ describe("EPUB 書き出し状態フックの振る舞い (useEpubExport)", () =
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [requestUrl, requestInit] = fetchMock.mock.calls[0] as [string, RequestInit];
       expect(requestUrl).toBe(expectedUrl);
-      const sentBody = JSON.parse(String(requestInit.body)) as Record<string, unknown>;
+      const sentBody = JSON.parse(
+        typeof requestInit.body === "string" ? requestInit.body : "",
+      ) as Record<string, unknown>;
       expect(sentBody.selectedMediaIds).toEqual(["post-1"]);
       expect("demoMode" in sentBody).toBe(false);
       expect("items" in sentBody).toBe(false);

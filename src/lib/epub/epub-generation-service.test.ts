@@ -147,7 +147,7 @@ describe("一時ディレクトリ管理付き EPUB 生成 (renderEpubToBuffer)"
 
   it("画像取得に失敗した場合でも一時ディレクトリを確実に削除すること", async () => {
     const tempPrefix = `epub-svc-err-${randomUUID()}-`;
-    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 } as Response);
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
 
     await expect(
       renderEpubToBuffer(

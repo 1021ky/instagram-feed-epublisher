@@ -41,7 +41,7 @@ export const IsoDateStringSchema = z
   })
   .meta({
     description: "YYYY-MM-DD 形式の日付",
-    example: "2026-09-01",
+    examples: ["2026-09-01"],
   });
 
 /**
@@ -54,7 +54,7 @@ export const SortOrderSchema = z
   .meta({
     id: "EpubSortOrder",
     description: "投稿の並び順（asc: 古い順 / desc: 新しい順）",
-    example: "desc",
+    examples: ["desc"],
   });
 
 /**
@@ -62,22 +62,31 @@ export const SortOrderSchema = z
  */
 export const InstagramMediaChildSchema = z
   .object({
-    id: z.string().min(1).meta({
-      description: "子メディアID",
-      example: "17895695668004551",
-    }),
+    id: z
+      .string()
+      .min(1)
+      .meta({
+        description: "子メディアID",
+        examples: ["17895695668004551"],
+      }),
     media_type: z.enum(["IMAGE", "VIDEO"]).meta({
       description: "子メディア種別",
-      example: "IMAGE",
+      examples: ["IMAGE"],
     }),
-    media_url: z.string().optional().meta({
-      description: "子メディアのURL",
-      example: "https://example.com/media-child.jpg",
-    }),
-    thumbnail_url: z.string().optional().meta({
-      description: "動画子メディアのサムネイルURL",
-      example: "https://example.com/media-child-thumb.jpg",
-    }),
+    media_url: z
+      .string()
+      .optional()
+      .meta({
+        description: "子メディアのURL",
+        examples: ["https://example.com/media-child.jpg"],
+      }),
+    thumbnail_url: z
+      .string()
+      .optional()
+      .meta({
+        description: "動画子メディアのサムネイルURL",
+        examples: ["https://example.com/media-child-thumb.jpg"],
+      }),
   })
   .meta({
     id: "InstagramMediaChild",
@@ -89,34 +98,55 @@ export const InstagramMediaChildSchema = z
  */
 export const InstagramMediaItemSchema = z
   .object({
-    id: z.string().min(1).meta({
-      description: "Instagram メディアID",
-      example: "17895695668004550",
-    }),
-    caption: z.string().optional().meta({
-      description: "投稿キャプション本文",
-      example: "#100日チャレンジ Day 1",
-    }),
-    media_type: z.enum(["IMAGE", "VIDEO", "CAROUSEL_ALBUM"]).optional().meta({
-      description: "メディア種別",
-      example: "IMAGE",
-    }),
-    media_url: z.string().optional().meta({
-      description: "メディア表示URL",
-      example: "https://example.com/post-1.jpg",
-    }),
-    thumbnail_url: z.string().optional().meta({
-      description: "動画投稿時のサムネイルURL",
-      example: "https://example.com/post-1-thumb.jpg",
-    }),
-    permalink: z.string().min(1).meta({
-      description: "Instagram 投稿パーマリンク",
-      example: "https://www.instagram.com/p/example1/",
-    }),
-    timestamp: z.string().min(1).meta({
-      description: "投稿日時（ISO 8601 形式）",
-      example: "2026-10-20T09:00:00.000Z",
-    }),
+    id: z
+      .string()
+      .min(1)
+      .meta({
+        description: "Instagram メディアID",
+        examples: ["17895695668004550"],
+      }),
+    caption: z
+      .string()
+      .optional()
+      .meta({
+        description: "投稿キャプション本文",
+        examples: ["#100日チャレンジ Day 1"],
+      }),
+    media_type: z
+      .enum(["IMAGE", "VIDEO", "CAROUSEL_ALBUM"])
+      .optional()
+      .meta({
+        description: "メディア種別",
+        examples: ["IMAGE"],
+      }),
+    media_url: z
+      .string()
+      .optional()
+      .meta({
+        description: "メディア表示URL",
+        examples: ["https://example.com/post-1.jpg"],
+      }),
+    thumbnail_url: z
+      .string()
+      .optional()
+      .meta({
+        description: "動画投稿時のサムネイルURL",
+        examples: ["https://example.com/post-1-thumb.jpg"],
+      }),
+    permalink: z
+      .string()
+      .min(1)
+      .meta({
+        description: "Instagram 投稿パーマリンク",
+        examples: ["https://www.instagram.com/p/example1/"],
+      }),
+    timestamp: z
+      .string()
+      .min(1)
+      .meta({
+        description: "投稿日時（ISO 8601 形式）",
+        examples: ["2026-10-20T09:00:00.000Z"],
+      }),
     children: z
       .object({
         data: z.array(InstagramMediaChildSchema),
@@ -136,17 +166,22 @@ export const InstagramMediaItemSchema = z
  */
 export const InstagramMediaQuerySchema = z
   .object({
-    hashtag: z.string().trim().min(1).optional().meta({
-      description: "絞り込み対象のハッシュタグ（先頭 # 任意）",
-      example: "100日チャレンジ",
-    }),
+    hashtag: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .meta({
+        description: "絞り込み対象のハッシュタグ（先頭 # 任意）",
+        examples: ["100日チャレンジ"],
+      }),
     startDate: IsoDateStringSchema.optional().meta({
       description: "取得開始日（YYYY-MM-DD）",
-      example: "2026-09-01",
+      examples: ["2026-09-01"],
     }),
     endDate: IsoDateStringSchema.optional().meta({
       description: "取得終了日（YYYY-MM-DD）",
-      example: "2026-10-20",
+      examples: ["2026-10-20"],
     }),
     maxCount: z
       .int({
@@ -160,7 +195,7 @@ export const InstagramMediaQuerySchema = z
       .default(DEFAULT_MEDIA_MAX_COUNT)
       .meta({
         description: `取得する最大投稿件数（1〜${MAX_MEDIA_MAX_COUNT}、デフォルト: ${DEFAULT_MEDIA_MAX_COUNT}）`,
-        example: DEFAULT_MEDIA_MAX_COUNT,
+        examples: [DEFAULT_MEDIA_MAX_COUNT],
       }),
     sortOrder: SortOrderSchema.optional(),
   })
@@ -206,7 +241,7 @@ export const InstagramHashtagsQuerySchema = z
       .default(DEFAULT_HASHTAG_LIMIT)
       .meta({
         description: `返却するハッシュタグ候補の最大件数（1〜${MAX_HASHTAG_LIMIT}、デフォルト: ${DEFAULT_HASHTAG_LIMIT}）`,
-        example: DEFAULT_HASHTAG_LIMIT,
+        examples: [DEFAULT_HASHTAG_LIMIT],
       }),
   })
   .meta({
@@ -219,18 +254,27 @@ export const InstagramHashtagsQuerySchema = z
  */
 export const HashtagSuggestionSchema = z
   .object({
-    tag: z.string().min(1).meta({
-      description: "先頭 # を除いた正規化済みハッシュタグ文字列",
-      example: "100日チャレンジ",
-    }),
-    count: z.int().min(1).meta({
-      description: "対象スキャン範囲内でこのタグが出現した投稿数",
-      example: 12,
-    }),
-    lastUsedAt: z.string().min(1).meta({
-      description: "このタグが最後に使用された投稿のタイムスタンプ（ISO 8601）",
-      example: "2026-10-20T09:00:00.000Z",
-    }),
+    tag: z
+      .string()
+      .min(1)
+      .meta({
+        description: "先頭 # を除いた正規化済みハッシュタグ文字列",
+        examples: ["100日チャレンジ"],
+      }),
+    count: z
+      .int()
+      .min(1)
+      .meta({
+        description: "対象スキャン範囲内でこのタグが出現した投稿数",
+        examples: [12],
+      }),
+    lastUsedAt: z
+      .string()
+      .min(1)
+      .meta({
+        description: "このタグが最後に使用された投稿のタイムスタンプ（ISO 8601）",
+        examples: ["2026-10-20T09:00:00.000Z"],
+      }),
   })
   .meta({
     id: "HashtagSuggestion",
@@ -245,10 +289,13 @@ export const InstagramHashtagsResponseSchema = z
     hashtags: z.array(HashtagSuggestionSchema).meta({
       description: "出現投稿数順のハッシュタグ候補一覧",
     }),
-    scannedPosts: z.int().min(0).meta({
-      description: "集計対象としてスキャンした投稿件数",
-      example: 50,
-    }),
+    scannedPosts: z
+      .int()
+      .min(0)
+      .meta({
+        description: "集計対象としてスキャンした投稿件数",
+        examples: [50],
+      }),
   })
   .meta({
     id: "HashtagSuggestionsResponse",

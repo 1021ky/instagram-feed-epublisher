@@ -26,7 +26,7 @@ describe("Playwright 向け NO_PROXY ループバック自動マージ (run-play
   });
 
   it("元の環境変数オブジェクトを変更せず NO_PROXY と no_proxy の双方へ同一値を設定すること", () => {
-    const originalEnv: NodeJS.ProcessEnv = {
+    const originalEnv: Record<string, string | undefined> = {
       HTTP_PROXY: "http://proxy.example.local:8080",
       NO_PROXY: ".example.internal",
     };
