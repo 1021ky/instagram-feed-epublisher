@@ -9,6 +9,10 @@
  *    (`https://127.0.0.1:3000`).
  */
 import { defineConfig } from "@playwright/test";
+import { mergeLoopbackNoProxy } from "./scripts/run-playwright.mjs";
+
+/** webServer 子プロセスへ引き継ぐループバック除外済み環境変数 */
+const webServerBaseEnv = mergeLoopbackNoProxy(process.env) as Record<string, string>;
 
 const isCI = process.env.CI === "true";
 const isHeadedCli = process.argv.includes("--headed");
@@ -56,7 +60,7 @@ export default defineConfig({
           reuseExistingServer: false,
           timeout: 30_000,
           env: {
-            ...process.env,
+            ...webServerBaseEnv,
             MOCK_INSTAGRAM_PORT: String(mockInstagramPort),
             MOCK_INSTAGRAM_HOST: "127.0.0.1",
           },
@@ -67,7 +71,7 @@ export default defineConfig({
           reuseExistingServer: false,
           timeout: 180_000,
           env: {
-            ...process.env,
+            ...webServerBaseEnv,
             NEXT_DIST_DIR: ".next-e2e",
             LOG_LEVEL: "silent",
             NEXT_PUBLIC_LOG_LEVEL: "silent",
