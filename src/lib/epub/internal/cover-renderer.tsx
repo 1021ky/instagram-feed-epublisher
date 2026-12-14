@@ -19,7 +19,7 @@ import { COVER_DIMENSIONS } from "./page-layout";
 
 const logger = getLogger("epub.cover-renderer");
 
-/** 白・明るい背景の表紙で電子書籍ストアの白地背景と区別しやすくする KDP ガイドライン推奨枠線対象テーマ */
+/** 白・明るい背景の表紙が一覧画面の白地背景に溶け込むのを防ぐための枠線対象テーマ */
 const LIGHT_COVER_BORDER_THEMES = new Set<CoverThemeId>(["white", "ivory"]);
 
 /** 明るい表紙テーマへ適用する 4px の淡灰色枠線スタイル */

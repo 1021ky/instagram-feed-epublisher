@@ -1,3 +1,16 @@
+<%#
+  後方互換用のナビゲーション目次ファイル（OEBPS/toc.ncx）を生成する EJS テンプレート。
+
+  役割:
+  - 旧来リーダーや変換エンジンとの後方互換用に、階層目次（navMap）を提供する。
+  - dtb:uid を content.opf の dc:identifier と同一の urn:uuid: 形式で一致させる。
+
+  設計意図:
+  - playOrder は 1 始まりの連番で出力し、toc.xhtml が spine 対象外（showToC: false）
+    の場合は toc.xhtml への navPoint を生成せず spine との整合性を維持する。
+  - XML 宣言の前に空白やコメントを出さないため、レンダリング時に出力から
+    除外される EJS のテンプレートコメント構文を使用している。
+-%>
 <?xml version="1.0" encoding="UTF-8"?>
 <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
     <head>
@@ -13,6 +26,7 @@
         <text><%= author.length ? author.join(", ") : author %></text>
     </docAuthor>
     <navMap>
+        <%# 目次対象ページの先頭を 1 始まりの playOrder で連番出力する -%>
         <% var _playOrder = 0; %>
         <% content.forEach(function(item, index){ %>
             <% if (!item.excludeFromToc && item.beforeToc) { %>

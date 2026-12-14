@@ -1,3 +1,17 @@
+<%#
+  EPUB ナビゲーション文書（OEBPS/toc.xhtml）を生成する EJS テンプレート。
+
+  役割:
+  - 電子書籍リーダーのシステム目次パネルに表示される目次（epub:type="toc"）を定義する。
+  - 表紙および本文開始位置のランドマーク（epub:type="landmarks"）を定義する。
+
+  設計意図:
+  - 固定レイアウト写真集では 200 投稿規模でも目次ページが溢れないよう、
+    manifest には properties="nav" として宣言しつつ spine からは既定で除外
+    （showToC: false）する運用としている。
+  - XML 宣言の前に空白やコメントを出さないため、レンダリング時に出力から
+    除外される EJS のテンプレートコメント構文を使用している。
+-%>
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="<%= lang || "ja" %>" lang="<%= lang || "ja" %>">
@@ -23,6 +37,7 @@
             <% }) %>
         </ol>
     </nav>
+    <%# リーダーUI用のランドマーク定義（本文には非表示） -%>
     <nav epub:type="landmarks" hidden="hidden">
         <h2>ランドマーク</h2>
         <ol>

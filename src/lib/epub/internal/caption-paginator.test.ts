@@ -1,13 +1,19 @@
 /**
- * @file 固定レイアウト向けキャプション自動ページ分割ロジックの単体テスト。
+ * @file 固定レイアウト向けキャプション自動ページ分割ロジック（fontkit 実フォント計測・linebreak UAX #14）の単体テスト。
  */
-import { describe, expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
+import subsetFont from "subset-font";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   CAPTION_BASE_LINES_PER_PAGE,
-  CAPTION_MAX_WIDTH_UNITS_PER_LINE,
-  estimateVisualWidth,
+  CAPTION_BODY_FONT_SIZE_PX,
+  CAPTION_MAX_LINE_WIDTH_PX,
+  createMeasurementFontFromBuffer,
+  measureTextWidthPx,
   paginateCaption,
+  setMeasurementFontsCache,
 } from "./caption-paginator";
+import { resolveFontPath } from "./cover-renderer";
 
 /** 2,200 文字（Instagram キャプション上限相当）の日本語テスト本文 */
 const maxLengthJapaneseCaption = "あいうえおかきくけこ写真集の記録を残すテスト文章です。".repeat(
@@ -17,16 +23,46 @@ const maxLengthJapaneseCaption = "あいうえおかきくけこ写真集の記�
 /** 結合絵文字・国旗・家族絵文字を含むテスト本文 */
 const complexEmojiCaption = "家族旅行の思い出👨‍👩‍👧‍👦🇯🇵✨\n".repeat(45);
 
-describe("テキスト視覚幅見積もり (estimateVisualWidth)", () => {
-  it.each([
-    { label: "空文字", text: "", min: 0, max: 0 },
-    { label: "全角日本語 10 文字", text: "あいうえおかきくけこ", min: 10, max: 11 },
-    { label: "半角英小文字 10 文字", text: "abcdefghij", min: 5, max: 7 },
-    { label: "複合絵文字（ZWJ 家族絵文字 1 書記素）", text: "👨‍👩‍👧‍👦", min: 1, max: 2 },
-  ])("$label の視覚幅が妥当な範囲 ($min..$max) に収まること", ({ text, min, max }) => {
-    const width = estimateVisualWidth(text);
-    expect(width).toBeGreaterThanOrEqual(min);
-    expect(width).toBeLessThanOrEqual(max);
+afterEach(() => {
+  setMeasurementFontsCache(null);
+});
+
+describe("実フォント視覚幅計測 (measureTextWidthPx)", () => {
+  it("空文字は 0px を返し、全角日本語はフォントサイズ×文字数の実幅を返すこと", () => {
+    expect(measureTextWidthPx("")).toBe(0);
+    expect(measureTextWidthPx("あいうえおかきくけこ")).toBeCloseTo(
+      CAPTION_BODY_FONT_SIZE_PX * 10,
+      1,
+    );
+  });
+
+  it("プロポーショナル英字のグリフ幅差（i と W）およびタイトルと本文のサイズ差を実フォントで計測できること", () => {
+    const narrowWidth = measureTextWidthPx("iiiiiiiiii");
+    const wideWidth = measureTextWidthPx("WWWWWWWWWW");
+    expect(narrowWidth).toBeGreaterThan(0);
+    expect(wideWidth).toBeGreaterThan(narrowWidth * 2.5);
+
+    const bodyWidth = measureTextWidthPx("写真集タイトル", "body");
+    const titleWidth = measureTextWidthPx("写真集タイトル", "title");
+    expect(titleWidth).toBeGreaterThan(bodyWidth);
+  });
+
+  it("結合絵文字（ZWJ 家族絵文字 1 書記素）は安全なフォールバック幅を返すこと", () => {
+    const emojiWidth = measureTextWidthPx("👨‍👩‍👧‍👦");
+    expect(emojiWidth).toBeGreaterThanOrEqual(CAPTION_BODY_FONT_SIZE_PX);
+    expect(emojiWidth).toBeLessThanOrEqual(CAPTION_BODY_FONT_SIZE_PX * 1.6);
+  });
+
+  it("WOFF2 形式のフォントバッファからも TTF と同じ視覚幅を計測できること", async () => {
+    const ttfBuffer = await readFile(resolveFontPath("NotoSansJP-Regular.ttf"));
+    const sample = "京都の街並み Hello World 2026";
+    const woff2Buffer = await subsetFont(ttfBuffer, sample, { targetFormat: "woff2" });
+    const woff2Font = createMeasurementFontFromBuffer(woff2Buffer);
+
+    expect(measureTextWidthPx(sample, "body", woff2Font)).toBeCloseTo(
+      measureTextWidthPx(sample, "body"),
+      2,
+    );
   });
 });
 
@@ -68,7 +104,7 @@ describe("キャプション自動ページ分割 (paginateCaption)", () => {
     });
   });
 
-  it("2,200 文字の日本語長文キャプションを文字欠損なく複数ページへ分割すること", () => {
+  it("2,200 文字の日本語長文キャプションを文字欠損なく複数ページへ分割し全行が安全幅以内に収まること", () => {
     const pages = paginateCaption({
       title: "Post 1: 2026/09/01",
       caption: maxLengthJapaneseCaption,
@@ -86,7 +122,37 @@ describe("キャプション自動ページ分割 (paginateCaption)", () => {
     for (const [index, page] of pages.entries()) {
       expect(page.pageIndex).toBe(index);
       expect(page.totalPages).toBe(pages.length);
-      expect(page.text.split("\n").length).toBeLessThanOrEqual(CAPTION_BASE_LINES_PER_PAGE);
+      const lines = page.text.split("\n");
+      expect(lines.length).toBeLessThanOrEqual(CAPTION_BASE_LINES_PER_PAGE);
+      for (const line of lines) {
+        expect(measureTextWidthPx(line)).toBeLessThanOrEqual(CAPTION_MAX_LINE_WIDTH_PX);
+      }
+    }
+  });
+
+  it("Unicode UAX #14 に従い日本語の句点行頭禁則および英語単語境界で折り返すこと", () => {
+    const japaneseWithPeriod = "あ".repeat(24) + "。続きの文章です。";
+    const jaPages = paginateCaption({
+      title: "Post 1",
+      caption: japaneseWithPeriod,
+    });
+    const jaLines = jaPages.flatMap((page) => page.text.split("\n"));
+    expect(jaLines.length).toBeGreaterThan(1);
+    for (const line of jaLines.slice(1)) {
+      expect(line.startsWith("。")).toBe(false);
+    }
+
+    const englishSentence =
+      "Photography captures quiet morning moments across Kyoto streets every autumn season.";
+    const enPages = paginateCaption({
+      title: "Post 1",
+      caption: englishSentence,
+    });
+    const enLines = enPages.flatMap((page) => page.text.split("\n"));
+    expect(enLines.length).toBeGreaterThan(1);
+    // 単語の途中で分断されていないこと（各行末尾が空白で終わるか最終行であること）
+    for (const line of enLines.slice(0, -1)) {
+      expect(line.endsWith(" ")).toBe(true);
     }
   });
 
@@ -114,7 +180,7 @@ describe("キャプション自動ページ分割 (paginateCaption)", () => {
     expect(pages.map((page) => page.text.replaceAll("\n", "")).join("")).toBe(longHashtags);
     for (const page of pages) {
       for (const line of page.text.split("\n")) {
-        expect(estimateVisualWidth(line)).toBeLessThanOrEqual(CAPTION_MAX_WIDTH_UNITS_PER_LINE + 2);
+        expect(measureTextWidthPx(line)).toBeLessThanOrEqual(CAPTION_MAX_LINE_WIDTH_PX);
       }
     }
   });
@@ -131,13 +197,15 @@ describe("キャプション自動ページ分割 (paginateCaption)", () => {
   });
 
   it("長いタイトルが複数行に折り返される場合は 1 ページ目の本文行数を抑えて安全に次ページへ逃がすこと", () => {
+    const caption19Lines = "行\n".repeat(19).trimEnd();
     const shortTitlePages = paginateCaption({
       title: "Post 1",
-      caption: "行\n".repeat(15).trimEnd(),
+      caption: caption19Lines,
     });
     const longTitlePages = paginateCaption({
-      title: "とても長い書籍チャプタータイトルが複数行に折り返されるケースのテスト見出し2026",
-      caption: "行\n".repeat(15).trimEnd(),
+      title:
+        "とても長い書籍チャプタータイトルが複数行に折り返されるケースのテスト見出し2026年秋京都写真集",
+      caption: caption19Lines,
     });
 
     expect(shortTitlePages).toHaveLength(1);

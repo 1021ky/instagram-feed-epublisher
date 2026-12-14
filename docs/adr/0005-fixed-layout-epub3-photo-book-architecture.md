@@ -54,19 +54,19 @@
    - 全 XHTML（表紙・本文・ナビゲーション）に `<meta charset="UTF-8" />` と `<meta name="viewport" content="width=1200, height=1920" />` を出力する。
 2. **写真ページとキャプションページを分離し、長文キャプションを自動ページ分割する。**
    - 各投稿の先頭写真ページを `page-spread-left`・目次掲載（`excludeFromToc: false`）とし、以降の写真ページおよびキャプションページは `excludeFromToc: true` で交互に見開き属性を割り当てる（単一写真投稿では見開き「左: 写真 / 右: タイトル＋キャプション＋リンク」、スマホ単ページでは「写真 → キャプション」の順で閲覧でき、明示的白紙ページも挟まない）。
-   - `caption-paginator.ts` により `Intl.Segmenter`（書記素クラスタ単位）で幅見積もりと安全マージン付き自動ページ分割を行い、最大 2,200 文字の長文や結合絵文字でも欠損・オーバーフローを起こさない。
+   - `caption-paginator.ts` により `fontkit`（実フォントの `advanceWidth` 計測・将来の WOFF2 化にも対応）と `linebreak`（Unicode UAX #14 行分割）および `Intl.Segmenter`（書記素クラスタ安全分割）を組み合わせて安全マージン付き自動ページ分割を行い、最大 2,200 文字の長文や結合絵文字でも欠損・オーバーフローを起こさない。
    - 空キャプション時は空の `<p class="caption">` を出力しない。画像には投稿タイトルと枚数を用いた意味のある `alt` 属性を付与する。
 3. **ナビゲーション目次（`toc.xhtml`）は `<manifest>` の `properties="nav"` のみに置き、`<spine>` から除外（`hideToC: true`）する。**
    - 200 件規模の投稿でも固定レイアウトの単一目次ページが溢れる問題を防ぎつつ、3 ストアすべての目次メニューへ 1 ポスト 1 項目で正確に反映する（`toc.ncx` との `urn:uuid:` 一致・1 始まり `playOrder` も整合）。
 4. **`@lesjoursfr/html-to-epub@6.2.3` へ W3C EPUB 3 標準対応の `pnpm patch` を適用し、Upstream Issue / PR で還元を目指す。**
    - KDP 固有メタデータ・日本語ランドマークは `book_layout/templates/` 配下のカスタム EJS テンプレートへ分離し、パッチ本体は純粋な EPUB 3 標準仕様（`rendition`, `viewport`, `properties`, `pageProgressionDirection`, `customHtmlContentTemplatePath`, `font/*` MIME 判定, ISO-8601 日付 0 埋め）に限定する。
 5. **埋め込みフォントは `subset-font` による動的サブセット TTF、本文画像は長辺上限 `1600px` / JPEG 品質 `85` / sRGB へ更新する。**
-   - 完了モーダル（`ExportModal.tsx`）の案内も Apple Books / Google Play Books / Amazon KDP（Kindle Previewer）向けに刷新する。
+   - 完了モーダル（`ExportModal.tsx`）は EPUB のダウンロード提供に徹し、各ストア固有の閲覧・アップロード・出版入稿手順のガイドは保持しない（各ストアの公式案内に委ねる）。
 
 ---
 
 ## 4. 影響・トレードオフ (Consequences)
 
-- **Send to Kindle（個人文書送信）の非対象化**: Send to Kindle 個人文書パイプラインは固定レイアウト EPUB の変換が不安定なためサポート対象外とし、UI ガイドを 3 大ストア（Apple Books / Google Play Books / KDP・Kindle Previewer）前提へ切り替えた。
-- **ビルド・コンテナ構成の追加管理**: `pnpm-workspace.yaml` および `patches/@lesjoursfr__html-to-epub@6.2.3.patch` をリポジトリ管理し、`Dockerfile` の `deps` ステージで両ファイルをコピーする。また `next.config.mjs` の `serverExternalPackages` に `subset-font` を追加した。
+- **Send to Kindle（個人文書送信）の非対象化とストア手順案内の非提供**: Send to Kindle 個人文書パイプラインは固定レイアウト EPUB の変換が不安定なためサポート対象外とする。また、3 ストア（Apple Books / Google Play Books / Amazon KDP）に出せるフォーマット出力は目指す一方、各ストアでの閲覧・アップロード・入稿手順は各ストア側の責務とし、保守負担を抑えるためアプリ UI 上では保持しない。
+- **ビルド・コンテナ構成の追加管理**: `pnpm-workspace.yaml` および `patches/@lesjoursfr__html-to-epub@6.2.3.patch` をリポジトリ管理し、`Dockerfile` の `deps` ステージで両ファイルをコピーする。また `next.config.mjs` の `serverExternalPackages` に `subset-font`・`fontkit`・`linebreak` を追加した。
 - **ページファイル命名規則の変更**: 1 ページ = 1 XHTML 化に伴い、EPUB 内の章ファイル名は `<postId>-photo-<N>.xhtml` および `<postId>-caption-<M>.xhtml` となる。

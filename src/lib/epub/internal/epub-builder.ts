@@ -1,5 +1,5 @@
 /**
- * @file 揃った材料（EpubBuildMaterials）からパッチ適用済み html-to-epub を用いて 3 ストア準拠の固定レイアウト EPUB 3 を組み立てるビルダー。
+ * @file 揃った材料（EpubBuildMaterials）からパッチ適用済み html-to-epub を用いて固定レイアウト EPUB を組み立てるビルダー。
  */
 import { defaultAllowedAttributes, EPub } from "@lesjoursfr/html-to-epub";
 import { existsSync } from "node:fs";
@@ -43,7 +43,7 @@ function getLibraryTemplatesDir(): string {
 }
 
 /**
- * 準備済みの材料（メタデータ・ページ群・表紙・CSS・埋め込みフォント）から固定レイアウト EPUB 3 ファイルを組み立てます。
+ * 準備済みの材料（メタデータ・ページ群・表紙・CSS・埋め込みフォント）から固定レイアウト EPUB ファイルを組み立てます。
  */
 export async function buildEpub(materials: EpubBuildMaterials, outputDir: string): Promise<string> {
   const outputPath = path.join(outputDir, "instagram-feed.epub");
@@ -79,7 +79,7 @@ export async function buildEpub(materials: EpubBuildMaterials, outputDir: string
   );
 
   await epub.render();
-  logger.info("固定レイアウト EPUB 3 のビルドを完了しました", {
+  logger.info("固定レイアウト EPUB のビルドを完了しました", {
     outputPath,
     pageCount: materials.chapters.length,
     fontCount: materials.fontPaths?.length ?? 0,

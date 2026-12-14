@@ -71,10 +71,10 @@ export function buildSubsetCharacterSet(collectedText: string): string {
 }
 
 /**
- * KDP・Apple Books・Google Play Books の 3 ストア共通で埋め込み可能な軽量 TTF サブセットを生成します。
+ * EPUB 埋め込み用の軽量 TTF サブセットを生成します。
  *
  * Why not:
- * - WOFF2 は KDP の変換エンジンで無視・破棄されるため、全ストア互換の `truetype`（TTF）出力とする。
+ * - WOFF2 は一部の電子書籍変換エンジンで無視・破棄されるため、互換性の高い `truetype`（TTF）出力とする（詳細は ADR-0005 参照）。
  * - サブセット化失敗時に書籍生成全体を落とす案は採らず、元 TTF へフォールバックして可用性を維持する。
  *
  * @param collectedText EPUB 内で描画されるタイトル・キャプション・目次等のテキスト

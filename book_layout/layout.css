@@ -1,6 +1,5 @@
 /* ==========================================================================
-   EPUB 3 Fixed-Layout (1200x1920, 1.6:1) Photo Book Stylesheet
-   3-Store Compatible: Apple Books / Google Play Books / Amazon KDP (No Pop-Ups)
+   固定レイアウト（1200x1920・1.6:1）写真集スタイルシート
    ========================================================================== */
 
 @font-face {
@@ -44,7 +43,7 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
-/* Cover page */
+/* 表紙ページ */
 body.cover,
 div.cover {
   width: 1200px;
@@ -53,7 +52,7 @@ div.cover {
   background-color: #ffffff;
 }
 
-/* Photo page (gallery-centered without cropping) */
+/* 写真ページ（切り抜きなしで中央収容するギャラリーレイアウト） */
 .photo-page {
   display: table;
   width: 1200px;
@@ -79,7 +78,7 @@ div.cover {
   height: auto;
 }
 
-/* Caption page (live selectable text, >= 2mm cap height on 7-inch tablet) */
+/* キャプションページ（選択可能なライブテキスト。7インチタブレットで文字高 2mm 以上を確保） */
 .caption-page {
   width: 1200px;
   height: 1920px;
@@ -122,7 +121,7 @@ p.post-link a {
   text-decoration: underline;
 }
 
-/* Navigation document (toc.xhtml) */
+/* ナビゲーション文書（toc.xhtml） */
 .toc-page {
   padding: 96px 88px;
 }

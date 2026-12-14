@@ -1,5 +1,5 @@
 /**
- * @file 投稿リストの選定・ソート・カルーセル展開および並列メディア取得を行い、固定レイアウト EPUB 3 のページ配列を準備するモジュール。
+ * @file 投稿リストの選定・ソート・カルーセル展開および並列メディア取得を行い、固定レイアウト EPUB のページ配列を準備するモジュール。
  */
 import { DEFAULT_TIME_ZONE, sortItemsByTimestamp } from "@/lib/format";
 import { type InstagramMedia, resolveMediaImagesForEpub } from "@/lib/instagram";

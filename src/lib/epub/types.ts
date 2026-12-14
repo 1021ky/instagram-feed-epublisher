@@ -28,7 +28,7 @@ export type EpubChapter = {
   filename: string;
   /** 目次（toc.xhtml / toc.ncx）へ掲載しない補助ページかどうか */
   excludeFromToc?: boolean;
-  /** EPUB 3 スパイン itemref の properties 属性（例: `page-spread-left`） */
+  /** スパイン itemref の properties 属性（例: `page-spread-left`） */
   properties?: string;
 };
 

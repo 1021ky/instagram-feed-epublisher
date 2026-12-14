@@ -20,7 +20,7 @@ describe("EPUB 生成アクションセクションの操作 (EpubExportActionSe
       name: /EPUBを生成してダウンロード \(3件収録\)/,
     });
     const reopenButton = screen.getByRole("button", {
-      name: "転送ガイド・ダウンロードを再表示",
+      name: "ダウンロード画面を再表示",
     });
 
     expect(generateButton.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);

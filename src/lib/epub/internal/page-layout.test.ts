@@ -11,7 +11,7 @@ import {
 } from "./page-layout";
 
 describe("固定レイアウト基準定数 (page-layout)", () => {
-  it("表紙と本文のキャンバス比率が 1.6:1 で一致し 3 ストア要件を満たすこと", () => {
+  it("表紙と本文のキャンバス比率が 1.6:1 で一致し固定レイアウト既定値が正しいこと", () => {
     expect(COVER_DIMENSIONS).toEqual({ width: 1600, height: 2560 });
     expect(PAGE_VIEWPORT).toEqual({ width: 1200, height: 1920 });
     expect(COVER_DIMENSIONS.height / COVER_DIMENSIONS.width).toBeCloseTo(1.6, 5);

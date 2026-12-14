@@ -1,3 +1,20 @@
+<%#
+  EPUB パッケージ文書（OEBPS/content.opf）を生成する EJS テンプレート。
+
+  役割:
+  - 書籍メタデータ（dc:* / dcterms:modified / 固定レイアウト関連メタデータ）
+  - 同梱リソース一覧（manifest: XHTML・CSS・画像・TTF フォント・目次）
+  - ページ表示順と見開き属性（spine: 表紙中央配置・各投稿の左右見開き）
+  - 後方互換ガイド（guide: 表紙・本文開始位置）
+
+  補足:
+  - @lesjoursfr/html-to-epub 標準テンプレートでは扱えない固定レイアウト互換メタデータ
+    （fixed-layout / original-resolution / orientation-lock）や目次ページの
+    spine 除外制御を一貫出力するため、アプリ側カスタムテンプレートとして管理する
+    （仕様の選定背景は docs/adr/0005-fixed-layout-epub3-photo-book-architecture.md を参照）。
+  - XML 宣言の前に空白やコメントが出ると不正な XML になるため、レンダリング時に
+    出力から除外される EJS のテンプレートコメント構文を使用している。
+-%>
 <?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf"
          version="3.0"
@@ -16,6 +33,7 @@
         <dc:rights>Copyright &#x00A9; <%= new Date().getUTCFullYear() %> by <%= publisher || "anonymous" %></dc:rights>
         <% if (locals.coverMetaContent) { %><meta name="cover" content="<%= locals.coverMetaContent %>" /><% } %>
         <meta property="ibooks:specified-fonts">true</meta>
+        <%# 固定レイアウト宣言（標準の rendition:* と後方互換用固定レイアウトメタデータを併記） -%>
         <% if (locals.rendition && locals.rendition.layout) { %><meta property="rendition:layout"><%= locals.rendition.layout %></meta><% } %>
         <% if (locals.rendition && locals.rendition.orientation) { %><meta property="rendition:orientation"><%= locals.rendition.orientation %></meta><% } %>
         <% if (locals.rendition && locals.rendition.spread) { %><meta property="rendition:spread"><%= locals.rendition.spread %></meta><% } %>
@@ -50,6 +68,7 @@
         <% }) %>
     </manifest>
     <spine toc="ncx" page-progression-direction="<%= locals.pageProgressionDirection || "ltr" %>">
+        <%# 表紙は単独中央表示とし、本文ページは chapter-preparer で割り当てた左右見開き属性を付与する -%>
         <% if (locals.cover) { %><itemref idref="cover"<% if (locals.rendition && locals.rendition.layout === "pre-paginated") { %> properties="rendition:page-spread-center"<% } %> /><% } %>
         <% content.forEach(function(item, index){ %>
         <% if (item.beforeToc && !item.isCover) { %><itemref idref="content_<%= index %>_<%= item.id %>"<% if (item.properties) { %> properties="<%= item.properties %>"<% } %> /><% } %>

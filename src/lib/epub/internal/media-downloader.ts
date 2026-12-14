@@ -58,7 +58,7 @@ async function optimizeMediaImage(buffer: Buffer, itemId: string): Promise<Optim
         fit: "inside",
         withoutEnlargement: true,
       })
-      // 透過 PNG やデモ SVG のアルファ領域が JPEG 変換で黒塗りになるのを防ぎ、3 ストア要件の sRGB へ統一
+      // 透過 PNG やデモ SVG のアルファ領域が JPEG 変換で黒塗りになるのを防ぎ、sRGB へ統一
       .flatten({ background: JPEG_FLATTEN_BACKGROUND })
       .toColourspace("srgb")
       .jpeg({ quality: IMAGE_JPEG_QUALITY, mozjpeg: true })

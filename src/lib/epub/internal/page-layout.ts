@@ -19,9 +19,8 @@ export interface FixedLayoutRendition {
 export type PageSpreadProperty = "page-spread-left" | "page-spread-right";
 
 /**
- * 表紙画像の出力寸法（px）。
- * KDP 推奨値（1600x2560 / 縦横比 1.6:1）、Apple Books 短辺最小要件（1400px 以上）、
- * Google Play Books 要件（640px〜7200px）の 3 ストアすべてを 1 ファイルで満たす。
+ * 表紙画像の出力寸法（px・縦横比 1.6:1）。
+ * 選定背景は docs/adr/0005-fixed-layout-epub3-photo-book-architecture.md を参照。
  */
 export const COVER_DIMENSIONS: Readonly<PageViewport> = {
   width: 1600,
@@ -30,7 +29,7 @@ export const COVER_DIMENSIONS: Readonly<PageViewport> = {
 
 /**
  * 固定レイアウト本文ページの基準ビューポート寸法（px）。
- * 表紙と同一の縦横比 1.6:1 に統一することで、KDP ガイドラインのアスペクト比一貫性ルールに準拠する。
+ * 表紙と同一の縦横比 1.6:1 に統一する。
  */
 export const PAGE_VIEWPORT: Readonly<PageViewport> = {
   width: 1200,

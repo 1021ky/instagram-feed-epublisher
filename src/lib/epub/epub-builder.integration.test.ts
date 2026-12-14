@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 describe("固定レイアウト EPUB 3 実生成出力の結合検証 (renderEpubToBuffer)", () => {
-  it("単体・カルーセル・長文キャプション投稿から 3 ストア準拠の固定レイアウト EPUB 3 が軽量に生成され全 XHTML・アセット参照が整合していること", async () => {
+  it("単体・カルーセル・長文キャプション投稿から固定レイアウト EPUB 3 が軽量に生成され全 XHTML・アセット参照が整合していること", async () => {
     const fixture1Path = path.resolve(
       process.cwd(),
       "src/__fixtures__/images/feed_img_sample01.png",
@@ -110,6 +110,15 @@ describe("固定レイアウト EPUB 3 実生成出力の結合検証 (renderEpu
     expect(styleCss).toContain("fonts/NotoSansJP-Regular.ttf");
 
     const opf = entries.get("OEBPS/content.opf")?.toString("utf-8") ?? "";
+    const tocXhtml = entries.get("OEBPS/toc.xhtml")?.toString("utf-8") ?? "";
+    const tocNcx = entries.get("OEBPS/toc.ncx")?.toString("utf-8") ?? "";
+    // EJS テンプレートコメントが出力へ漏れず XML 宣言が先頭バイトから始まること
+    expect(opf.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(tocXhtml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(tocNcx.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(opf).not.toContain("役割:");
+    expect(tocXhtml).not.toContain("役割:");
+    expect(tocNcx).not.toContain("役割:");
     expect(opf).toContain('<meta property="rendition:layout">pre-paginated</meta>');
     expect(opf).toContain('<meta name="fixed-layout" content="true" />');
     expect(opf).toContain('<meta name="original-resolution" content="1200x1920" />');

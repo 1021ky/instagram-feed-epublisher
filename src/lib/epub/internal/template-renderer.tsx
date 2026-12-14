@@ -1,5 +1,5 @@
 /**
- * @file React TSX コンポーネントを用いて固定レイアウト EPUB 3 の写真ページ・キャプションページ XHTML とスタイルを生成するレンダラー。
+ * @file React TSX コンポーネントを用いて固定レイアウト EPUB の写真ページ・キャプションページ XHTML とスタイルを生成するレンダラー。
  */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";

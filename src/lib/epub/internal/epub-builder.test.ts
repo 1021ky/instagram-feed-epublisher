@@ -1,5 +1,5 @@
 /**
- * @file 固定レイアウト EPUB 3 ビルダー（揃った材料から 3 ストア準拠 .epub を組み立てる処理）の単体テスト。
+ * @file 固定レイアウト EPUB ビルダー（揃った材料から .epub を組み立てる処理）の単体テスト。
  */
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -18,7 +18,7 @@ const sampleImagePath = path.resolve(
   "src/__fixtures__/images/feed_img_sample01.png",
 );
 
-describe("固定レイアウト EPUB 3 ビルド処理 (buildEpub)", () => {
+describe("固定レイアウト EPUB ビルド処理 (buildEpub)", () => {
   let tempDir: string;
   let coverPath: string;
   let fontPaths: [string, string];
@@ -43,7 +43,7 @@ describe("固定レイアウト EPUB 3 ビルド処理 (buildEpub)", () => {
     await rm(tempDir, { recursive: true, force: true });
   });
 
-  it("3 ストア準拠の固定レイアウト EPUB 3（OPF・viewport・見開き属性・TTF フォント・manifest のみの nav 目次）を生成する", async () => {
+  it("固定レイアウト EPUB（OPF・viewport・見開き属性・TTF フォント・manifest のみの nav 目次）を生成する", async () => {
     const materials: EpubBuildMaterials = {
       metadata: {
         title: "Test Book Title",

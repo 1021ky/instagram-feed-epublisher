@@ -1,5 +1,5 @@
 /**
- * @file 固定レイアウト EPUB 3 写真ページ・キャプションページの TSX レンダリングおよび CSS 読み込みの単体テスト。
+ * @file 固定レイアウト EPUB 写真ページ・キャプションページの TSX レンダリングおよび CSS 読み込みの単体テスト。
  */
 import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";

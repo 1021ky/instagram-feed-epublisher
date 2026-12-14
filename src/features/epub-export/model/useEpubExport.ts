@@ -233,7 +233,8 @@ export function useEpubExport({
         setExportProgress({
           status: "completed",
           progress: 100,
-          message: "ダウンロードが始まりました。端末への転送方法も確認できます。",
+          message:
+            "ダウンロードが始まりました。保存した EPUB ファイルをお好みの電子書籍リーダーで開いてご利用ください。",
           downloadUrl: url,
         });
         setIsModalOpen(true);

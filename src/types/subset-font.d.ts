@@ -7,7 +7,7 @@ declare module "subset-font" {
    * フォントサブセット生成オプション。
    */
   export interface SubsetFontOptions {
-    /** 出力フォント形式（KDP 互換のため `truetype` を使用） */
+    /** 出力フォント形式（互換性のため `truetype` を使用） */
     targetFormat?: "sfnt" | "truetype" | "woff" | "woff2";
     /** フォント変換オプション */
     preserveNameIds?: number[];

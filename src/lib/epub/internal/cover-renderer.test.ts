@@ -1,5 +1,5 @@
 /**
- * @file EPUB 表紙画像レンダラー（1600x2560・3ストア準拠・明るい背景テーマ枠線）の単体テスト。
+ * @file EPUB 表紙画像レンダラー（1600x2560・明るい背景テーマ枠線）の単体テスト。
  */
 import { existsSync, statSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -53,13 +53,13 @@ describe("EPUB 表紙画像レンダラー (cover-renderer)", () => {
     expectBorder: boolean;
   }>([
     {
-      label: "白テーマ（明るい背景・KDP 推奨枠線あり）",
+      label: "白テーマ（明るい背景・枠線あり）",
       themeId: "white",
       expectedBg: "#f8fafc",
       expectBorder: true,
     },
     {
-      label: "アイボリーテーマ（明るい背景・KDP 推奨枠線あり）",
+      label: "アイボリーテーマ（明るい背景・枠線あり）",
       themeId: "ivory",
       expectedBg: "#f5efe2",
       expectBorder: true,
@@ -101,7 +101,7 @@ describe("EPUB 表紙画像レンダラー (cover-renderer)", () => {
     },
   );
 
-  it("renderCoverSvg は Satori を用いて KDP 推奨 1600x2560 の SVG 文字列を生成する", async () => {
+  it("renderCoverSvg は Satori を用いて 1600x2560 の SVG 文字列を生成する", async () => {
     const svg = await renderCoverSvg(
       {
         title: "テスト書籍",
