@@ -45,7 +45,7 @@ const VI_MOCK_METHODS = new Set(["mock", "doMock"]);
  * `describe` / `it` / `test` / `suite` 本体に加え、`test.describe`・`it.each(...)`・
  * `describe.each(...)`・`it.skipIf(...).each(...)`・`test.step` 等のチェーン形式を再帰的に判定する。
  *
- * @param callee CallExpression の callee ノード
+ * @param callee - CallExpression の callee ノード
  * @returns テスト・スイート定義の呼び出しであれば `true`
  */
 function isTestDefinitionCallee(callee) {
@@ -87,7 +87,7 @@ function isTestDefinitionCallee(callee) {
  * 文字列リテラルおよびテンプレートリテラル（補間を含む場合は静的リテラル部をスペース結合）を対象とし、
  * 変数参照などの動的式の場合は `null` を返す。
  *
- * @param node タイトル引数の AST ノード
+ * @param node - タイトル引数の AST ノード
  * @returns 抽出された静的文字列、または対象外の場合は `null`
  */
 function extractStaticTitleText(node) {
@@ -111,7 +111,7 @@ function extractStaticTitleText(node) {
  *
  * 文字列リテラル、補間のないテンプレートリテラル、および `import("...")` 形式に対応する。
  *
- * @param node モジュール指定子を表す AST ノード
+ * @param node - モジュール指定子を表す AST ノード
  * @returns モジュール識別子文字列、または静的に解決できない場合は `null`
  */
 function extractStaticModuleSpecifier(node) {

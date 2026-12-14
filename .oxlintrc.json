@@ -17,14 +17,31 @@
   // 全ファイル共通の静的解析基盤。特定の実行環境やテストフレームワークに依存するプラグインは誤検知を避けるため対象ファイルの overrides で付与する。
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "jsdoc"],
   "rules": {
+    // JSDoc / TSDoc の書式・タグ整合性を全ファイルで機械検証する。
+    // `@param` / `@returns` の記載自体は「引数・戻り値が自明でない場合のみ」とするリポジトリ規約
+    // （.github/instructions/documentation.instructions.md）に従うため、`jsdoc/require-param` /
+    // `jsdoc/require-returns` は有効化せず、書いた場合の品質（名前・説明・書式）のみを強制する。
+    // 中身のない空 JSDoc ブロック（`/** */`）を禁止する。
     "jsdoc/no-blank-blocks": "error",
+    // 未知・タイプミスのタグ（`@retrun` 等）を禁止する。
     "jsdoc/check-tag-names": "error",
+    // `@property` の名前重複・親プロパティ欠落を禁止する。
     "jsdoc/check-property-names": "error",
+    // 内容を持たないタグ（`@async` 等）への余分な記述を禁止する。
     "jsdoc/empty-tags": "error",
+    // `@param` の引数名・説明の欠落を禁止する。
     "jsdoc/require-param-name": "error",
     "jsdoc/require-param-description": "error",
+    // `@returns` / `@template` の説明欠落を禁止する。
     "jsdoc/require-returns-description": "error",
-    "jsdoc/require-template-description": "error"
+    "jsdoc/require-template-description": "error",
+    // `/* @file ... */` や `/*** ... */` のように、JSDoc タグを含むのに `/** ... */` として
+    // 解釈されない不正な開始子のブロックを禁止する（`@file` ヘッダー等の検証漏れを防ぐ）。
+    "jsdoc/no-bad-blocks": "error",
+    // 複数行 JSDoc の各行頭 `*` 欠落を禁止し、ブロック書式を統一する。
+    "jsdoc/require-asterisk-prefix": "error",
+    // `@param name 説明` を禁止し、TSDoc 標準の `@param name - 説明` 表記へ統一する。
+    "jsdoc/require-hyphen-before-param-description": "error"
   },
   "settings": {
     // `nextjs/*` ルールが App Router のルート解決を正確に行えるよう、Next.js プロジェクトの基点を明示する。
