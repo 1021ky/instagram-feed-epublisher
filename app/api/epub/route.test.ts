@@ -3,7 +3,7 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import type { InstagramMedia } from "@/lib/instagram";
 
@@ -76,9 +76,12 @@ function createImageResponse(imageBytes: Buffer): Response {
 describe("EPUB 生成 API (POST /api/epub)", () => {
   let sampleImageBytes: Buffer;
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
+  beforeAll(async () => {
     sampleImageBytes = await readFile(sampleImagePath);
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
     vi.mocked(resolveInstagramAccessToken).mockResolvedValue("token");
     vi.mocked(fetchGraphMedia).mockResolvedValue(mockItems);
     globalThis.fetch = vi

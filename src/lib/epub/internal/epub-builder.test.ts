@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import type { EpubBuildMaterials } from "../types";
 import { renderCoverJpg } from "./cover-renderer";
@@ -19,12 +19,13 @@ const sampleImagePath = path.resolve(
 );
 
 describe("固定レイアウト EPUB ビルド処理 (buildEpub)", () => {
+  let fixturesDir: string;
   let tempDir: string;
   let coverPath: string;
   let fontPaths: [string, string];
 
-  beforeEach(async () => {
-    tempDir = await mkdtemp(path.join(os.tmpdir(), "epub-builder-test-"));
+  beforeAll(async () => {
+    fixturesDir = await mkdtemp(path.join(os.tmpdir(), "epub-builder-fixtures-"));
     coverPath = await renderCoverJpg(
       {
         title: "Test Book",
@@ -32,15 +33,23 @@ describe("固定レイアウト EPUB ビルド処理 (buildEpub)", () => {
         contact: "contact@example.com",
         instagramUrl: "https://instagram.com/test",
       },
-      tempDir,
+      fixturesDir,
       "navy",
     );
-    const subset = await createSubsetFonts("第1章最初の本文第2章", tempDir);
+    const subset = await createSubsetFonts("第1章最初の本文第2章", fixturesDir);
     fontPaths = subset.fontPaths;
+  });
+
+  beforeEach(async () => {
+    tempDir = await mkdtemp(path.join(os.tmpdir(), "epub-builder-test-"));
   });
 
   afterEach(async () => {
     await rm(tempDir, { recursive: true, force: true });
+  });
+
+  afterAll(async () => {
+    await rm(fixturesDir, { recursive: true, force: true });
   });
 
   it("固定レイアウト EPUB（OPF・viewport・見開き属性・TTF フォント・manifest のみの nav 目次）を生成する", async () => {

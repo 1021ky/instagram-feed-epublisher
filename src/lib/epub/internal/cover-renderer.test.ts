@@ -93,11 +93,25 @@ describe("EPUB 表紙画像レンダラー (cover-renderer)", () => {
       expect(element.type).toBe("div");
       const rootProps = element.props as {
         style: { width: string; height: string; backgroundColor: string; border?: string };
+        children: {
+          props: {
+            style: {
+              boxShadow?: string;
+              borderRight?: string;
+              borderBottom?: string;
+              borderLeft?: string;
+            };
+          };
+        };
       };
       expect(rootProps.style.width).toBe("1600px");
       expect(rootProps.style.height).toBe("2560px");
       expect(rootProps.style.backgroundColor).toBe(expectedBg);
       expect(Boolean(rootProps.style.border)).toBe(expectBorder);
+      expect(rootProps.children.props.style.boxShadow).toBeUndefined();
+      expect(rootProps.children.props.style.borderRight).toContain("2px solid");
+      expect(rootProps.children.props.style.borderBottom).toContain("2px solid");
+      expect(rootProps.children.props.style.borderLeft).toContain("2px solid");
     },
   );
 
@@ -117,6 +131,7 @@ describe("EPUB 表紙画像レンダラー (cover-renderer)", () => {
     expect(svg).toContain("<svg");
     expect(svg).toContain('width="1600"');
     expect(svg).toContain('height="2560"');
+    expect(svg).not.toContain("<filter");
   });
 
   it("renderCoverJpg は 1600x2560 の sRGB JPEG 表紙画像を生成してパスを返す", async () => {

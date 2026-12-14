@@ -5,7 +5,7 @@ import { existsSync, statSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InstagramMedia } from "@/lib/instagram";
 import type { CoverThemeId } from "../types";
 import { prepareEpubMaterials } from "./epub-material-preparer";
@@ -32,19 +32,26 @@ const sampleItems: InstagramMedia[] = [
 
 describe("EPUB 材料準備 (prepareEpubMaterials)", () => {
   let tempDir: string;
+  let sampleImageBytes: Buffer;
+
+  beforeAll(async () => {
+    sampleImageBytes = await readFile(sampleImagePath);
+  });
 
   beforeEach(async () => {
     tempDir = await mkdtemp(path.join(os.tmpdir(), "epub-materials-test-"));
-    const sampleBytes = await readFile(sampleImagePath);
-    const arrayBuffer = sampleBytes.buffer.slice(
-      sampleBytes.byteOffset,
-      sampleBytes.byteOffset + sampleBytes.byteLength,
+    globalThis.fetch = vi.fn().mockImplementation(
+      async () =>
+        ({
+          ok: true,
+          status: 200,
+          arrayBuffer: async () =>
+            sampleImageBytes.buffer.slice(
+              sampleImageBytes.byteOffset,
+              sampleImageBytes.byteOffset + sampleImageBytes.byteLength,
+            ),
+        }) as Response,
     );
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      arrayBuffer: async () => arrayBuffer,
-    } as Response);
   });
 
   afterEach(async () => {

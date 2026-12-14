@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import type { InstagramMedia } from "@/lib/instagram";
 import { generateEpub, renderEpubToBuffer, selectMediaItems } from "./epub-generation-service";
@@ -69,6 +69,13 @@ function createImageResponse(imageBytes: Buffer): Response {
   } as Response;
 }
 
+/** テスト間で共有する読み取り専用のサンプル画像バイナリ */
+let sampleImageBytes: Buffer;
+
+beforeAll(async () => {
+  sampleImageBytes = await readFile(sampleImagePath);
+});
+
 describe("投稿選択抽出 (selectMediaItems)", () => {
   it.each([
     {
@@ -96,11 +103,8 @@ describe("投稿選択抽出 (selectMediaItems)", () => {
 });
 
 describe("一時ディレクトリ管理付き EPUB 生成 (renderEpubToBuffer)", () => {
-  let sampleImageBytes: Buffer;
-
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.clearAllMocks();
-    sampleImageBytes = await readFile(sampleImagePath);
     globalThis.fetch = vi
       .fn()
       .mockImplementation(async () => createImageResponse(sampleImageBytes));
@@ -168,11 +172,8 @@ describe("一時ディレクトリ管理付き EPUB 生成 (renderEpubToBuffer)"
 });
 
 describe("依存注入による共通 EPUB 生成パイプライン (generateEpub)", () => {
-  let sampleImageBytes: Buffer;
-
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.clearAllMocks();
-    sampleImageBytes = await readFile(sampleImagePath);
     globalThis.fetch = vi
       .fn()
       .mockImplementation(async () => createImageResponse(sampleImageBytes));

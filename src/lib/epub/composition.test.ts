@@ -3,7 +3,7 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import type { InstagramMedia } from "@/lib/instagram";
 import type { NormalizedEpubRequest } from "./epub-request.schema";
@@ -91,9 +91,12 @@ describe("EPUB 生成 Composition Root (generateFeedEpub / generateDemoEpub)", (
   describe("通常フィード用 EPUB 生成配線 (generateFeedEpub)", () => {
     let sampleImageBytes: Buffer;
 
-    beforeEach(async () => {
-      vi.clearAllMocks();
+    beforeAll(async () => {
       sampleImageBytes = await readFile(sampleImagePath);
+    });
+
+    beforeEach(() => {
+      vi.clearAllMocks();
       vi.mocked(fetchGraphMedia).mockResolvedValue(mockGraphPosts);
       globalThis.fetch = vi
         .fn()

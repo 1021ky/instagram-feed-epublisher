@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InstagramMedia } from "@/lib/instagram";
 import { INSTAGRAM_MEDIA_FETCH_CONCURRENCY } from "@/lib/instagram/internal/media-fetcher";
 import { prepareChapters } from "./chapter-preparer";
@@ -47,9 +47,12 @@ describe("固定レイアウト EPUB ページ準備 (prepareChapters)", () => {
   let tempDir: string;
   let sampleImageBytes: Buffer;
 
+  beforeAll(async () => {
+    sampleImageBytes = await readFile(sampleImagePath);
+  });
+
   beforeEach(async () => {
     tempDir = await mkdtemp(path.join(os.tmpdir(), "chapter-preparer-test-"));
-    sampleImageBytes = await readFile(sampleImagePath);
     globalThis.fetch = vi
       .fn()
       .mockImplementation(async () => createImageResponse(sampleImageBytes));

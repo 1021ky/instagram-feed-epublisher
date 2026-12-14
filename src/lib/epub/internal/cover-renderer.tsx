@@ -26,6 +26,17 @@ const LIGHT_COVER_BORDER_THEMES = new Set<CoverThemeId>(["white", "ivory"]);
 const LIGHT_COVER_BORDER_STYLE = "4px solid #d1d5db";
 
 /**
+ * 表紙カードの左右・下端へ適用する輪郭枠線スタイル（明るい背景用／暗い背景用）。
+ *
+ * Why not:
+ * - Satori の `boxShadow` は巨大な SVG `<filter><feGaussianBlur>` を生成し、
+ *   1600x2560 解像度の `sharp`（`librsvg`）ラスタライズを数倍遅くするため採用せず、
+ *   フィルタを発生させない薄い枠線でカードの輪郭を表現する。
+ */
+const LIGHT_CARD_BORDER_STYLE = "2px solid rgba(15, 23, 42, 0.12)";
+const DARK_CARD_BORDER_STYLE = "2px solid rgba(255, 255, 255, 0.12)";
+
+/**
  * 表紙 JPEG の圧縮品質（1–100）。
  * 従来の 90 ではファイルサイズが過剰になる一方、75 以下ではタイトル文字の輪郭に
  * JPEG ノイズが目立ちやすいため、視認性と軽量化のバランスを取って 80 としている。
@@ -111,9 +122,9 @@ export function buildCoverElement(
   const instagramUrl = metadata.instagramUrl || "";
   const resolvedThemeId = themeId ?? metadata.coverTheme;
   const theme = resolveCoverTheme(resolvedThemeId);
-  const borderStyle = LIGHT_COVER_BORDER_THEMES.has(theme.id)
-    ? LIGHT_COVER_BORDER_STYLE
-    : undefined;
+  const isLightTheme = LIGHT_COVER_BORDER_THEMES.has(theme.id);
+  const borderStyle = isLightTheme ? LIGHT_COVER_BORDER_STYLE : undefined;
+  const cardBorderStyle = isLightTheme ? LIGHT_CARD_BORDER_STYLE : DARK_CARD_BORDER_STYLE;
 
   return (
     <div
@@ -138,8 +149,10 @@ export function buildCoverElement(
           backgroundImage: theme.cardBackground,
           borderRadius: "32px",
           padding: "112px",
-          boxShadow: "0 48px 96px rgba(15, 23, 42, 0.25)",
           borderTop: `16px solid ${theme.accentColor}`,
+          borderRight: cardBorderStyle,
+          borderBottom: cardBorderStyle,
+          borderLeft: cardBorderStyle,
         }}
       >
         <div
