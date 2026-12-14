@@ -574,6 +574,62 @@
       }
     },
     {
+      "files": [
+        "app/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/components/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/features/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/lib/client/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/lib/demo/**/*.{ts,tsx}",
+        "src/lib/format/**/*.{ts,tsx}",
+        "src/lib/auth-client.ts",
+        "src/lib/env.ts",
+        "src/lib/legal.ts",
+        "src/lib/auth/index.ts",
+        "src/lib/auth/user-delete.schema.ts",
+        "src/lib/epub/index.ts",
+        "src/lib/epub/chapter-title.ts",
+        "src/lib/epub/epub-request.schema.ts",
+        "src/lib/epub/themes.ts",
+        "src/lib/http/index.ts",
+        "src/lib/http/api-response.schema.ts",
+        "src/lib/http/errors.ts",
+        "src/lib/instagram/index.ts",
+        "src/lib/instagram/filter-service.ts",
+        "src/lib/instagram/hashtag-service.ts",
+        "src/lib/instagram/media-resolver.ts",
+        "src/lib/instagram/instagram-api.schema.ts"
+      ],
+      "excludeFiles": [
+        "app/api/**",
+        "**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.browser.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.spec.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "rules": {
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "property": "getOrInsert",
+            "message": "`Map/WeakMap.prototype.getOrInsert` (Baseline 2026) is forbidden in browser-reachable code. Use `get`/`set` or keep it in server-only modules."
+          },
+          {
+            "property": "getOrInsertComputed",
+            "message": "`Map/WeakMap.prototype.getOrInsertComputed` (Baseline 2026) is forbidden in browser-reachable code. Use `get`/`set` or keep it in server-only modules."
+          },
+          {
+            "object": "RegExp",
+            "property": "escape",
+            "message": "`RegExp.escape()` (Baseline 2025) is forbidden in browser-reachable code for Safari < 18.2 compatibility."
+          },
+          {
+            "object": "Promise",
+            "property": "try",
+            "message": "`Promise.try()` (Baseline 2025) is forbidden in browser-reachable code for Safari < 18.2 compatibility."
+          }
+        ]
+      }
+    },
+    {
       "files": ["src/lib/client/**/*.{ts,tsx}"],
       "excludeFiles": [
         "src/lib/client/api-client.ts",
@@ -596,6 +652,24 @@
             "object": "JSON",
             "property": "parse",
             "message": "Raw `JSON.parse()` calls are forbidden in `src/lib/client/`. Use helpers in `./api-client` with Zod runtime validation."
+          },
+          {
+            "property": "getOrInsert",
+            "message": "`Map/WeakMap.prototype.getOrInsert` (Baseline 2026) is forbidden in browser-reachable code. Use `get`/`set` or keep it in server-only modules."
+          },
+          {
+            "property": "getOrInsertComputed",
+            "message": "`Map/WeakMap.prototype.getOrInsertComputed` (Baseline 2026) is forbidden in browser-reachable code. Use `get`/`set` or keep it in server-only modules."
+          },
+          {
+            "object": "RegExp",
+            "property": "escape",
+            "message": "`RegExp.escape()` (Baseline 2025) is forbidden in browser-reachable code for Safari < 18.2 compatibility."
+          },
+          {
+            "object": "Promise",
+            "property": "try",
+            "message": "`Promise.try()` (Baseline 2025) is forbidden in browser-reachable code for Safari < 18.2 compatibility."
           }
         ]
       }

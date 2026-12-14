@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["dom", "dom.iterable", "es2022"],
+    "lib": ["dom", "dom.iterable", "es2025", "esnext.collection"],
     "allowJs": false,
     "skipLibCheck": true,
     "strict": true,
@@ -32,6 +32,8 @@
     "proxy.test.ts",
     "scripts/**/*.d.mts",
     "scripts/openapi/**/*.ts",
+    "scripts/oxlint-test-helpers.ts",
+    "scripts/oxlint-jsx-a11y.test.ts",
     "src",
     "test-fakes",
     "vitest.browser.setup.ts",
