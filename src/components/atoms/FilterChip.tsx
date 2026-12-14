@@ -3,6 +3,9 @@
  */
 "use client";
 
+/**
+ * {@link FilterChip} の Props。`readOnly` はカーソル表示のみを変えて `onClick` は発火させる（デモ制限案内などの通知用途）のに対し、`disabled` はクリック自体を無効化する。
+ */
 export interface FilterChipProps {
   /** チップに表示するメインラベル（例: "#100日チャレンジ"） */
   label: string;

@@ -5,6 +5,9 @@
 
 import { ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
 
+/**
+ * {@link StickyActionBar} の Props。`onBack` 未指定時は戻るボタンを描画せず、`totalCount` 未指定時は選択件数のみを表示する。
+ */
 export interface StickyActionBarProps {
   /** 現在選択中の投稿件数 */
   selectedCount: number;

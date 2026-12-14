@@ -7,8 +7,14 @@ import type * as React from "react";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { IconButton, type IconButtonVariant } from "@/components/atoms";
 
+/**
+ * 通知の重要度トーン。配色・アイコン・閉じるボタンの配色バリアントの選択に使う（エラー表示は `AlertBanner` が担うため含めない）。
+ */
 export type StatusBannerTone = "info" | "success" | "warning";
 
+/**
+ * {@link StatusBanner} の Props。`onDismiss` 未指定時は閉じるボタン自体を描画しない。
+ */
 export interface StatusBannerProps {
   /** バナーの見出しテキスト */
   title: string;
@@ -59,6 +65,9 @@ const TONE_STYLES: Record<
   },
 };
 
+/**
+ * `role="status"` のインライン通知バナー。表示・非表示の状態は持たず、閉じる操作は `onDismiss` で親へ委ねる。
+ */
 export function StatusBanner({
   title,
   description,

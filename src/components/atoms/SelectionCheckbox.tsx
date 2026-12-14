@@ -6,6 +6,9 @@
 import type React from "react";
 import { Check } from "lucide-react";
 
+/**
+ * {@link SelectionCheckbox} の Props。チェック状態は親が保持する制御コンポーネント契約で、`onToggle` は次の状態を引数に取らない。
+ */
 export interface SelectionCheckboxProps {
   /** チェック状態 */
   checked: boolean;
