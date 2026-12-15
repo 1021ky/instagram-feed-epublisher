@@ -35,12 +35,13 @@ jobs:
       - name: Generate Next.js types and Type check
         run: pnpm typecheck
 
-      - parallel:
-          - name: Lint code
-            run: pnpm lint:code
+      # `oxlint-tsgolint` reads `tsconfig.json` (which includes `.next/types/**`), while `next build`
+      # deletes and regenerates `.next/types/` on startup, so `Lint code` must run before `Build webapp`.
+      - name: Lint code
+        run: pnpm lint:code
 
-          - name: Build webapp
-            run: pnpm build
+      - name: Build webapp
+        run: pnpm build
 
   small-tests:
     name: Small tests
