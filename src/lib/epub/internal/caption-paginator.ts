@@ -147,8 +147,8 @@ function getMeasurementFonts(): CaptionMeasurementFonts {
     return cachedMeasurementFonts;
   }
 
-  const bodyPath = resolveFontPath("NotoSansJP-Regular.ttf");
-  const titlePath = resolveFontPath("NotoSansJP-Bold.ttf");
+  const bodyPath = resolveFontPath("NotoSansJP-Regular.woff2");
+  const titlePath = resolveFontPath("NotoSansJP-Bold.woff2");
 
   cachedMeasurementFonts = {
     body: createMeasurementFontFromBuffer(readFileSync(/*turbopackIgnore: true*/ bodyPath)),

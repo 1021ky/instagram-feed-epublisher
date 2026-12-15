@@ -2,7 +2,6 @@
  * @file 固定レイアウト向けキャプション自動ページ分割ロジック（fontkit 実フォント計測・linebreak UAX #14）の単体テスト。
  */
 import { readFile } from "node:fs/promises";
-import subsetFont from "subset-font";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   CAPTION_BASE_LINES_PER_PAGE,
@@ -53,10 +52,9 @@ describe("実フォント視覚幅計測 (measureTextWidthPx)", () => {
     expect(emojiWidth).toBeLessThanOrEqual(CAPTION_BODY_FONT_SIZE_PX * 1.6);
   });
 
-  it("WOFF2 形式のフォントバッファからも TTF と同じ視覚幅を計測できること", async () => {
-    const ttfBuffer = await readFile(resolveFontPath("NotoSansJP-Regular.ttf"));
+  it("WOFF2 原本から日本語テキストの視覚幅を計測できること", async () => {
+    const woff2Buffer = await readFile(resolveFontPath("NotoSansJP-Regular.woff2"));
     const sample = "京都の街並み Hello World 2026";
-    const woff2Buffer = await subsetFont(ttfBuffer, sample, { targetFormat: "woff2" });
     const woff2Font = createMeasurementFontFromBuffer(woff2Buffer);
 
     expect(measureTextWidthPx(sample, "body", woff2Font)).toBeCloseTo(

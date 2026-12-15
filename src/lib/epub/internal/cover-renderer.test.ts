@@ -36,8 +36,10 @@ afterEach(async () => {
 
 describe("EPUB 表紙画像レンダラー (cover-renderer)", () => {
   it("resolveFontPath はフォントのパスを解決する", () => {
-    const fontPath = resolveFontPath("NotoSansJP-Bold.ttf");
-    expect(fontPath).toContain("NotoSansJP-Bold.ttf");
+    const fontPath = resolveFontPath("NotoSansJP-Bold.woff2");
+    expect(fontPath).toContain("NotoSansJP-Bold.woff2");
+    expect(existsSync(fontPath)).toBe(true);
+    expect(existsSync(resolveFontPath("NotoSansJP-Bold.ttf"))).toBe(false);
   });
 
   it("loadFonts は Noto Sans JP フォントの ArrayBuffer を返す", async () => {
@@ -92,10 +94,18 @@ describe("EPUB 表紙画像レンダラー (cover-renderer)", () => {
 
       expect(element.type).toBe("div");
       const rootProps = element.props as {
-        style: { width: string; height: string; backgroundColor: string; border?: string };
+        lang: string;
+        style: {
+          width: string;
+          height: string;
+          backgroundColor: string;
+          boxSizing: string;
+          border?: string;
+        };
         children: {
           props: {
             style: {
+              boxSizing?: string;
               boxShadow?: string;
               borderRight?: string;
               borderBottom?: string;
@@ -106,8 +116,11 @@ describe("EPUB 表紙画像レンダラー (cover-renderer)", () => {
       };
       expect(rootProps.style.width).toBe("1600px");
       expect(rootProps.style.height).toBe("2560px");
+      expect(rootProps.lang).toBe("ja-JP");
+      expect(rootProps.style.boxSizing).toBe("border-box");
       expect(rootProps.style.backgroundColor).toBe(expectedBg);
       expect(Boolean(rootProps.style.border)).toBe(expectBorder);
+      expect(rootProps.children.props.style.boxSizing).toBe("border-box");
       expect(rootProps.children.props.style.boxShadow).toBeUndefined();
       expect(rootProps.children.props.style.borderRight).toContain("2px solid");
       expect(rootProps.children.props.style.borderBottom).toContain("2px solid");
@@ -132,6 +145,33 @@ describe("EPUB 表紙画像レンダラー (cover-renderer)", () => {
     expect(svg).toContain('width="1600"');
     expect(svg).toContain('height="2560"');
     expect(svg).not.toContain("<filter");
+  });
+
+  it.each<{
+    label: string;
+    themeId: CoverThemeId;
+  }>([
+    { label: "濃紺テーマ", themeId: "navy" },
+    { label: "スレートテーマ", themeId: "slate" },
+    { label: "アイボリーテーマ", themeId: "ivory" },
+    { label: "白テーマ", themeId: "white" },
+    { label: "紫テーマ", themeId: "purple" },
+  ])("$label でも日本語の表紙 SVG を生成すること", async ({ themeId }) => {
+    const svg = await renderCoverSvg(
+      {
+        title: "髙﨑の写真集『東京・京都』",
+        subtitle: "かな・漢字・記号 ABC 123",
+        author: "著者名",
+        contact: "",
+        instagramUrl: "https://instagram.com/example",
+      },
+      themeId,
+    );
+
+    expect(svg).toContain("<svg");
+    expect(svg).toContain('width="1600"');
+    expect(svg).toContain('height="2560"');
+    expect(svg).toContain("<path");
   });
 
   it("renderCoverJpg は 1600x2560 の sRGB JPEG 表紙画像を生成してパスを返す", async () => {

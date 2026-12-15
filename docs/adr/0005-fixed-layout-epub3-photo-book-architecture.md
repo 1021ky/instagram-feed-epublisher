@@ -44,6 +44,8 @@
 | **案 2: 元 TTF（各 5.1MB）をそのまま埋め込む**        | `public/fonts/NotoSansJP-*.ttf` を無加工で同梱する          | 追加依存ゼロ                                                         | 毎回の EPUB が +10.2MB 肥大化し、Cloud Run 32MB 上限・表示速度に悪影響 |
 | **案 3: 動的サブセット TTF（`subset-font`）（採用）** | 収録テキスト＋安全基本文字集合から動的サブセット TTF を生成 | KDP / Apple Books / Google Play Books 全対応かつ数百 KB 以下へ軽量化 | `subset-font`（HarfBuzz WASM）依存と失敗時フォールバックが必要         |
 
+表紙画像とキャプション幅計測に使う原本フォントは WOFF2 とし、実行コンテナにフルサイズ TTF を同梱しない。EPUB 内のフォントは上記の互換性を維持するため TTF のままとし、WOFF2 原本から本文文字のサブセットを生成する。サブセット生成失敗時は全グリフ TTF へ変換し、フォント形式の互換性と生成継続性を保つ。
+
 ---
 
 ## 3. 決定 (Decision)
@@ -60,7 +62,9 @@
    - 200 件規模の投稿でも固定レイアウトの単一目次ページが溢れる問題を防ぎつつ、3 ストアすべての目次メニューへ 1 ポスト 1 項目で正確に反映する（`toc.ncx` との `urn:uuid:` 一致・1 始まり `playOrder` も整合）。
 4. **`@lesjoursfr/html-to-epub@6.2.3` へ W3C EPUB 3 標準対応の `pnpm patch` を適用し、Upstream Issue / PR で還元を目指す。**
    - KDP 固有メタデータ・日本語ランドマークは `book_layout/templates/` 配下のカスタム EJS テンプレートへ分離し、パッチ本体は純粋な EPUB 3 標準仕様（`rendition`, `viewport`, `properties`, `pageProgressionDirection`, `customHtmlContentTemplatePath`, `font/*` MIME 判定, ISO-8601 日付 0 埋め）に限定する。
-5. **埋め込みフォントは `subset-font` による動的サブセット TTF、本文画像は長辺上限 `1600px` / JPEG 品質 `85` / sRGB へ更新する。**
+5. **埋め込みフォントは WOFF2 原本から `subset-font` で生成する動的サブセット TTF、本文画像は長辺上限 `1600px` / JPEG 品質 `85` / sRGB へ更新する。**
+   - Satori 表紙と `fontkit` のキャプション幅計測は WOFF2 を読み込み、EPUB生成時の TTF サブセットに失敗した場合は全グリフ TTF を生成する。フォールバック変換も失敗した場合は EPUB 生成をエラーとして扱う。
+   - 表紙には Satori の `lang="ja-JP"` を指定し、再利用可能なフォント設定と明示的な `box-sizing` で日本語描画と既存寸法を保つ。
    - 完了モーダル（`ExportModal.tsx`）は EPUB のダウンロード提供に徹し、各ストア固有の閲覧・アップロード・出版入稿手順のガイドは保持しない（各ストアの公式案内に委ねる）。
 
 ---

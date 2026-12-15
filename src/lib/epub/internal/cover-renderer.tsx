@@ -51,7 +51,20 @@ export interface LoadedFonts {
   regular: ArrayBuffer;
 }
 
+/**
+ * Satori に渡す日本語フォント設定。
+ */
+type SatoriFontConfig = Array<{
+  name: string;
+  data: ArrayBuffer;
+  weight: 400 | 700;
+  style: "normal";
+}>;
+
 let fontCache: LoadedFonts | null = null;
+
+/** 変更されない Satori フォント情報をレンダリング間で再利用するキャッシュ */
+let satoriFontCache: SatoriFontConfig | null = null;
 
 /**
  * フォントファイルの配置パスを解決します。
@@ -77,8 +90,8 @@ export async function loadFonts(): Promise<LoadedFonts> {
     return fontCache;
   }
 
-  const boldPath = resolveFontPath("NotoSansJP-Bold.ttf");
-  const regularPath = resolveFontPath("NotoSansJP-Regular.ttf");
+  const boldPath = resolveFontPath("NotoSansJP-Bold.woff2");
+  const regularPath = resolveFontPath("NotoSansJP-Regular.woff2");
 
   logger.debug("Loading font files", { boldPath, regularPath });
 
@@ -107,6 +120,30 @@ export async function loadFonts(): Promise<LoadedFonts> {
  */
 export function setFontCache(fonts: LoadedFonts | null): void {
   fontCache = fonts;
+  satoriFontCache = null;
+}
+
+/**
+ * 読み込み済みフォントから Satori 用設定を構築し、次回以降に再利用します。
+ */
+function getSatoriFontConfig(fonts: LoadedFonts): SatoriFontConfig {
+  if (!satoriFontCache) {
+    satoriFontCache = [
+      {
+        name: "Noto Sans JP",
+        data: fonts.bold,
+        weight: 700,
+        style: "normal",
+      },
+      {
+        name: "Noto Sans JP",
+        data: fonts.regular,
+        weight: 400,
+        style: "normal",
+      },
+    ];
+  }
+  return satoriFontCache;
 }
 
 /**
@@ -128,6 +165,7 @@ export function buildCoverElement(
 
   return (
     <div
+      lang="ja-JP"
       style={{
         display: "flex",
         flexDirection: "column",
@@ -146,6 +184,7 @@ export function buildCoverElement(
           display: "flex",
           flexDirection: "column",
           width: "1240px",
+          boxSizing: "border-box",
           backgroundImage: theme.cardBackground,
           borderRadius: "32px",
           padding: "112px",
@@ -235,20 +274,7 @@ export async function renderCoverSvg(
   return await satori(element, {
     width: COVER_DIMENSIONS.width,
     height: COVER_DIMENSIONS.height,
-    fonts: [
-      {
-        name: "Noto Sans JP",
-        data: fonts.bold,
-        weight: 700,
-        style: "normal",
-      },
-      {
-        name: "Noto Sans JP",
-        data: fonts.regular,
-        weight: 400,
-        style: "normal",
-      },
-    ],
+    fonts: getSatoriFontConfig(fonts),
   });
 }
 
