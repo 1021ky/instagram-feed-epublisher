@@ -7,8 +7,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InstagramMedia } from "@/lib/instagram";
-import { INSTAGRAM_MEDIA_FETCH_CONCURRENCY } from "@/lib/instagram/internal/media-fetcher";
-import { prepareChapters } from "./chapter-preparer";
+import {
+  fetchMediaBinaries,
+  INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
+} from "@/lib/instagram/index.server";
+import { prepareChapters as prepareChaptersWithDependencies } from "./chapter-preparer";
 
 /** 元の fetch 実装（テスト後に確実に復元する） */
 const originalFetch = globalThis.fetch;
@@ -18,6 +21,11 @@ const sampleImagePath = path.resolve(
   process.cwd(),
   "src/__fixtures__/images/feed_img_sample01.png",
 );
+
+/** Instagram 公開取得ポートを注入してチャプターを準備します。 */
+function prepareChapters(input: Parameters<typeof prepareChaptersWithDependencies>[0]) {
+  return prepareChaptersWithDependencies(input, fetchMediaBinaries);
+}
 
 /**
  * テスト用の非同期遅延ヘルパー。

@@ -2,6 +2,7 @@
  * @file EPUB組み立てに必要な材料（テンプレート・チャプター群・表紙画像）を揃えるモジュール。
  */
 import { getLogger } from "@/lib/logger";
+import type { FetchMediaBinaries } from "@/lib/instagram/index.server";
 import { DEFAULT_COVER_THEME_ID } from "../themes";
 import type { EpubBuildMaterials, EpubInput } from "../types";
 import { prepareChapters } from "./chapter-preparer";
@@ -16,6 +17,7 @@ const logger = getLogger("epub.material-preparer");
 export async function prepareEpubMaterials(
   input: EpubInput,
   outputDir: string,
+  fetchMediaBinaries: FetchMediaBinaries,
 ): Promise<EpubBuildMaterials> {
   logger.info("Preparing EPUB materials", {
     itemCount: input.items.length,
@@ -25,15 +27,18 @@ export async function prepareEpubMaterials(
   });
 
   const cssContent = await loadLayoutCss();
-  const chapters = await prepareChapters({
-    items: input.items,
-    selectedMediaIds: input.selectedMediaIds,
-    sortOrder: input.sortOrder,
-    chapterTitleTemplate: input.chapterTitleTemplate,
-    timeZone: input.timeZone,
-    selectedCarouselChildren: input.selectedCarouselChildren,
-    outputDir,
-  });
+  const chapters = await prepareChapters(
+    {
+      items: input.items,
+      selectedMediaIds: input.selectedMediaIds,
+      sortOrder: input.sortOrder,
+      chapterTitleTemplate: input.chapterTitleTemplate,
+      timeZone: input.timeZone,
+      selectedCarouselChildren: input.selectedCarouselChildren,
+      outputDir,
+    },
+    fetchMediaBinaries,
+  );
 
   logger.debug("Generating cover image");
   const coverPath = await renderCoverJpg(

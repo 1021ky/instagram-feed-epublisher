@@ -1,5 +1,5 @@
 /**
- * @file Instagram CDN メディア取得境界モジュールの単体テスト。
+ * @file Instagram ドメインの CDN メディア取得境界モジュールの単体テスト。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -126,5 +126,29 @@ describe("Instagram CDN メディア取得 (fetchMediaBinary / fetchMediaBinarie
     expect(maxInFlight).toBe(INSTAGRAM_MEDIA_FETCH_CONCURRENCY);
     expect(binaries).toHaveLength(12);
     expect(globalThis.fetch).toHaveBeenCalledTimes(12);
+  });
+
+  it("並列取得の完了順が前後しても入力順でバイナリを返す", async () => {
+    const items = ["first", "second", "third"].map((id) => ({
+      id,
+      media_url: `https://cdn.example.com/${id}.jpg`,
+      permalink: `https://instagram.com/p/${id}`,
+      timestamp: "2026-09-01T00:00:00.000Z",
+    }));
+    globalThis.fetch = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      const id = url.split("/").pop()?.replace(".jpg", "") ?? "";
+      await delay(id === "first" ? 30 : 5);
+      const bytes = Buffer.from(id);
+      return {
+        ok: true,
+        arrayBuffer: async () =>
+          bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      } as Response;
+    });
+
+    const binaries = await fetchMediaBinaries(items);
+
+    expect(binaries).toEqual(items.map((item) => Buffer.from(item.id)));
   });
 });

@@ -4,6 +4,11 @@
 import "server-only";
 
 export { parseInstagramHashtagsQuery, parseInstagramMediaQuery } from "./instagram-api.schema";
+export {
+  type FetchMediaBinaries,
+  fetchMediaBinaries,
+  INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
+} from "./media-fetcher";
 export { type GraphErrorKind, InstagramGraphApiError } from "./internal/meta-api-client";
 export {
   fetchFilteredInstagramMedia,

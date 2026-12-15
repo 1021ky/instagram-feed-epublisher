@@ -406,25 +406,6 @@
                 ]
               },
               {
-                "from": {
-                  "element": {
-                    "type": "lib-domain-internal",
-                    "captured": { "domain": "epub" }
-                  }
-                },
-                "allow": [
-                  {
-                    "to": {
-                      "element": {
-                        "type": "lib-domain-internal",
-                        "captured": { "domain": "instagram" },
-                        "fileInternalPath": "media-fetcher.ts"
-                      }
-                    }
-                  }
-                ]
-              },
-              {
                 "from": { "element": { "type": "lib-internal" } },
                 "allow": [
                   {

@@ -7,6 +7,7 @@ import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import { sampleDemoFeedData } from "@/lib/demo";
+import { fetchMediaBinaries } from "@/lib/instagram/index.server";
 import { renderEpubToBuffer } from "./epub-generation-service";
 
 /** 元の fetch 実装をテスト後に復元するための退避参照 */
@@ -92,7 +93,7 @@ describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
         },
         sortOrder: "asc",
       },
-      "epub-integration-",
+      { tempPrefix: "epub-integration-", fetchMediaBinaries },
     );
 
     const rawInputTotal = fixture1.length * 2 + fixture2.length;
@@ -153,7 +154,7 @@ describe("EPUB 実生成出力の結合検証 (renderEpubToBuffer)", () => {
           language: "ja",
         },
       },
-      "epub-demo-integration-",
+      { tempPrefix: "epub-demo-integration-", fetchMediaBinaries },
     );
 
     const entries = readEpubEntries(epubBuffer);
