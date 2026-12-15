@@ -3,10 +3,7 @@
  */
 import { DEFAULT_TIME_ZONE, sortItemsByTimestamp } from "@/lib/format";
 import { type InstagramMedia, resolveMediaImagesForEpub } from "@/lib/instagram";
-import {
-  fetchMediaBinaries,
-  INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
-} from "@/lib/instagram/internal/media-fetcher";
+import type { FetchMediaBinaries } from "@/lib/instagram/index.server";
 import { getLogger } from "@/lib/logger";
 import { DEFAULT_CHAPTER_TITLE_TEMPLATE, resolveChapterTitle } from "../chapter-title";
 import type { EpubChapter, EpubSortOrder } from "../types";
@@ -121,7 +118,10 @@ async function buildPostPages(
  * カルーセル内の複数画像も含めてフラットなダウンロードタスク列へ展開するため、
  * 完了順が前後しても投稿順・スライド順が決定的に維持されます。
  */
-export async function prepareChapters(input: ChapterPreparationInput): Promise<EpubChapter[]> {
+export async function prepareChapters(
+  input: ChapterPreparationInput,
+  fetchMediaBinaries: FetchMediaBinaries,
+): Promise<EpubChapter[]> {
   const preparedItems = prepareItems(input.items, input.selectedMediaIds, input.sortOrder);
   const chapterPlans = planChapters(
     preparedItems,
@@ -177,7 +177,6 @@ export async function prepareChapters(input: ChapterPreparationInput): Promise<E
     photoPageCount,
     captionPageCount,
     multiPageCaptionPostCount,
-    concurrency: INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
     durationMs: Date.now() - downloadStartTime,
     optimizedImageCount,
     fallbackImageCount,

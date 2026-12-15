@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { applyFeedFilter, type FeedFilter, type InstagramMedia } from "@/lib/instagram";
+import type { FetchMediaBinaries } from "@/lib/instagram/index.server";
 import { EpubRequestValidationError, type NormalizedEpubRequest } from "./epub-request.schema";
 import { buildEpub } from "./internal/epub-builder";
 import { prepareEpubMaterials } from "./internal/epub-material-preparer";
@@ -22,9 +23,19 @@ export type FetchMediaItems = (filter: FeedFilter) => Promise<InstagramMedia[]>;
 export interface EpubGeneratorDeps {
   /** 絞り込み条件に応じて投稿一覧を取得するデータソース関数 */
   fetchItems: FetchMediaItems;
+  /** EPUB に収録するメディアのバイナリを取得する関数 */
+  fetchMediaBinaries: FetchMediaBinaries;
   /** 作業用一時ディレクトリのプレフィックス */
   tempPrefix: string;
 }
+
+/** EPUB の一時領域と外部メディア取得に必要な依存セット。 */
+export type RenderEpubDeps = {
+  /** 作業用一時ディレクトリのプレフィックス */
+  tempPrefix: string;
+  /** EPUB に収録するメディアのバイナリを取得する関数 */
+  fetchMediaBinaries: FetchMediaBinaries;
+};
 
 /**
  * EPUB 生成サービスの実行結果。
@@ -61,10 +72,10 @@ export function selectMediaItems(
  * 一時作業ディレクトリを作成して EPUB を生成し、バイナリ Buffer を返却します。
  * 成否に関わらず一時ディレクトリは確実に削除します。
  */
-export async function renderEpubToBuffer(input: EpubInput, tempPrefix = "epub-"): Promise<Buffer> {
-  const workDir = await mkdtemp(path.join(os.tmpdir(), tempPrefix));
+export async function renderEpubToBuffer(input: EpubInput, deps: RenderEpubDeps): Promise<Buffer> {
+  const workDir = await mkdtemp(path.join(os.tmpdir(), deps.tempPrefix));
   try {
-    const materials = await prepareEpubMaterials(input, workDir);
+    const materials = await prepareEpubMaterials(input, workDir, deps.fetchMediaBinaries);
     const epubPath = await buildEpub(materials, workDir);
     return await readFile(epubPath);
   } finally {
@@ -106,7 +117,7 @@ export async function generateEpub(
         ? { selectedCarouselChildren: payload.selectedCarouselChildren }
         : {}),
     },
-    deps.tempPrefix,
+    deps,
   );
 
   return { buffer, itemCount: selectedItems.length };
