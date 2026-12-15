@@ -7,6 +7,7 @@ export { generateDemoEpub, generateFeedEpub } from "./composition";
 export {
   type EpubGenerationResult,
   type EpubGeneratorDeps,
+  type RenderEpubDeps,
   type FetchMediaItems,
   generateEpub,
   renderEpubToBuffer,

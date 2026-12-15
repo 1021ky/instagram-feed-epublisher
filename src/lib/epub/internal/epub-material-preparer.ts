@@ -2,6 +2,7 @@
  * @file EPUB組み立てに必要な材料（テンプレート・ページ群・表紙画像・サブセットTTFフォント）を揃えるモジュール。
  */
 import { getLogger } from "@/lib/logger";
+import type { FetchMediaBinaries } from "@/lib/instagram/index.server";
 import { DEFAULT_COVER_THEME_ID } from "../themes";
 import type { EpubBuildMaterials, EpubChapter, EpubInput } from "../types";
 import { prepareChapters } from "./chapter-preparer";
@@ -36,6 +37,7 @@ function collectBookTextForSubsetting(input: EpubInput, chapters: readonly EpubC
 export async function prepareEpubMaterials(
   input: EpubInput,
   outputDir: string,
+  fetchMediaBinaries: FetchMediaBinaries,
 ): Promise<EpubBuildMaterials> {
   logger.info("Preparing EPUB materials", {
     itemCount: input.items.length,
@@ -46,15 +48,18 @@ export async function prepareEpubMaterials(
 
   const [cssContent, chapters] = await Promise.all([
     loadLayoutCss(),
-    prepareChapters({
-      items: input.items,
-      selectedMediaIds: input.selectedMediaIds,
-      sortOrder: input.sortOrder,
-      chapterTitleTemplate: input.chapterTitleTemplate,
-      timeZone: input.timeZone,
-      selectedCarouselChildren: input.selectedCarouselChildren,
-      outputDir,
-    }),
+    prepareChapters(
+      {
+        items: input.items,
+        selectedMediaIds: input.selectedMediaIds,
+        sortOrder: input.sortOrder,
+        chapterTitleTemplate: input.chapterTitleTemplate,
+        timeZone: input.timeZone,
+        selectedCarouselChildren: input.selectedCarouselChildren,
+        outputDir,
+      },
+      fetchMediaBinaries,
+    ),
   ]);
 
   const collectedText = collectBookTextForSubsetting(input, chapters);

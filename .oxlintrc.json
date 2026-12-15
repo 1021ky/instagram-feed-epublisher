@@ -465,28 +465,6 @@
                   { "to": { "element": { "type": "types" } } }
                 ]
               },
-              // 例外: EPUB 組版内部（`chapter-preparer.ts`）は Instagram CDN からの画像並列取得を必要とするが、
-              // CDN バイナリ取得を `instagram/index.server.ts` へ公開すると Route Handler 等へ不要な公開 API を広げてしまうため、
-              // `media-fetcher.ts` を `instagram/internal/` に閉じ込めたまま `epub/internal` からのみ限定許可する。
-              {
-                "from": {
-                  "element": {
-                    "type": "lib-domain-internal",
-                    "captured": { "domain": "epub" }
-                  }
-                },
-                "allow": [
-                  {
-                    "to": {
-                      "element": {
-                        "type": "lib-domain-internal",
-                        "captured": { "domain": "instagram" },
-                        "fileInternalPath": "media-fetcher.ts"
-                      }
-                    }
-                  }
-                ]
-              },
               // 共通ユーティリティやアプリ基盤が特定ドメインに依存して循環構造を生まないよう、下位層のみの参照に保つ。
               {
                 "from": { "element": { "type": "lib-internal" } },

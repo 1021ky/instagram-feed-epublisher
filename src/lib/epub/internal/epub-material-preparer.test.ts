@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InstagramMedia } from "@/lib/instagram";
+import { fetchMediaBinaries } from "@/lib/instagram/index.server";
 import type { CoverThemeId } from "../types";
 import { prepareEpubMaterials } from "./epub-material-preparer";
 
@@ -75,6 +76,7 @@ describe("EPUB 材料準備 (prepareEpubMaterials)", () => {
         sortOrder: "asc",
       },
       tempDir,
+      fetchMediaBinaries,
     );
 
     expect(materials.metadata.title).toBe("テスト書籍");
@@ -117,6 +119,7 @@ describe("EPUB 材料準備 (prepareEpubMaterials)", () => {
         ...(topLevelTheme ? { coverTheme: topLevelTheme } : {}),
       },
       tempDir,
+      fetchMediaBinaries,
     );
 
     expect(existsSync(materials.coverPath)).toBe(true);

@@ -3,8 +3,8 @@
  */
 import { mapWithConcurrency } from "@/lib/internal/concurrency";
 import { getLogger } from "@/lib/logger";
-import { resolveMediaDisplayUrl } from "../media-resolver";
-import type { InstagramMedia } from "../types";
+import { resolveMediaDisplayUrl } from "./media-resolver";
+import type { InstagramMedia } from "./types";
 
 const logger = getLogger("instagram.media-fetcher");
 
@@ -12,6 +12,9 @@ const logger = getLogger("instagram.media-fetcher");
  * Instagram CDN メディア取得時の同時接続数上限。
  */
 export const INSTAGRAM_MEDIA_FETCH_CONCURRENCY = 5;
+
+/** Instagram メディアのバイナリを取得する依存ポート型。 */
+export type FetchMediaBinaries = (items: readonly InstagramMedia[]) => Promise<Buffer[]>;
 
 /**
  * 投稿から画像取得に使う URL を解決し、取得不可なら例外を送出します。

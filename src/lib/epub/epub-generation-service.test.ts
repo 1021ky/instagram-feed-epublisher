@@ -8,6 +8,7 @@ import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import type { InstagramMedia } from "@/lib/instagram";
+import { fetchMediaBinaries } from "@/lib/instagram/index.server";
 import { generateEpub, renderEpubToBuffer, selectMediaItems } from "./epub-generation-service";
 import { EpubRequestValidationError, type NormalizedEpubRequest } from "./epub-request.schema";
 
@@ -129,7 +130,7 @@ describe("一時ディレクトリ管理付き EPUB 生成 (renderEpubToBuffer)"
         },
         sortOrder: "asc",
       },
-      tempPrefix,
+      { tempPrefix, fetchMediaBinaries },
     );
 
     const entries = readEpubEntries(result);
@@ -160,7 +161,7 @@ describe("一時ディレクトリ管理付き EPUB 生成 (renderEpubToBuffer)"
             instagramUrl: "",
           },
         },
-        tempPrefix,
+        { tempPrefix, fetchMediaBinaries },
       ),
     ).rejects.toThrow("画像の取得に失敗しました: 500");
 
@@ -204,13 +205,16 @@ describe("依存注入による共通 EPUB 生成パイプライン (generateEpu
     async ({ payload, expectedCount, presentChapter, absentChapter }) => {
       const tempPrefix = `epub-di-ok-${randomUUID()}-`;
       const fetchItems = vi.fn().mockResolvedValueOnce(samplePosts);
+      const fetchMedia = vi.fn(fetchMediaBinaries);
 
       const { buffer, itemCount } = await generateEpub(payload, {
         fetchItems,
+        fetchMediaBinaries: fetchMedia,
         tempPrefix,
       });
 
       expect(fetchItems).toHaveBeenCalledWith(payload.filter);
+      expect(fetchMedia).toHaveBeenCalledTimes(1);
       expect(itemCount).toBe(expectedCount);
       const entries = readEpubEntries(buffer);
       expect(entries.get("mimetype")?.toString("utf8")).toBe("application/epub+zip");
@@ -247,6 +251,7 @@ describe("依存注入による共通 EPUB 生成パイプライン (generateEpu
       await expect(
         generateEpub(payload, {
           fetchItems,
+          fetchMediaBinaries,
           tempPrefix: "epub-di-empty-",
         }),
       ).rejects.toThrow(EpubRequestValidationError);
@@ -261,6 +266,7 @@ describe("依存注入による共通 EPUB 生成パイプライン (generateEpu
     await expect(
       generateEpub(baseNormalizedPayload, {
         fetchItems,
+        fetchMediaBinaries,
         tempPrefix: "epub-di-fail-",
       }),
     ).rejects.toThrow("Upstream fetch failed");
