@@ -29,11 +29,8 @@ const shouldStartServers = !process.env.PLAYWRIGHT_BASE_URL;
 
 export default defineConfig({
   testDir: "./e2e",
+  globalSetup: "./scripts/e2e-warmup.mjs",
   timeout: 120_000,
-  expect: {
-    // next dev の初回オンデマンドコンパイル（特に複数ワーカー並列実行時）でもフレークしないよう余裕を持たせる
-    timeout: 15_000,
-  },
   retries: isCI ? 2 : 0,
   reporter: [
     ["list"],
