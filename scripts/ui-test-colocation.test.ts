@@ -23,8 +23,11 @@ const COMPONENT_LAYER_DIRS = [
 /** テストファイル（`.test.tsx` / `.browser.test.tsx` / `.spec.tsx`）判定パターン */
 const TEST_TSX_FILE_PATTERN = /\.(?:browser\.)?(?:test|spec)\.tsx$/;
 
-/** 並行実行される Oxlint CLI スモークテストが一時生成するフィクスチャファイル判定パターン */
-const TEMP_OXLINT_SMOKE_PATTERN = /^__oxlint-/;
+/**
+ * 使い捨ての `oxlint 設定テスト`（`.oxlintrc.json` の glob を効かせるため `src/` 配下へ一時配置する検証用ファイル）の
+ * 判定パターン。確認中に `pnpm test:small` を並行実行しても誤検知しないよう対象外とする。
+ */
+const TEMP_OXLINT_CONFIG_TEST_PATTERN = /^__oxlint-/;
 
 /** 同名 `*.test.tsx` が欠落している UI コンポーネントの検証結果 */
 interface MissingUiComponentTest {
@@ -47,7 +50,7 @@ function isTargetUiComponentFile(fileName: string): boolean {
   if (TEST_TSX_FILE_PATTERN.test(fileName)) {
     return false;
   }
-  if (TEMP_OXLINT_SMOKE_PATTERN.test(fileName)) {
+  if (TEMP_OXLINT_CONFIG_TEST_PATTERN.test(fileName)) {
     return false;
   }
   return true;
@@ -70,7 +73,7 @@ function resolveTargetUiDirectories(srcRootDir: string): string[] {
   if (fs.existsSync(featuresDir)) {
     const entries = fs.readdirSync(featuresDir, { withFileTypes: true });
     for (const entry of entries) {
-      if (!entry.isDirectory() || TEMP_OXLINT_SMOKE_PATTERN.test(entry.name)) {
+      if (!entry.isDirectory() || TEMP_OXLINT_CONFIG_TEST_PATTERN.test(entry.name)) {
         continue;
       }
       const uiDir = path.join(featuresDir, entry.name, "ui");
@@ -102,7 +105,7 @@ function collectUiComponentFiles(dir: string): string[] {
   for (const entry of entries) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (TEMP_OXLINT_SMOKE_PATTERN.test(entry.name)) {
+      if (TEMP_OXLINT_CONFIG_TEST_PATTERN.test(entry.name)) {
         continue;
       }
       discovered.push(...collectUiComponentFiles(fullPath));
@@ -223,7 +226,7 @@ describe("UI コンポーネント 1:1 テストコロケーション検知ロ�
     },
     {
       label:
-        "index.ts / index.tsx / テストファイル / 非 .tsx ヘルパー / model 配下 / 一時スモーク（ファイル・ディレクトリ）は対象外",
+        "index.ts / index.tsx / テストファイル / 非 .tsx ヘルパー / model 配下 / oxlint 設定テスト用の一時ファイル・ディレクトリは対象外",
       files: [
         "components/atoms/index.ts",
         "components/atoms/index.tsx",
@@ -231,9 +234,9 @@ describe("UI コンポーネント 1:1 テストコロケーション検知ロ�
         "components/atoms/Orphan.test.tsx",
         "components/atoms/Orphan.browser.test.tsx",
         "components/atoms/Orphan.spec.tsx",
-        "components/atoms/__oxlint-smoke-temp.tsx",
-        "components/atoms/__oxlint-smoke-dir/NestedTemp.tsx",
-        "features/__oxlint-smoke-feature/ui/TempFeature.tsx",
+        "components/atoms/__oxlint-config-test-temp.tsx",
+        "components/atoms/__oxlint-config-test-dir/NestedTemp.tsx",
+        "features/__oxlint-config-test-feature/ui/TempFeature.tsx",
         "features/sample/model/presenter.ts",
       ],
       expectedMissing: [],
