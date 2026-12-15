@@ -54,7 +54,7 @@ export interface SubsetFontResult {
 /**
  * 収録テキストと安全基本文字集合から重複のないサブセット対象文字列を構築します。
  *
- * @param collectedText EPUB 収録テキストを連結した文字列
+ * @param collectedText - EPUB 収録テキストを連結した文字列
  * @returns 重複排除済みのサブセット対象文字列
  */
 export function buildSubsetCharacterSet(collectedText: string): string {
@@ -77,9 +77,9 @@ export function buildSubsetCharacterSet(collectedText: string): string {
  * - WOFF2 は一部の電子書籍変換エンジンで無視・破棄されるため、互換性の高い `truetype`（TTF）出力とする（詳細は ADR-0005 参照）。
  * - サブセット化失敗時に書籍生成全体を落とす案は採らず、元 TTF へフォールバックして可用性を維持する。
  *
- * @param collectedText EPUB 内で描画されるタイトル・キャプション・目次等のテキスト
- * @param outputDir 一時ビルドディレクトリ
- * @param options テスト・差し替え用オプション
+ * @param collectedText - EPUB 内で描画されるタイトル・キャプション・目次等のテキスト
+ * @param outputDir - 一時ビルドディレクトリ
+ * @param options - テスト・差し替え用オプション
  * @returns 生成済み（またはフォールバック先）の TTF ファイルパス配列
  */
 export async function createSubsetFonts(

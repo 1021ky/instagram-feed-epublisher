@@ -76,7 +76,7 @@ export function resolveBrowserExecutablePath({
 
 /**
  * mmdc のエラー出力が Chrome / Chromium 未検出や Puppeteer 起動失敗によるものか判定する。
- * @param outputText mmdc の標準出力・標準エラーの結合文字列
+ * @param outputText - mmdc の標準出力・標準エラーの結合文字列
  * @returns ブラウザ未検出・起動失敗に該当する場合は true
  */
 export function isPuppeteerBrowserLaunchError(outputText) {

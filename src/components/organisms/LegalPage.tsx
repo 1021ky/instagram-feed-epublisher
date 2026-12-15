@@ -6,6 +6,10 @@ import { ArrowLeft, Clock, ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { CONTACT_FORM_URL } from "@/lib/legal";
 
+/**
+ * {@link LegalPage} の Props。`updatedAt` は表示用文字列としてそのまま描画し、日付の解釈・整形は行わない。
+ * 英語版ページ等では `backLabel` / `categoryLabel` / `updatedAtPrefix` を上書きして日本語の既定文言を差し替える。
+ */
 type LegalPageProps = {
   backHref?: string;
   backLabel?: string;
@@ -17,11 +21,18 @@ type LegalPageProps = {
   updatedAtPrefix?: string;
 };
 
+/**
+ * {@link LegalSection} の Props。`title` は章番号を含めた完成形の見出し文字列を渡す。
+ */
 type LegalSectionProps = {
   children: ReactNode;
   title: string;
 };
 
+/**
+ * 法的情報ページ共通のページ全体レイアウト（`main` / 戻るリンク / `h1` 見出し / 最終更新日）。
+ * `children` には {@link LegalSection} を並べる前提で、各セクション間に区切り線を入れる。
+ */
 export function LegalPage({
   backHref = "/",
   backLabel = "トップページへ戻る",
@@ -71,6 +82,10 @@ export function LegalPage({
   );
 }
 
+/**
+ * 法的情報ページ内の 1 章を `h2` 見出し付き `section` として描画する。
+ * 本文内の `ul` / `ol` / `a` には子孫セレクタで箇条書き・リンク装飾を一括適用するため、呼び出し側で個別クラスを付ける必要はない。
+ */
 export function LegalSection({ children, title }: LegalSectionProps) {
   return (
     <section className="pt-8 first:pt-0 space-y-3">
@@ -88,6 +103,10 @@ export function LegalSection({ children, title }: LegalSectionProps) {
   );
 }
 
+/**
+ * 問い合わせフォーム（`CONTACT_FORM_URL`）を別タブで開く導線ボックス。
+ * 各文言は日本語の既定値を持ち、`note` は指定時のみ注意書きとして強調表示する。
+ */
 export function LegalContactBox({
   buttonLabel = "お問い合わせ窓口を開く",
   description = "Google フォームよりお気軽にご連絡ください。通常3営業日以内に返信いたします。",

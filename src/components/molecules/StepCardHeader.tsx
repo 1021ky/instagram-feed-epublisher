@@ -3,6 +3,9 @@
  */
 import type * as React from "react";
 
+/**
+ * {@link StepCardHeader} の Props。`description` / `rightSlot` は falsy の場合に要素ごと描画しない。
+ */
 export interface StepCardHeaderProps {
   /** ステップ番号（1, 2, 3 等） */
   stepNumber: number;
@@ -18,6 +21,9 @@ export interface StepCardHeaderProps {
   className?: string;
 }
 
+/**
+ * ステップカード上部の番号バッジ・`h2` 見出し・右側スロットを描画する。見出しは `h2` 固定のため、ページ内の `h1` 直下で使う前提。
+ */
 export function StepCardHeader({
   stepNumber,
   title,

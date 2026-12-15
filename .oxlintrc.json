@@ -17,6 +17,9 @@
   // 全ファイル共通の静的解析基盤。特定の実行環境やテストフレームワークに依存するプラグインは誤検知を避けるため対象ファイルの overrides で付与する。
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "jsdoc"],
   "rules": {
+    // IDE 補完や `@file` / TSDoc 静的検査でドキュメントブロックが正しく解釈されるよう、書式・タグ構文・記述品質を全ファイルで統一する。
+    // 例外（未有効化）: `jsdoc/require-param` / `jsdoc/require-returns` は「引数・戻り値が自明でない場合のみ記載する」
+    // 規約（`.github/instructions/documentation.instructions.md`）と整合させ、自明な冗長コメントの強制を避けるため有効化しない。
     "jsdoc/no-blank-blocks": "error",
     "jsdoc/check-tag-names": "error",
     "jsdoc/check-property-names": "error",
@@ -24,7 +27,10 @@
     "jsdoc/require-param-name": "error",
     "jsdoc/require-param-description": "error",
     "jsdoc/require-returns-description": "error",
-    "jsdoc/require-template-description": "error"
+    "jsdoc/require-template-description": "error",
+    "jsdoc/no-bad-blocks": "error",
+    "jsdoc/require-asterisk-prefix": "error",
+    "jsdoc/require-hyphen-before-param-description": "error"
   },
   "settings": {
     // `nextjs/*` ルールが App Router のルート解決を正確に行えるよう、Next.js プロジェクトの基点を明示する。
@@ -174,7 +180,7 @@
         "import/no-cycle": "error",
         "architecture/no-wildcard-reexport": "error",
         "architecture/require-file-header": "error",
-        "architecture/require-jsdoc": "warn",
+        "architecture/require-jsdoc": "error",
         "architecture/no-raw-error-json-in-api-route": "error"
       }
     },

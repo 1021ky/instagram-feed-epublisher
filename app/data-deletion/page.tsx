@@ -11,6 +11,10 @@ export const metadata: Metadata = {
   description: "FeedsToBook のデータ削除手順です。",
 };
 
+/**
+ * `/data-deletion` のページコンポーネント。Meta アプリ審査の「データ削除手順 URL」として公開する静的ページで、
+ * 最終更新日は `LEGAL_UPDATED_AT` に一元化している。
+ */
 export default function DataDeletionPage() {
   return (
     <LegalPage

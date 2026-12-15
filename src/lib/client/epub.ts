@@ -23,8 +23,8 @@ export interface RequestEpubOptions {
  * バックエンドの EPUB 生成 API（通常: `/api/epub`、デモ: `/api/epub/demo`）へリクエストし、
  * 生成された EPUB バイナリ（Blob）を返します。
  *
- * @param body 統一スキーマ（`EpubRequestBody`）に準拠したリクエストボディ
- * @param options 送信先エンドポイント切替オプション（`demoMode` は送信先 URL の選択のみに用い、JSON ボディへは含めない）
+ * @param body - 統一スキーマ（`EpubRequestBody`）に準拠したリクエストボディ
+ * @param options - 送信先エンドポイント切替オプション（`demoMode` は送信先 URL の選択のみに用い、JSON ボディへは含めない）
  * @returns 生成された EPUB の Blob
  */
 export async function requestEpub(

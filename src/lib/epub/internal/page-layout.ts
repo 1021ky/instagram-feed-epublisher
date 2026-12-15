@@ -53,7 +53,7 @@ export const FIXED_LAYOUT_PAGE_PROGRESSION_DIRECTION = "ltr" as const;
  * 1 投稿内の連続ページ群に対して、先頭ページを左ページ（`page-spread-left`）基準とした
  * 交互の見開き配置プロパティ配列を生成します。
  *
- * @param pageCount 1 投稿が展開された総ページ数（写真ページ数 + キャプションページ数）
+ * @param pageCount - 1 投稿が展開された総ページ数（写真ページ数 + キャプションページ数）
  * @returns 各ページへ付与する `page-spread-left` / `page-spread-right` 配列
  */
 export function resolvePostSpreadProperties(pageCount: number): PageSpreadProperty[] {
