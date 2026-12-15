@@ -172,3 +172,11 @@
 - **V8 の非標準 `Date.parse()` 推測挙動とタイムスタンプソートの全順序性担保**:
   - V8（Node.js / Chromium）の `Date.parse()` は、`"not-a-timestamp-2"` のように末尾に `-1`〜`-12` を含む任意の非日時文字列を「2001年1月〜12月」の有効な日時として推測パースしてしまう。
   - ISO 8601 日時文字列を比較する処理では `^\d{4}-\d{2}-\d{2}` の先頭一致を必須としたうえで、不正値を `-Infinity` に正規化して有限タイムスタンプより常に後ろへ配置することで、有効日時と不正文字列が混在しても例外を投げず厳密な弱順序（Strict Weak Ordering）を維持できる。
+
+## 2026-12-15: Issue #220 プロキシ環境下の `pnpm docker:build` TLS 証明書エラー調査で得た知見
+
+- **BuildKit の `AuthProvider.FetchToken` コールバックと macOS 側 Go バイナリの `SSL_CERT_FILE` 無視**:
+  - `docker build` 時に `failed to fetch oauth token: Post "https://auth.docker.io/token": tls: failed to verify certificate: x509: “auth.docker.io” certificate is not trusted`（カーリークォート付き）が出る場合、失敗しているのは Colima VM 側（Ubuntu `dockerd`）ではなく、BuildKit からコールバックされる **macOS ホスト側の `docker-buildx` クライアント**（macOS `Security.framework` によるエラー）。
+  - `docker-buildx` / `docker` の `go.mod` が `go 1.27` 未満で宣言されている間は `DefaultGODEBUG=...,x509sslcertoverrideplatform=0` が埋め込まれており、macOS 上では `SSL_CERT_FILE` を無視してキーチェーンのみを参照するため、起動ごとに鍵が変わる動的 CA（`antigravity CA`）を拒絶する。
+  - Colima VM 内の `dockerd` にはプロキシが引き継がれていないため、Colima の `provision` へ CA 証明書を入れても解決しない。また、Docker Hub 匿名トークン（`expires_in: 300` 秒）のキャッシュ残存有無で成功・失敗が揺れる。
+  - 一時的なツール間の噛み合わせを吸収する `GODEBUG` ラッパーをリポジトリへ抱えると保守負荷が高いため、コード側にはワークアラウンドを持たず（パターン 1-b）、エージェントシェルで失敗した場合はホスト通常ターミナルから `pnpm verify` / `git push` を実行し、上流（`docker-buildx` の `go 1.27` 化または Antigravity 更新）での解消を待つ方針とした。

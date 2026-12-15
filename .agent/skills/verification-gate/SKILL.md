@@ -48,6 +48,7 @@ pnpm verify
 - 複数 worktree 等で並行実行する場合は、ポート競合を避けるため `PLAYWRIGHT_APP_PORT=3101 MOCK_INSTAGRAM_PORT=4011 pnpm verify` のようにポートを環境変数で上書きできます。
 - `pnpm check:mermaid` が Chrome / Chromium 未検出で失敗した場合は、エラーメッセージの案内に従ってブラウザを導入するか、`PUPPETEER_EXECUTABLE_PATH` に実行ファイルパスを指定して再実行してください。
 - `pnpm dev` を起動したまま `.next` を残して途中検証したい場合は `pnpm verify:no_clean` を実行できますが、完了報告前には必ず `pnpm verify` を通過させてください。
+- AI エージェント実行環境で `pnpm docker:build` がサンドボックス権限制約（`~/.docker` / Colima ソケット不可）またはエージェントプロキシ起因の `x509: “auth.docker.io” certificate is not trusted` で失敗する場合は、検証や `pre-push` フックをバイパスせず、ホストの通常ターミナルから `pnpm verify`（または `pnpm docker:build` / `git push`）を実行して通過を確認してください（[Issue #220](https://github.com/1021ky/instagram-feed-epublisher/issues/220) 参照）。
 
 ### 2. UI・ユーザーフロー変更時の Playwright E2E テスト追加／更新判断
 
