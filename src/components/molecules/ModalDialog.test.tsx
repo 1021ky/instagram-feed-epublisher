@@ -24,7 +24,7 @@ describe("モーダルダイアログ (ModalDialog)", () => {
       },
       expectedSubstrings: [
         'role="presentation"',
-        'role="dialog"',
+        "<dialog",
         'aria-modal="true"',
         'aria-labelledby="modal-title"',
         "モーダル本文",

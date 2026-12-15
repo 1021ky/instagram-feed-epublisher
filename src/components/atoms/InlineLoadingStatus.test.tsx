@@ -9,7 +9,7 @@ describe("インラインローディングステータス (InlineLoadingStatus)
       label: "デフォルトクラスでのステータスメッセージ表示",
       props: { message: "よく使うハッシュタグを集計中..." },
       expectedSubstrings: [
-        'role="status"',
+        "<output",
         'aria-live="polite"',
         "animate-spin",
         "よく使うハッシュタグを集計中...",
@@ -19,7 +19,7 @@ describe("インラインローディングステータス (InlineLoadingStatus)
     {
       label: "カスタム className 指定時の反映",
       props: { message: "データを読み込み中...", className: "mt-2" },
-      expectedSubstrings: ['role="status"', "データを読み込み中...", "mt-2"],
+      expectedSubstrings: ["<output", "データを読み込み中...", "mt-2"],
     },
   ])("$label でアクセシブルなローディング表示が描画されること", ({ props, expectedSubstrings }) => {
     const html = renderToStaticMarkup(<InlineLoadingStatus {...props} />);

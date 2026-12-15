@@ -20,8 +20,8 @@ describe("セグメント切替コントロール (SegmentedControl)", () => {
         onChange: vi.fn(),
       },
       expectedSubstrings: [
-        'role="group"',
-        'aria-label="投稿の並び順"',
+        "<fieldset",
+        '<legend class="sr-only">投稿の並び順</legend>',
         'aria-pressed="true"',
         'aria-pressed="false"',
         "min-h-[44px]",

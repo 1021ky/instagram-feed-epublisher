@@ -79,7 +79,9 @@ export function HashtagFilterField({
         />
         <datalist id="hashtag-suggestions">
           {suggestions.map((item) => (
-            <option key={item.tag} value={item.tag} label={`#${item.tag} (${item.count}件)`} />
+            <option key={item.tag} value={item.tag}>
+              #{item.tag} ({item.count}件)
+            </option>
           ))}
         </datalist>
       </div>

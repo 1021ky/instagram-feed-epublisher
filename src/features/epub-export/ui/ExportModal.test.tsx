@@ -50,7 +50,7 @@ describe("エクスポートモーダル (ExportModal)", () => {
       <ExportModal isOpen progress={completedProgress} onClose={vi.fn()} onDownload={vi.fn()} />,
     );
 
-    expect(html).toContain('role="dialog"');
+    expect(html).toContain("<dialog");
     expect(html).toContain('aria-modal="true"');
     expect(html).toContain("EPUBの準備ができました");
     expect(html).toContain("完了しました");
@@ -68,8 +68,9 @@ describe("エクスポートモーダル (ExportModal)", () => {
     );
 
     expect(html).toContain("EPUBを書き出しています");
-    expect(html).toContain('role="progressbar"');
-    expect(html).toContain('aria-valuenow="60"');
+    expect(html).toContain("<progress");
+    expect(html).toContain('value="60"');
+    expect(html).toContain('max="100"');
     expect(html).toContain("60%");
     expect(html).toContain("バックグラウンドで待つ（完了時に自動表示）");
   });

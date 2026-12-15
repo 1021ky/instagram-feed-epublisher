@@ -136,7 +136,7 @@ describe("Instagram CDN メディア取得 (fetchMediaBinary / fetchMediaBinarie
       timestamp: "2026-09-01T00:00:00.000Z",
     }));
     globalThis.fetch = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString();
+      const url = input instanceof Request ? input.url : String(input);
       const id = url.split("/").pop()?.replace(".jpg", "") ?? "";
       await delay(id === "first" ? 30 : 5);
       const bytes = Buffer.from(id);

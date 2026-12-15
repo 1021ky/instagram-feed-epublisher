@@ -66,7 +66,7 @@ const TONE_STYLES: Record<
 };
 
 /**
- * `role="status"` のインライン通知バナー。表示・非表示の状態は持たず、閉じる操作は `onDismiss` で親へ委ねる。
+ * ライブ通知を含むインラインバナー。表示・非表示の状態は持たず、閉じる操作は `onDismiss` で親へ委ねる。
  */
 export function StatusBanner({
   title,
@@ -80,8 +80,8 @@ export function StatusBanner({
   const style = TONE_STYLES[tone];
 
   return (
-    <div
-      role="status"
+    <output
+      aria-live="polite"
       className={`p-4 rounded-2xl border shadow-xs flex items-center gap-3 ${style.container} ${className}`.trim()}
     >
       {style.icon}
@@ -101,6 +101,6 @@ export function StatusBanner({
           className="-mr-1.5"
         />
       )}
-    </div>
+    </output>
   );
 }

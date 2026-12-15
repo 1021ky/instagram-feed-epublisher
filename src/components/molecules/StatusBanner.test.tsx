@@ -13,7 +13,7 @@ describe("ステータス通知バナー (StatusBanner)", () => {
         onDismiss: vi.fn(),
       },
       expectedSubstrings: [
-        'role="status"',
+        "<output",
         "bg-sky-50",
         "@ksanchu_app からログアウトしました",
         "必要に応じて再度ログインしてください。",
@@ -29,7 +29,7 @@ describe("ステータス通知バナー (StatusBanner)", () => {
         onDismiss: vi.fn(),
       },
       expectedSubstrings: [
-        'role="status"',
+        "<output",
         "@ksanchu_app からログアウトしました",
         'aria-label="通知を閉じる"',
       ],
@@ -40,7 +40,7 @@ describe("ステータス通知バナー (StatusBanner)", () => {
       props: {
         title: "処理が完了しました",
       },
-      expectedSubstrings: ['role="status"', "処理が完了しました"],
+      expectedSubstrings: ["<output", "処理が完了しました"],
       unexpectedSubstrings: ['aria-label="通知を閉じる"'],
     },
     {
@@ -51,7 +51,7 @@ describe("ステータス通知バナー (StatusBanner)", () => {
         action: <button type="button">転送ガイド・ダウンロードを再表示</button>,
       },
       expectedSubstrings: [
-        'role="status"',
+        "<output",
         "bg-emerald-50",
         "border-emerald-200",
         "EPUBの書き出しが完了しました",
@@ -68,7 +68,7 @@ describe("ステータス通知バナー (StatusBanner)", () => {
         dismissLabel: "案内を閉じる",
       },
       expectedSubstrings: [
-        'role="status"',
+        "<output",
         "bg-amber-50",
         "border-amber-300",
         "デモ体験中は条件を変更できません",

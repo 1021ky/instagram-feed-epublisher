@@ -258,17 +258,18 @@ export function PostListStep({
       </div>
 
       {filteredPostViewModels.length > 0 ? (
-        <div className="space-y-3 pb-28 sm:pb-32" role="list">
+        <ul className="space-y-3 pb-28 sm:pb-32 list-none m-0 p-0">
           {filteredPostViewModels.map((postVm, idx) => (
-            <PostCard
-              key={postVm.id}
-              post={postVm}
-              onToggleSelect={onToggleSelect}
-              onToggleChildSelect={onToggleChildSelect}
-              index={idx + 1}
-            />
+            <li key={postVm.id}>
+              <PostCard
+                post={postVm}
+                onToggleSelect={onToggleSelect}
+                onToggleChildSelect={onToggleChildSelect}
+                index={idx + 1}
+              />
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
         <div className="w-full py-12 px-4 text-center bg-white rounded-2xl border border-slate-200 shadow-sm space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
