@@ -103,7 +103,8 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
   it("開始日が終了日より後の状態で取得実行するとエラー通知のみ行いフィード取得 API を呼ばないこと", async () => {
     const onError = vi.fn();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       if (url.startsWith("/api/instagram/hashtags")) {
         return createJsonResponse({ hashtags: [], scannedPosts: 0 });
       }
@@ -148,7 +149,8 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
     const onFeedFetched = vi.fn<(items: FeedPostItem[]) => void>();
     const onFetchSuccess = vi.fn();
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       if (url.startsWith("/api/instagram/hashtags")) {
         return createJsonResponse({ hashtags: [], scannedPosts: 0 });
       }
@@ -196,7 +198,8 @@ describe("フィード絞り込み・取得フック (useFeedFilter)", () => {
     const onError = vi.fn();
     const onFetchSuccess = vi.fn();
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       if (url.startsWith("/api/instagram/hashtags")) {
         return createJsonResponse({ hashtags: [], scannedPosts: 0 });
       }

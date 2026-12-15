@@ -39,7 +39,8 @@ describe("固定レイアウト EPUB 3 実生成出力の結合検証 (renderEpu
     ]);
 
     globalThis.fetch = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
-      const url = typeof input === "string" ? input : input.toString();
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       const body = fixtureMap.get(url);
       if (!body) {
         return { ok: false, status: 404 } as Response;

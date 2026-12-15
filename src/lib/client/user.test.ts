@@ -15,7 +15,7 @@ describe("退会クライアント API ラッパー (requestAccountDeletion)", (
       ok: true,
       status: 200,
       json: async () => ({ ok: true }),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     await expect(requestAccountDeletion()).resolves.toEqual({ ok: true });
@@ -44,7 +44,7 @@ describe("退会クライアント API ラッパー (requestAccountDeletion)", (
       ok: false,
       status: 500,
       text: async () => body,
-    } as Response);
+    });
 
     await expect(requestAccountDeletion()).rejects.toThrow(expected);
   });
@@ -54,7 +54,7 @@ describe("退会クライアント API ラッパー (requestAccountDeletion)", (
       ok: true,
       status: 200,
       json: async () => ({ ok: false }),
-    } as Response);
+    });
 
     await expect(requestAccountDeletion()).rejects.toThrow(
       "退会処理に失敗しました: レスポンス形式が不正です",

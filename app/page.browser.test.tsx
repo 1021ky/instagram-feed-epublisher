@@ -28,8 +28,13 @@ import Page from "./page";
 import { calculatePresetDates } from "@/features/feed-filter";
 
 const originalFetch = globalThis.fetch;
-const originalCreateObjectURL = window.URL.createObjectURL;
-const originalRevokeObjectURL = window.URL.revokeObjectURL;
+
+/**
+ * fetch モック引数からリクエスト URL 文字列を安全に取り出す。
+ */
+function resolveFetchUrl(input: RequestInfo | URL): string {
+  return typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+}
 
 function createLoggedInSession(username = "alice") {
   return {
@@ -69,15 +74,13 @@ describe("トップページ全体の結合振る舞い", () => {
     authMocks.signOut.mockResolvedValue(undefined);
     authMocks.signInWithInstagram.mockResolvedValue(undefined);
     globalThis.fetch = vi.fn();
-    window.URL.createObjectURL = vi.fn(() => "blob:mock-epub-url");
-    window.URL.revokeObjectURL = vi.fn();
+    vi.spyOn(window.URL, "createObjectURL").mockReturnValue("blob:mock-epub-url");
+    vi.spyOn(window.URL, "revokeObjectURL").mockImplementation(() => {});
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   });
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
-    window.URL.createObjectURL = originalCreateObjectURL;
-    window.URL.revokeObjectURL = originalRevokeObjectURL;
     vi.restoreAllMocks();
   });
 
@@ -249,7 +252,7 @@ describe("トップページ全体の結合振る舞い", () => {
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [, requestInit] = fetchMock.mock.calls[0] as [string, RequestInit];
-      const sentBody = JSON.parse(String(requestInit.body)) as {
+      const sentBody = JSON.parse(typeof requestInit.body === "string" ? requestInit.body : "") as {
         chapterTitleTemplate: string;
         timeZone: string;
       };
@@ -296,7 +299,7 @@ describe("トップページ全体の結合振る舞い", () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [requestUrl, requestInit] = fetchMock.mock.calls[0] as [string, RequestInit];
       expect(requestUrl).toBe("/api/epub/demo");
-      const sentBody = JSON.parse(String(requestInit.body)) as {
+      const sentBody = JSON.parse(typeof requestInit.body === "string" ? requestInit.body : "") as {
         coverTheme: string;
         metadata: { title: string };
         selectedMediaIds: string[];
@@ -350,7 +353,7 @@ describe("トップページ全体の結合振る舞い", () => {
   describe("ログイン済み時のフィルター・認証・退会フロー", () => {
     function setupLoggedInFeedApiMock() {
       globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
+        const url = resolveFetchUrl(input);
         if (url.startsWith("/api/instagram/hashtags")) {
           return createJsonResponse({
             hashtags: [{ tag: "京都カフェ", count: 3, lastUsedAt: "2026-09-20T09:00:00.000Z" }],
@@ -476,7 +479,7 @@ describe("トップページ全体の結合振る舞い", () => {
 
       let deleteAttempt = 0;
       globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
+        const url = resolveFetchUrl(input);
         if (url.startsWith("/api/instagram/hashtags")) {
           return createJsonResponse({ hashtags: [], scannedPosts: 0 });
         }

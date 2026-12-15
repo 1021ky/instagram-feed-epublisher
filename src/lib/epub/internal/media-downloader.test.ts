@@ -132,9 +132,9 @@ describe("EPUB 用メディア最適化・保存 (saveMediaBinary)", () => {
       .jpeg()
       .withMetadata({
         orientation: 6,
-        exif: {
-          IFD0: { Make: "TestCamera" },
-        },
+      })
+      .withExifMerge({
+        IFD0: { Make: "TestCamera" },
       })
       .toBuffer();
 

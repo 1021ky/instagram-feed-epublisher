@@ -63,8 +63,8 @@ describe("動的 TTF フォントサブセット生成 (createSubsetFonts)", () 
       expect([0x00010000, 0x74727565]).toContain(magic);
     }
 
-    const subsetRegularSize = statSync(result.fontPaths[0]!).size;
-    const subsetBoldSize = statSync(result.fontPaths[1]!).size;
+    const subsetRegularSize = statSync(result.fontPaths[0]).size;
+    const subsetBoldSize = statSync(result.fontPaths[1]).size;
     expect(subsetRegularSize).toBeLessThan(originalRegularSize * 0.1);
     expect(subsetBoldSize).toBeLessThan(originalBoldSize * 0.1);
   });
@@ -76,8 +76,8 @@ describe("動的 TTF フォントサブセット生成 (createSubsetFonts)", () 
 
     expect(result.isSubsetted).toBe(true);
     expect(result.fontPaths).toHaveLength(2);
-    expect(statSync(result.fontPaths[0]!).size).toBeGreaterThan(1000);
-    expect(statSync(result.fontPaths[1]!).size).toBeGreaterThan(1000);
+    expect(statSync(result.fontPaths[0]).size).toBeGreaterThan(1000);
+    expect(statSync(result.fontPaths[1]).size).toBeGreaterThan(1000);
   });
 
   it("サブセット生成が失敗した場合は元の TTF フォントパスへフォールバックすること", async () => {

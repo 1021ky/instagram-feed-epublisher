@@ -71,7 +71,7 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
       ok: true,
       status: 200,
       json: async () => ({ data: [] }),
-    } as Response);
+    });
 
     await GET(new Request("http://localhost:3100/api/instagram/hashtags"));
 
@@ -104,7 +104,7 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
       ok: true,
       status: 200,
       json: async () => ({ data: manyCaptions }),
-    } as Response);
+    });
 
     const res = await GET(new Request(`http://localhost:3100/api/instagram/hashtags${query}`));
     expect(res.status).toBe(200);
@@ -179,7 +179,7 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
             fbtrace_id: "trace-hashtag-auth",
           },
         }),
-    } as Response);
+    });
 
     const response = await GET(new Request("http://localhost:3100/api/instagram/hashtags"));
     expect(response.status).toBe(401);

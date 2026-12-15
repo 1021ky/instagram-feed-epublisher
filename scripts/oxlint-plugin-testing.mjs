@@ -137,6 +137,7 @@ function extractStaticModuleSpecifier(node) {
 /**
  * テストコード規約を検証する Oxlint カスタムルール定義マップ。
  */
+/** @type {Record<string, import("oxlint").Rule>} */
 export const rules = {
   "require-japanese-test-title": {
     meta: {

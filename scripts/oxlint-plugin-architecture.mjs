@@ -105,6 +105,7 @@ function getMethodLabel(node) {
   return "<computed>";
 }
 
+/** @type {Record<string, import("oxlint").Rule>} */
 export const rules = {
   "no-wildcard-reexport": {
     meta: {
