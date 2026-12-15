@@ -3,6 +3,9 @@
  */
 "use client";
 
+/**
+ * セグメント 1 つ分の選択肢。`value` はボタン群内で一意である前提で React の `key` にも使う。
+ */
 export interface SegmentedControlOption<T extends string = string> {
   /** 選択肢の値 */
   value: T;
@@ -10,6 +13,9 @@ export interface SegmentedControlOption<T extends string = string> {
   label: string;
 }
 
+/**
+ * {@link SegmentedControl} の Props。`value` と `options[].value` の厳密一致で選択状態を判定する制御コンポーネント契約。
+ */
 export interface SegmentedControlProps<T extends string = string> {
   /** ボタングループのアクセシビリティラベル */
   ariaLabel: string;
@@ -29,6 +35,11 @@ export interface SegmentedControlProps<T extends string = string> {
   className?: string;
 }
 
+/**
+ * 排他的な選択肢を `aria-pressed` 付きボタン群として描画する制御コンポーネント。
+ * 押下時の分岐は `disabled`（何もしない）→ `readOnly`（`onReadOnlyClick` のみ通知し `onChange` は呼ばない）→ 通常（`onChange`）の優先順で、
+ * 選択中の値を再押下した場合も `onChange` は呼ばれる。
+ */
 export function SegmentedControl<T extends string = string>({
   ariaLabel,
   options,

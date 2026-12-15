@@ -16,6 +16,7 @@
 - `pnpm build` がエラー 0 件で完了すること。
 - `pnpm test`（`test:small` / `test:medium` / `test:large` Playwright E2E）が全件パスし、実ブラウザ上でランタイムエラーや `stale` キャッシュ問題がないこと。
 - `pnpm docker:build`（本番 `Dockerfile` ビルド検証）がエラー 0 件で完了すること。
+  - AI エージェント実行シェルでサンドボックス制約またはプロキシ起因の `x509: “auth.docker.io” certificate is not trusted` が発生した場合は、検証を回避せずホストの通常ターミナルから `pnpm verify`（または `pnpm docker:build`）を実行して通過を確認すること（Issue #220）。
 - ルール無効化コメントや `test.skip` / `test.only` で検証を回避していないこと。
 - 実行後の `git status` に意図しない差分や未追跡ファイルが残っていないこと。
 

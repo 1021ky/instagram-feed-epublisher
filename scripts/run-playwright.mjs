@@ -23,7 +23,7 @@ function isMainModule() {
 /**
  * 既存の NO_PROXY / no_proxy 値へループバックホストを重複なくマージした文字列を生成する。
  *
- * @param existingValues 既存の NO_PROXY / no_proxy 文字列群
+ * @param existingValues - 既存の NO_PROXY / no_proxy 文字列群
  * @returns カンマ区切りに正規化された NO_PROXY 文字列
  */
 export function buildLoopbackNoProxyValue(...existingValues) {
@@ -62,7 +62,7 @@ export function buildLoopbackNoProxyValue(...existingValues) {
 /**
  * 環境変数マップの既存設定を壊さずに NO_PROXY / no_proxy へループバックホストをマージした新オブジェクトを返す。
  *
- * @param env 元の環境変数オブジェクト（既定値: `process.env`）
+ * @param env - 元の環境変数オブジェクト（既定値: `process.env`）
  * @returns `NO_PROXY` と `no_proxy` にループバック対象がマージされた環境変数コピー
  */
 export function mergeLoopbackNoProxy(env = process.env) {
@@ -77,8 +77,8 @@ export function mergeLoopbackNoProxy(env = process.env) {
 /**
  * ループバック除外を適用した環境変数で Playwright CLI（`playwright test`）を実行する。
  *
- * @param cliArgs Playwright CLI へ転送する追加引数
- * @param env 元の環境変数オブジェクト
+ * @param cliArgs - Playwright CLI へ転送する追加引数
+ * @param env - 元の環境変数オブジェクト
  * @returns プロセス終了コード
  */
 export function runPlaywright(cliArgs = process.argv.slice(2), env = process.env) {

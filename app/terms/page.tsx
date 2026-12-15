@@ -11,6 +11,10 @@ export const metadata: Metadata = {
   description: "FeedsToBook の利用規約です。",
 };
 
+/**
+ * `/terms` のページコンポーネント。Meta アプリ審査の「利用規約 URL」として公開する静的ページで、
+ * 最終更新日は `LEGAL_UPDATED_AT` に一元化している。
+ */
 export default function TermsPage() {
   return (
     <LegalPage

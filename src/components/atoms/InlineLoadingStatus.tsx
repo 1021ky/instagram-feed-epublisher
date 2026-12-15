@@ -3,6 +3,9 @@
  */
 import { Loader2 } from "lucide-react";
 
+/**
+ * {@link InlineLoadingStatus} の Props。`className` 未指定時は上余白 `pt-1` が適用され、指定時は置き換えとなる。
+ */
 export interface InlineLoadingStatusProps {
   /** 表示するステータスメッセージ */
   message: string;

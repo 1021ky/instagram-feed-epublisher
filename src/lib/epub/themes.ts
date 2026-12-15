@@ -3,6 +3,10 @@
  */
 import type { CoverTheme, CoverThemeId } from "@/types/ui";
 
+/**
+ * `@/lib/epub` の Public API として公開する表紙テーマ定義型。実体は `@/types/ui` の `CoverTheme` の別名で、
+ * EPUB ドメイン側の利用箇所が UI 型モジュールへ直接依存しないための窓口。
+ */
 export type CoverThemeDefinition = CoverTheme;
 
 export const DEFAULT_COVER_THEME_ID: CoverThemeId = "navy";

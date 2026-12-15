@@ -3,10 +3,17 @@
  */
 import type { DemoFeedData } from "@/types/ui";
 
+/**
+ * SVG 文字列を `<img src>` へそのまま渡せる `data:` URL に変換する。
+ * Base64 ではなく URL エンコードを使うため、マルチバイト文字（`#100日チャレンジ` 等）を含んでも文字化けしない。
+ */
 function createSvgDataUrl(svg: string) {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
+/**
+ * デモアカウント用のグラデーション円形アバター（「D100」表記）を、外部画像取得なしで描画できる `data:` URL として生成する。
+ */
 function createAvatarDataUrl() {
   return createSvgDataUrl(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
@@ -23,6 +30,12 @@ function createAvatarDataUrl() {
   `);
 }
 
+/**
+ * デモ投稿用の正方形（1080×1080）ダミー画像を `data:` URL として生成する。
+ * 背景色相は `day` から決定的に算出するため、同じ引数なら常に同じ画像になる。
+ * @param day - 画像に描画する日数（色相の算出にも使用）
+ * @param slideLabel - カルーセル内の位置表記（例: `"(2/3)"`）。省略時は「Day N」のみを描画する
+ */
 function createPostImageDataUrl(day: number, slideLabel?: string) {
   const hue = (day * 17) % 360;
   return createSvgDataUrl(`

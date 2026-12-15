@@ -3,6 +3,10 @@
  */
 import Link from "next/link";
 
+/**
+ * 全ページ共通のフッター。Meta アプリ審査で到達性が求められる法的情報ページ
+ * （プライバシーポリシー・利用規約・データ削除手順）へのリンクを常設する。
+ */
 export function SiteFooter() {
   return (
     <footer className="footer pb-safe" role="contentinfo">
