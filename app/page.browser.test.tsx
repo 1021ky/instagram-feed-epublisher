@@ -285,7 +285,7 @@ describe("トップページ全体の結合振る舞い", () => {
       globalThis.fetch = fetchMock;
 
       const { screen } = await renderDemoPage();
-      const themeGroup = screen.getByRole("radiogroup", { name: "表紙テーマ" });
+      const themeGroup = screen.getByRole("group", { name: "表紙テーマ" });
 
       await themeGroup.getByRole("radio", { checked: true }).click();
       await userEvent.keyboard("{ArrowRight}");

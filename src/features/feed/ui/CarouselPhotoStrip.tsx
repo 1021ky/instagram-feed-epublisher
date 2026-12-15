@@ -32,39 +32,36 @@ export function CarouselPhotoStrip({ photos, onTogglePhoto }: CarouselPhotoStrip
       <p className="text-[11px] font-semibold text-slate-500 m-0">
         収録する写真を選択（{selectedCount}/{photos.length}枚）
       </p>
-      <div
-        role="group"
-        aria-label="カルーセル画像の収録選択"
-        className="flex items-center gap-2 overflow-x-auto pb-1"
-      >
+      <fieldset className="flex items-center gap-2 overflow-x-auto pb-1 border-0 p-0 m-0 min-w-0">
+        <legend className="sr-only">カルーセル画像の収録選択</legend>
         {photos.map((photo, idx) => (
-          <button
+          <div
             key={photo.id}
-            type="button"
-            role="checkbox"
-            aria-checked={photo.selected}
-            aria-label={`画像 ${idx + 1} を${photo.selected ? "EPUBから除外" : "EPUBに収録"}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onTogglePhoto?.(photo.id);
-            }}
-            className={`relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 min-h-[44px] min-w-[44px] rounded-lg overflow-hidden border transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-400 ${
+            className={`relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 min-h-[44px] min-w-[44px] rounded-lg overflow-hidden border transition cursor-pointer ${
               photo.selected
                 ? "border-slate-900 ring-1 ring-slate-900"
                 : "border-slate-200 opacity-45 grayscale"
             }`}
           >
+            <input
+              type="checkbox"
+              checked={photo.selected}
+              aria-label={`画像 ${idx + 1} を${photo.selected ? "EPUBから除外" : "EPUBに収録"}`}
+              onChange={() => onTogglePhoto?.(photo.id)}
+              onClick={(event) => event.stopPropagation()}
+              className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+            />
             <Image
               src={photo.url}
               alt={`カルーセル画像 ${idx + 1}`}
               fill
               sizes="(max-width: 640px) 80px, 96px"
-              className="object-cover"
+              className="pointer-events-none object-cover"
               unoptimized
             />
             <span
               aria-hidden="true"
-              className={`absolute top-1 right-1 w-4 h-4 rounded flex items-center justify-center ${
+              className={`pointer-events-none absolute top-1 right-1 w-4 h-4 rounded flex items-center justify-center peer-focus-visible:ring-2 peer-focus-visible:ring-slate-400 ${
                 photo.selected
                   ? "bg-slate-900 text-white"
                   : "bg-white/90 border border-slate-300 text-transparent"
@@ -72,9 +69,9 @@ export function CarouselPhotoStrip({ photos, onTogglePhoto }: CarouselPhotoStrip
             >
               <Check className="w-3 h-3 stroke-[2.5]" />
             </span>
-          </button>
+          </div>
         ))}
-      </div>
+      </fieldset>
     </div>
   );
 }

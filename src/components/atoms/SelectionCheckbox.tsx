@@ -1,9 +1,8 @@
 /**
- * @file 親要素へのクリック伝播を抑止しつつ 44px 以上のタップ領域で選択状態を切り替えるチェックボックスボタンを描画する。
+ * @file 親要素へのクリック伝播を抑止しつつ 44px 以上のタップ領域を持つネイティブチェックボックスを描画する。
  */
 "use client";
 
-import type React from "react";
 import { Check } from "lucide-react";
 
 /**
@@ -21,36 +20,39 @@ export interface SelectionCheckboxProps {
 }
 
 /**
- * カード内やリスト項目内で使う汎用チェックボックスボタン。
+ * カード内やリスト項目内で使う汎用チェックボックス。
  * 親要素のクリックイベントと競合しないよう stopPropagation を内包します。
  */
 export function SelectionCheckbox({ checked, label, onToggle, id }: SelectionCheckboxProps) {
-  const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.stopPropagation();
-    onToggle();
-  };
-
   return (
     <div className="shrink-0 pt-0.5">
-      <button
-        type="button"
-        id={id}
-        role="checkbox"
-        aria-checked={checked}
-        aria-label={label}
-        onClick={handleClick}
-        className="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-400"
-      >
-        <div
-          className={`w-6 h-6 rounded-lg flex items-center justify-center transition border ${
+      <div className="relative w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl transition cursor-pointer">
+        <input
+          type="checkbox"
+          id={id}
+          checked={checked}
+          aria-label={label}
+          onChange={onToggle}
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              onToggle();
+            }
+          }}
+          className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+        />
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none w-6 h-6 rounded-lg flex items-center justify-center transition border peer-focus-visible:ring-2 peer-focus-visible:ring-slate-400 ${
             checked
               ? "bg-slate-900 border-slate-900 text-white shadow-2xs"
               : "bg-white border-slate-300 text-transparent group-hover:border-slate-400"
           }`}
         >
           <Check className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
-        </div>
-      </button>
+        </span>
+      </div>
     </div>
   );
 }

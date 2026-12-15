@@ -24,7 +24,7 @@ describe("デモ体験モード案内バナー (DemoModeNoticeBanner)", () => {
         <DemoModeNoticeBanner isBlocked={isBlocked} onDismiss={vi.fn()} />,
       );
 
-      expect(html).toContain('role="status"');
+      expect(html).toContain("<output");
       expect(html).toContain(expectedText);
       expect(html.includes('aria-label="案内を閉じる"')).toBe(expectDismissButton);
     },

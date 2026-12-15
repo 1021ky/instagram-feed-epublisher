@@ -53,11 +53,11 @@ export function SegmentedControl<T extends string = string>({
   const isNonInteractiveCursor = readOnly || disabled;
 
   return (
-    <div
-      role="group"
+    <fieldset
       aria-label={ariaLabel}
-      className={`inline-flex items-center bg-slate-100 p-1 rounded-xl gap-1 ${className}`.trim()}
+      className={`inline-flex items-center bg-slate-100 p-1 rounded-xl gap-1 border-0 min-w-0 ${className}`.trim()}
     >
+      <legend className="sr-only">{ariaLabel}</legend>
       {options.map((option) => {
         const isSelected = option.value === value;
 
@@ -89,6 +89,6 @@ export function SegmentedControl<T extends string = string>({
           </button>
         );
       })}
-    </div>
+    </fieldset>
   );
 }

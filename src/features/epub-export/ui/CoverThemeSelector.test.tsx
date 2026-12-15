@@ -10,8 +10,8 @@ describe("表紙テーマセレクター (CoverThemeSelector)", () => {
       <CoverThemeSelector selectedTheme="navy" onChange={() => undefined} />,
     );
 
-    expect(html).toContain('role="radiogroup"');
-    expect(html).toContain('aria-label="表紙テーマ"');
+    expect(html).toContain("<fieldset");
+    expect(html).toContain('<legend class="sr-only">表紙テーマ</legend>');
     for (const theme of COVER_THEMES) {
       expect(html).toContain(theme.name);
       expect(html).toContain(theme.description);
@@ -25,14 +25,15 @@ describe("表紙テーマセレクター (CoverThemeSelector)", () => {
     { themeId: "white" as CoverThemeId, label: "白: ミニマル" },
     { themeId: "purple" as CoverThemeId, label: "紫: ダーク" },
   ])(
-    "選択中のテーマ ($label / $themeId) に aria-checked='true' と tabIndex=0 が適用されること",
+    "選択中のテーマ ($label / $themeId) が checked のラジオ入力として描画されること",
     ({ themeId }) => {
       const html = renderToStaticMarkup(
         <CoverThemeSelector selectedTheme={themeId} onChange={() => undefined} />,
       );
 
+      expect(html).toContain(`data-theme-id="${themeId}"`);
       expect(html).toContain(
-        `data-theme-id="${themeId}" role="radio" aria-checked="true" tabindex="0"`,
+        `data-theme-id="${themeId}" name="cover-theme" checked="" value="${themeId}"`,
       );
     },
   );

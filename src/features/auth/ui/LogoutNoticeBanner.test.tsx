@@ -26,7 +26,7 @@ describe("ログアウト完了通知バナー (LogoutNoticeBanner)", () => {
         <LogoutNoticeBanner username={username} onDismiss={() => undefined} />,
       );
 
-      expect(html).toContain('role="status"');
+      expect(html).toContain("<output");
       expect(html).toContain(expectedTitle);
       expect(html).toContain('aria-label="通知を閉じる"');
       expect(html).toContain("max-w-xl mx-auto");

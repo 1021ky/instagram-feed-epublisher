@@ -119,7 +119,7 @@ describe("フィード絞り込みステップ描画 (FeedFilterStep)", () => {
     expect(html).toContain('list="hashtag-suggestions"');
     expect(html).toContain('<datalist id="hashtag-suggestions">');
     expect(html).toContain('value="タグ15"');
-    expect(html).toContain('aria-label="よく使うハッシュタグ"');
+    expect(html).toContain('<legend class="sr-only">よく使うハッシュタグ</legend>');
     expect(html).toContain("#100日チャレンジ");
     expect(html).toContain("(20)");
     expect(html).toContain('aria-pressed="true"');

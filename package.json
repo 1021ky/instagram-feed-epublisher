@@ -9,7 +9,7 @@
     "build": "pnpm next build",
     "build:clean": "pnpm clean && pnpm build",
     "start": "pnpm next start",
-    "lint:code": "oxlint .",
+    "lint:code": "oxlint . --deny-warnings",
     "lint": "pnpm next typegen && pnpm lint:code && pnpm lint:md && pnpm lint:openapi",
     "typecheck": "pnpm next typegen && pnpm tsc --noEmit",
     "lint:md": "markdownlint-cli2 \"**/*.md\" \"#**/node_modules/**\" \"#**/.next/**\" \"#**/.next-e2e/**\"",

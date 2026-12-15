@@ -18,13 +18,12 @@ export interface InlineLoadingStatusProps {
  */
 export function InlineLoadingStatus({ message, className = "pt-1" }: InlineLoadingStatusProps) {
   return (
-    <div
-      role="status"
+    <output
       aria-live="polite"
       className={`flex items-center gap-1.5 text-xs text-slate-500 ${className}`.trim()}
     >
       <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" aria-hidden="true" />
       <span>{message}</span>
-    </div>
+    </output>
   );
 }

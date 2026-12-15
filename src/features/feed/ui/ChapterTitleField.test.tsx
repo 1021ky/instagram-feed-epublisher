@@ -77,7 +77,7 @@ describe("各ページのタイトル一括設定フィールド (ChapterTitleFi
       expect(alertMatch?.[1] ?? null).toBe(expectError);
       expect(html).toContain(hasError ? 'aria-invalid="true"' : 'aria-invalid="false"');
 
-      expect(html.includes('role="status"')).toBe(expectWarning);
+      expect(html.includes("<output")).toBe(expectWarning);
       expect(html.includes("変数が含まれていないため、全ページ同じタイトルになります")).toBe(
         expectWarning,
       );

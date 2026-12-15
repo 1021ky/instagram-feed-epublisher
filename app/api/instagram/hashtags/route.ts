@@ -6,7 +6,6 @@ import { resolveInstagramAccessToken } from "@/lib/auth/index.server";
 import { toApiErrorResponse } from "@/lib/http/index.server";
 import {
   fetchHashtagSuggestionsForUser,
-  HASHTAG_SCAN_MAX_POSTS,
   parseInstagramHashtagsQuery,
 } from "@/lib/instagram/index.server";
 import { getLogger } from "@/lib/logger";

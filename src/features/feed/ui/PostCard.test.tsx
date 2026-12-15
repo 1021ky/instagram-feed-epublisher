@@ -23,7 +23,7 @@ describe("投稿カード (PostCard)", () => {
       label: "収録対象（selected: true）",
       selected: true,
       index: 1,
-      expectedChecked: 'aria-checked="true"',
+      expectedChecked: true,
       expectedStatus: "収録対象",
       expectedClass: "bg-white",
     },
@@ -31,7 +31,7 @@ describe("投稿カード (PostCard)", () => {
       label: "除外対象（selected: false）",
       selected: false,
       index: 2,
-      expectedChecked: 'aria-checked="false"',
+      expectedChecked: false,
       expectedStatus: "除外",
       expectedClass: "opacity-60",
     },
@@ -42,7 +42,7 @@ describe("投稿カード (PostCard)", () => {
         <PostCard post={{ ...sampleViewModel, selected }} onToggleSelect={vi.fn()} index={index} />,
       );
 
-      expect(html).toContain(expectedChecked);
+      expect(html.includes('checked=""')).toBe(expectedChecked);
       expect(html).toContain(expectedStatus);
       expect(html).toContain(expectedClass);
       expect(html).toContain(`#${index}`);

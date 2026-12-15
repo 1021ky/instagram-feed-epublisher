@@ -56,7 +56,8 @@ export function HashtagQuickSelect({
   return (
     <div className="pt-1.5 space-y-1.5">
       <span className="text-[11px] font-medium text-slate-500 block">よく使うタグから選択:</span>
-      <div role="group" aria-label="よく使うハッシュタグ" className="flex flex-wrap gap-1.5">
+      <fieldset className="flex flex-wrap gap-1.5 border-0 p-0 m-0 min-w-0">
+        <legend className="sr-only">よく使うハッシュタグ</legend>
         {suggestions.slice(0, maxChips).map((item) => {
           const isSelected =
             Boolean(normalizedCurrent) &&
@@ -79,7 +80,7 @@ export function HashtagQuickSelect({
             />
           );
         })}
-      </div>
+      </fieldset>
     </div>
   );
 }

@@ -34,11 +34,11 @@ test.describe("Step 2: 並び順変更とカルーセル画像選択", () => {
 
     await expect(postListPage.carouselCountLabel.first()).toContainText("3/3枚");
     const secondPhoto = postListPage.getCarouselChildCheckbox(2);
-    await expect(secondPhoto).toHaveAttribute("aria-checked", "true");
+    await expect(secondPhoto).toBeChecked();
 
     await postListPage.toggleCarouselChild(2);
 
-    await expect(secondPhoto).toHaveAttribute("aria-checked", "false");
+    await expect(secondPhoto).not.toBeChecked();
     await expect(postListPage.carouselCountLabel.first()).toContainText("2/3枚");
   });
 

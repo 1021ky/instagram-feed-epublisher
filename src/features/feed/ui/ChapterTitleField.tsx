@@ -216,14 +216,14 @@ export function ChapterTitleField({
       )}
 
       {showStaticWarning && (
-        <p
+        <output
           id={warningId}
-          role="status"
+          aria-live="polite"
           className="inline-flex items-center gap-1.5 w-full px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-xs font-medium text-amber-900 m-0"
         >
           <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" aria-hidden="true" />
           <span>変数が含まれていないため、全ページ同じタイトルになります</span>
-        </p>
+        </output>
       )}
     </div>
   );

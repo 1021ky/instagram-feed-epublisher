@@ -20,7 +20,9 @@ describe("カルーセル写真選択リスト (CarouselPhotoStrip)", () => {
     expect(html).not.toContain("1枚1ページ");
     expect(html).toContain("overflow-x-auto");
     expect(html).toContain("shrink-0");
-    expect(html).toContain('aria-label="カルーセル画像の収録選択"');
+    expect(html).toContain("<fieldset");
+    expect(html).toContain("カルーセル画像の収録選択");
+    expect(html).toContain('checked=""');
     expect(html).toContain('aria-label="画像 1 をEPUBから除外"');
     expect(html).toContain('aria-label="画像 2 をEPUBに収録"');
     expect(html).toContain('aria-label="画像 3 をEPUBから除外"');

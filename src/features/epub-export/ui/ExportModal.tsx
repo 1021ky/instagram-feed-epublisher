@@ -68,19 +68,12 @@ export function ExportModal({ progress, isOpen, onClose, onDownload }: ExportMod
             aria-hidden="true"
           />
           <div className="flex-1">
-            <div
-              className="h-2 rounded-full bg-slate-200 overflow-hidden mb-1.5"
-              role="progressbar"
+            <progress
+              className="block w-full h-2 rounded-full overflow-hidden mb-1.5 accent-[#C13584]"
               aria-label="EPUB生成進捗"
-              aria-valuenow={progress.progress}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div
-                className="h-full bg-gradient-to-r from-[#405DE6] via-[#C13584] to-[#E1306C] rounded-full transition-all duration-300"
-                style={{ width: `${progress.progress}%` }}
-              />
-            </div>
+              value={progress.progress}
+              max={100}
+            />
             <small className="text-[11px] font-semibold text-slate-500 block">
               {progress.progress}%
             </small>

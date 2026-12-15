@@ -47,7 +47,8 @@ describe("期間指定フィールド (DateRangeFilterField)", () => {
         />,
       );
 
-      expect(html).toContain('role="group"');
+      expect(html).toContain("<fieldset");
+      expect(html).toContain('<legend class="sr-only">期間プリセット</legend>');
       expect(html).toContain('aria-label="期間プリセット"');
       expect(html).toContain("直近100日");
       expect(html).toContain("直近30日");

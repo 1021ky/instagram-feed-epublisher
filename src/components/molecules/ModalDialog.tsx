@@ -1,5 +1,5 @@
 /**
- * @file WAI-ARIA ダイアログ属性と Escape キー・背景クリック・closeDisabled による閉じ制御を統一した汎用モーダルシェルを描画する。
+ * @file ネイティブモーダルダイアログと背景クリック・closeDisabled による閉じ制御を統一した汎用モーダルシェルを描画する。
  */
 "use client";
 
@@ -45,20 +45,20 @@ export function ModalDialog({
   cardClassName = "",
   children,
 }: ModalDialogProps) {
+  const dialogRef = React.useRef<HTMLDialogElement>(null);
+
   React.useEffect(() => {
-    if (!isOpen) {
+    const dialog = dialogRef.current;
+    if (!dialog) {
       return;
     }
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !closeDisabled) {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, closeDisabled, onClose]);
+    if (isOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
@@ -70,32 +70,44 @@ export function ModalDialog({
     }
   };
 
+  const handleCancel = (event: React.SyntheticEvent<HTMLDialogElement>) => {
+    event.preventDefault();
+    if (!closeDisabled) {
+      onClose();
+    }
+  };
+
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
-      role="presentation"
-      onClick={handleBackdropClick}
+    <dialog
+      ref={dialogRef}
+      className="fixed inset-0 z-50 m-0 h-full w-full max-h-full max-w-full border-0 bg-transparent p-4 overflow-y-auto backdrop:bg-slate-900/40 backdrop:backdrop-blur-xs"
+      aria-modal="true"
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      onCancel={handleCancel}
     >
       <div
-        className={`bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl p-6 sm:p-7 w-full max-w-lg mx-auto relative my-8 ${cardClassName}`.trim()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={labelledBy}
-        aria-describedby={describedBy}
+        role="presentation"
+        className="min-h-full flex items-center justify-center"
+        onClick={handleBackdropClick}
       >
-        {showCloseButton && (
-          <IconButton
-            aria-label={closeButtonLabel}
-            icon={<X className="w-5 h-5" aria-hidden="true" />}
-            shape="circle"
-            variant="neutral"
-            disabled={closeDisabled}
-            onClick={onClose}
-            className="absolute top-3 right-3"
-          />
-        )}
-        {children}
+        <div
+          className={`bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl p-6 sm:p-7 w-full max-w-lg mx-auto relative my-8 ${cardClassName}`.trim()}
+        >
+          {showCloseButton && (
+            <IconButton
+              aria-label={closeButtonLabel}
+              icon={<X className="w-5 h-5" aria-hidden="true" />}
+              shape="circle"
+              variant="neutral"
+              disabled={closeDisabled}
+              onClick={onClose}
+              className="absolute top-3 right-3"
+            />
+          )}
+          {children}
+        </div>
       </div>
-    </div>
+    </dialog>
   );
 }

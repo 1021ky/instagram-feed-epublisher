@@ -17,7 +17,7 @@ function StatefulCoverThemeSelector({ initialTheme = "navy" }: { initialTheme?: 
 describe("表紙テーマセレクターの操作 (CoverThemeSelector)", () => {
   it("クリックで別の表紙テーマへ選択を切り替えられること", async () => {
     const screen = await render(<StatefulCoverThemeSelector initialTheme="navy" />);
-    const group = screen.getByRole("radiogroup", { name: "表紙テーマ" });
+    const group = screen.getByRole("group", { name: "表紙テーマ" });
 
     await group.getByRole("radio", { name: /アイボリー/ }).click();
 
@@ -28,7 +28,7 @@ describe("表紙テーマセレクターの操作 (CoverThemeSelector)", () => {
 
   it("左右矢印キーで先頭と末尾を含めて循環選択しフォーカスも追従すること", async () => {
     const screen = await render(<StatefulCoverThemeSelector initialTheme="navy" />);
-    const group = screen.getByRole("radiogroup", { name: "表紙テーマ" });
+    const group = screen.getByRole("group", { name: "表紙テーマ" });
 
     await group.getByRole("radio", { checked: true }).click();
     await userEvent.keyboard("{ArrowRight}");
