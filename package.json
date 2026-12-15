@@ -43,7 +43,7 @@
     "@logtape/logtape": "2.4.3",
     "better-auth": "1.7.7",
     "fontkit": "3.0.0",
-    "linebreak": "1.1.0",
+    "linebreak": "2.2.0",
     "linkedom": "0.18.15",
     "lucide-react": "1.47.0",
     "next": "15.5.29",

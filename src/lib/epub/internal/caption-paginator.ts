@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { create as createFontkitFont } from "fontkit";
 import type { FontkitFont, FontkitFontCollection } from "fontkit";
-import LineBreaker from "linebreak";
+import { LineBreaker } from "linebreak";
 import { resolveFontPath } from "./cover-renderer";
 import { PAGE_VIEWPORT } from "./page-layout";
 
