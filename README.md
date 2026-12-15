@@ -217,6 +217,9 @@ docker compose up
 
 `git push` の直前に `pnpm verify`（ビルドキャッシュ削除 `clean`・全 Lint・フォーマット・型チェック・Mermaid 検証・本番ビルド・Small/Medium/Large 全テスト・Docker ビルド）が自動実行されます。検証に失敗した場合はプッシュがブロックされます。
 
+> [!NOTE]
+> AI エージェント実行シェル（サンドボックス制限やローカルプロキシ＋動的 CA 注入環境）から `pnpm verify` / `git push` を実行すると、macOS 版 `docker-buildx` との証明書検証干渉等により `pnpm docker:build` が `x509` エラーで失敗する場合があります（[Issue #220](https://github.com/1021ky/instagram-feed-epublisher/issues/220)）。その場合は `--no-verify` 等でスキップせず、ホストの通常ターミナルから `pnpm verify` / `git push` を実行してください。
+
 ### 主な開発コマンド
 
 すべてのコマンドは **プロジェクトルート** から直接実行できます：

@@ -10,6 +10,7 @@
    - 内訳: `pnpm clean`（`.next` / `.next-e2e` キャッシュ削除） → `pnpm verify:no_clean`（`pnpm lint`［`lint:code` + `lint:md` + `lint:openapi`］ → `pnpm check`［`format:check` + `typecheck` + `check:mermaid`］ → `pnpm build` → `pnpm test`［`test:small` + `test:medium` + `test:large` Playwright E2E］ → `pnpm docker:build`［本番 `Dockerfile` ビルド検証］）
    - Playwright E2E は `NEXT_DIST_DIR=".next-e2e"` で起動します。`pnpm dev`（`.next`）を起動したままキャッシュ削除なしで途中確認したい場合は `pnpm verify:no_clean` を使用できます（完了報告前および `.husky/pre-push` では常にフル `pnpm verify` を実行）。
    - `.husky/pre-push` により、`git push` 前にも `pnpm verify` が自動強制されます。
+   - **AI エージェント実行環境における `pnpm docker:build` / `git push` の制約（Issue #220）**: 標準サンドボックス（`~/.docker` や Colima ソケットへアクセス不可）では `pnpm docker:build` が実行できないため権限昇格またはホスト通常ターミナルでの実行が必要です。また、エージェントシェルへローカルプロキシ＋動的 CA（`SSL_CERT_FILE`）が注入される環境では macOS 版 `docker-buildx` の証明書検証干渉により `auth.docker.io` の `x509` エラーで失敗する場合があります（上流修正待ち）。その場合は `--no-verify` 等で検証を回避せず、ホストの通常ターミナルから `pnpm verify`（または `pnpm docker:build` / `git push`）を実行して通過を確認してください。
 2. UI やユーザーフローを変更した場合は、同 SOP の判断基準に従い Playwright E2E テストの追加・更新要否を判定し、必要な場合は E2E テストを更新した上で再度 `pnpm verify` を通過させること。
 
 ## 2. 領域別ルール・Agent-SOP リファレンス
