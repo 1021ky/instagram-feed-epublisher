@@ -16,7 +16,7 @@ declare module "linebreak" {
   /**
    * Unicode Line Breaking Algorithm (UAX #14) に基づき改行候補を順次返すイテレータ。
    */
-  export default class LineBreaker {
+  export class LineBreaker {
     constructor(text: string);
     /** 次の改行候補を返す（末尾到達時は `null`） */
     nextBreak(): LineBreak | null;
