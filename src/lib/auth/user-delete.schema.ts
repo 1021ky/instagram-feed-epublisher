@@ -10,7 +10,7 @@ export const UserDeleteResponseSchema = z
   .object({
     ok: z.literal(true).meta({
       description: "セッションおよび認証 Cookie の破棄完了フラグ",
-      example: true,
+      examples: [true],
     }),
   })
   .meta({

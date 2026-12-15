@@ -302,7 +302,7 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
           fbtrace_id: "trace-auth-200",
         },
       }),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     await expect(
@@ -339,12 +339,12 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
             fbtrace_id: "trace-transient-200",
           },
         }),
-      } as Response)
+      })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
         json: async () => ({ id: "ok" }),
-      } as Response);
+      });
     globalThis.fetch = fetchMock;
 
     await expect(
@@ -377,7 +377,7 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
         ok: true,
         status: 200,
         json: async () => ({ id: "ok" }),
-      } as Response);
+      });
     globalThis.fetch = fetchMock;
 
     const result = await requestMetaGraphApi<{ id: string }>({

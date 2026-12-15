@@ -25,6 +25,21 @@ function closeServer(server) {
   });
 }
 
+/**
+ * シグナル受信時に HTTPS 開発サーバーと Next.js アプリを安全に終了するハンドラを登録する。
+ * @param {{
+ *   app: { close?: () => Promise<void> | void };
+ *   server: { close?: (cb: (error?: Error) => void) => void; closeAllConnections?: () => void };
+ *   signals?: string[];
+ *   timeoutMs?: number;
+ *   processRef?: NodeJS.Process;
+ *   setTimeoutRef?: typeof setTimeout;
+ *   clearTimeoutRef?: typeof clearTimeout;
+ *   consoleRef?: Pick<Console, "log" | "error">;
+ *   closeServerRef?: (server: unknown) => Promise<void>;
+ *   exitRef?: (code: number) => void;
+ * }} options - シャットダウン制御およびテスト差し替え用オプション
+ */
 export function registerGracefulShutdown({
   app,
   server,
@@ -35,7 +50,7 @@ export function registerGracefulShutdown({
   clearTimeoutRef = clearTimeout,
   consoleRef = console,
   closeServerRef = closeServer,
-  exitRef = undefined,
+  exitRef,
 }) {
   let isShuttingDown = false;
   const resolvedExitRef = exitRef ?? processRef.exit.bind(processRef);

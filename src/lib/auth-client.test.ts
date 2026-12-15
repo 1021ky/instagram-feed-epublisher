@@ -41,7 +41,8 @@ describe("Instagram クライアントログインヘルパー (signInWithInstag
     const parsed = new URL(calledUrl);
     expect(`${parsed.pathname}${parsed.search}`).toBe("/api/auth/sign-in/social");
     expect(calledInit.method).toBe("POST");
-    expect(JSON.parse(String(calledInit.body))).toEqual({
+    expect(typeof calledInit.body).toBe("string");
+    expect(JSON.parse(typeof calledInit.body === "string" ? calledInit.body : "")).toEqual({
       provider: "instagram",
       callbackURL: "/?scroll=filters",
     });

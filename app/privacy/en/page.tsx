@@ -11,6 +11,10 @@ export const metadata: Metadata = {
   description: "Privacy Policy for FeedsToBook.",
 };
 
+/**
+ * `/privacy/en` のページコンポーネント。Meta アプリ審査向けに日本語版 `/privacy` と同内容を英語で提供する静的ページで、
+ * 共通レイアウトの日本語既定文言は英語に上書きする。
+ */
 export default function EnglishPrivacyPage() {
   return (
     <LegalPage

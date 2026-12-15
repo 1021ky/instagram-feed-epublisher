@@ -207,9 +207,9 @@ function measureGraphemeUnits(grapheme: string, font: FontkitFont): number {
 /**
  * 指定フォント・サイズで文字列を描画した際の視覚幅（px）を実フォントメトリクスから算出します。
  *
- * @param text 計測対象文字列
- * @param role 計測対象スタイル（既定: `"body"`）
- * @param customFont テスト・差し替え用フォント（省略時は既定のキャッシュフォント）
+ * @param text - 計測対象文字列
+ * @param role - 計測対象スタイル（既定: `"body"`）
+ * @param customFont - テスト・差し替え用フォント（省略時は既定のキャッシュフォント）
  * @returns 算出された視覚幅（px）
  */
 export function measureTextWidthPx(
@@ -381,7 +381,7 @@ function packVisualLinesIntoPages(
 /**
  * 投稿タイトルとキャプション本文を、固定レイアウトの各ページに安全に収まる単位へ自動分割します。
  *
- * @param input 章タイトルとキャプション本文
+ * @param input - 章タイトルとキャプション本文
  * @returns 1 ページ以上のキャプションページ分割結果配列
  */
 export function paginateCaption(input: PaginateCaptionInput): CaptionPageSlice[] {

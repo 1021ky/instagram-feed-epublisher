@@ -70,14 +70,14 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
             next: "https://graph.instagram.com/me/media?after=cursor-2",
           },
         }),
-      } as Response)
+      })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
         json: async () => ({
           data: page2,
         }),
-      } as Response);
+      });
     globalThis.fetch = fetchMock;
 
     const response = await GET(
@@ -159,7 +159,7 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
             next: "https://graph.instagram.com/me/media?after=cursor-p2",
           },
         }),
-      } as Response)
+      })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
@@ -170,7 +170,7 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
             next: "https://graph.instagram.com/me/media?after=cursor-p3",
           },
         }),
-      } as Response);
+      });
     globalThis.fetch = fetchMock;
 
     const response = await GET(new Request("http://localhost/api/instagram/media?maxCount=200"));
@@ -204,7 +204,7 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
             next: "https://graph.instagram.com/me/media?after=cursor-p2",
           },
         }),
-      } as Response)
+      })
       .mockResolvedValueOnce({
         ok: false,
         status: 400,
@@ -218,14 +218,14 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
               fbtrace_id: "trace-rate-limit",
             },
           }),
-      } as Response)
+      })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
         json: async () => ({
           data: page2,
         }),
-      } as Response);
+      });
     globalThis.fetch = fetchMock;
 
     const response = await GET(
@@ -253,7 +253,7 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
             fbtrace_id: "trace-auth-error",
           },
         }),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     const response = await GET(
@@ -275,7 +275,7 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
       ok: true,
       status: 200,
       json: async () => ({ data: posts }),
-    } as Response);
+    });
 
     const response = await GET(
       new Request(
@@ -334,7 +334,9 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each([
+  it.each<
+    Readonly<{ label: string; error: unknown; expectedStatus: number; expectedError: string }>
+  >([
     {
       label: "未ログイン (ApiUnauthorizedError)",
       error: new ApiUnauthorizedError("未ログインです"),

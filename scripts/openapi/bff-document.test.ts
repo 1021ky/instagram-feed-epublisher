@@ -163,9 +163,7 @@ describe("BFF OpenAPI 3.1.0 ドキュメント生成 (buildBffOpenApiDocument)",
     ({ pathKey, method, successMediaType, errorStatuses }) => {
       const doc = buildBffOpenApiDocument();
       const operation = doc.paths?.[pathKey]?.[method];
-      const responses = operation?.responses as
-        | Record<string, { content?: Record<string, unknown> }>
-        | undefined;
+      const responses = operation?.responses;
 
       expect(responses?.["200"]?.content?.[successMediaType]).toBeDefined();
       for (const status of errorStatuses) {

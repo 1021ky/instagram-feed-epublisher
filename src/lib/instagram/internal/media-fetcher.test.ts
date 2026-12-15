@@ -64,7 +64,7 @@ describe("Instagram CDN メディア取得 (fetchMediaBinary / fetchMediaBinarie
           expectedBytes.byteOffset,
           expectedBytes.byteOffset + expectedBytes.byteLength,
         ),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     const result = await fetchMediaBinary(item);
@@ -85,7 +85,7 @@ describe("Instagram CDN メディア取得 (fetchMediaBinary / fetchMediaBinarie
   });
 
   it("画像の取得に失敗した場合にエラーを送出する", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 } as Response);
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
 
     await expect(
       fetchMediaBinary({

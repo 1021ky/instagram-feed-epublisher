@@ -2,6 +2,9 @@
  * @file 画面上部やフォーム内でエラーメッセージを role="alert" のインラインバナーとして表示する。
  */
 
+/**
+ * {@link AlertBanner} の Props。閉じる操作や再試行アクションは持たず、表示・非表示は親が `message` の有無で制御する前提。
+ */
 export interface AlertBannerProps {
   /** 表示するエラーメッセージ */
   message: string;
@@ -9,6 +12,9 @@ export interface AlertBannerProps {
   className?: string;
 }
 
+/**
+ * エラーメッセージを `role="alert"` で即時読み上げさせるインラインバナー。info / success / warning 系の通知には `StatusBanner` を使う。
+ */
 export function AlertBanner({ message, className = "" }: AlertBannerProps) {
   return (
     <div

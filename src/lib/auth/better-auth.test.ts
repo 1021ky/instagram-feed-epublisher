@@ -161,7 +161,14 @@ describe("Instagram OAuth トークン交換・プロファイル取得 (exchang
       }),
     );
     const shortTokenRequest = fetchMock.mock.calls[0] as [string, RequestInit];
-    const shortTokenBody = new URLSearchParams(String(shortTokenRequest[1].body));
+    const shortTokenRawBody = shortTokenRequest[1].body;
+    const shortTokenBody = new URLSearchParams(
+      typeof shortTokenRawBody === "string"
+        ? shortTokenRawBody
+        : shortTokenRawBody instanceof URLSearchParams
+          ? shortTokenRawBody
+          : "",
+    );
     expect(shortTokenBody.get("code_verifier")).toBe("pkce_verifier_123");
     // 短期トークンPOSTおよび長期トークン・ユーザー情報GETが行われること
     expect(fetchMock).toHaveBeenCalledTimes(3);
@@ -200,7 +207,7 @@ describe("Instagram OAuth トークン交換・プロファイル取得 (exchang
         id: "1784140002",
         username: "fallback_user",
       }),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     const userInfo = await getInstagramUserInfo({

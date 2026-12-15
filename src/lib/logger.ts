@@ -246,7 +246,12 @@ function formatCloudLoggingJson(info: winston.Logform.TransformableInfo): string
     timestamp:
       typeof timestamp === "string" && timestamp.length > 0 ? timestamp : new Date().toISOString(),
     ...(typeof category === "string" && category.length > 0 ? { category } : {}),
-    message: typeof message === "string" ? message : String(message ?? ""),
+    message:
+      typeof message === "string"
+        ? message
+        : message == null
+          ? ""
+          : formatPlainInterpolatedValue(message),
   };
   appendSafeMetadata(payload, rest, RESERVED_CLOUD_FIELDS);
   return JSON.stringify(payload);
@@ -265,7 +270,9 @@ function formatPlainInterpolatedValue(value: unknown): string {
 function formatLogTapeMessage(record: LogRecord): string {
   let message = "";
   for (let i = 0; i < record.message.length; i += 2) {
-    message += String(record.message[i] ?? "");
+    const chunk = record.message[i];
+    message +=
+      typeof chunk === "string" ? chunk : chunk == null ? "" : formatPlainInterpolatedValue(chunk);
     if (i + 1 < record.message.length) {
       message += formatPlainInterpolatedValue(record.message[i + 1]);
     }
@@ -324,18 +331,33 @@ function createLogTapeWinstonSink(
 function createWinstonTransports(
   env: ReturnType<typeof getLoggerEnv>,
   options: ServerLoggerOptions,
-): winston.transport[] {
+): Array<
+  | winston.transports.StreamTransportInstance
+  | winston.transports.ConsoleTransportInstance
+  | winston.transports.FileTransportInstance
+> {
   if (env.isSilent) {
     return [];
   }
 
-  const transports: winston.transport[] = [];
+  const transports: Array<
+    | winston.transports.StreamTransportInstance
+    | winston.transports.ConsoleTransportInstance
+    | winston.transports.FileTransportInstance
+  > = [];
   const consoleFormat = env.isProduction
     ? winston.format.printf((info) => formatCloudLoggingJson(info))
     : winston.format.combine(
         winston.format.colorize(),
         winston.format.printf(({ timestamp, level, message }) => {
-          return `${timestamp} ${level}: ${message}`;
+          const tsText = typeof timestamp === "string" ? timestamp : "";
+          const msgText =
+            typeof message === "string"
+              ? message
+              : message == null
+                ? ""
+                : formatPlainInterpolatedValue(message);
+          return `${tsText} ${level}: ${msgText}`;
         }),
       );
 
@@ -407,6 +429,7 @@ export function configureServerLogger(
   const winstonLogger = winston.createLogger({
     level: WINSTON_LEVEL_MAP[env.logLevel],
     silent: env.isSilent,
+    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- winston の型定義で transports.* が class ではなく interface extends TransportStream として宣言されているため
     transports,
   });
   activeWinstonLogger = winstonLogger;

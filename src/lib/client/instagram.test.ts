@@ -53,7 +53,7 @@ describe("Instagram クライアント API ヘルパー", () => {
         ],
         scannedPosts: 50,
       }),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     const suggestions = await fetchHashtagSuggestions(15);
@@ -73,7 +73,7 @@ describe("Instagram クライアント API ヘルパー", () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ hashtags: [], scannedPosts: 0 }),
-    } as Response);
+    });
     globalThis.fetch = fetchMock;
 
     const suggestions = await fetchHashtagSuggestions();
@@ -88,7 +88,7 @@ describe("Instagram クライアント API ヘルパー", () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ scannedPosts: 0 }),
-    } as Response);
+    });
 
     await expect(fetchHashtagSuggestions()).rejects.toThrow(
       "ハッシュタグ候補の取得に失敗しました: レスポンス形式が不正です",
@@ -99,7 +99,7 @@ describe("Instagram クライアント API ヘルパー", () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ data: [] }),
-    } as Response);
+    });
 
     await expect(fetchInstagramFeed({ maxCount: 10 })).rejects.toThrow(
       "フィード取得に失敗しました: レスポンス形式が不正です",
@@ -132,7 +132,7 @@ describe("Instagram クライアント API ヘルパー", () => {
         ok: false,
         status,
         text: async () => text,
-      } as Response);
+      });
 
       await expect(fetchHashtagSuggestions()).rejects.toThrow(expected);
     },

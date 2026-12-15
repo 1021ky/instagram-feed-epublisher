@@ -4,7 +4,7 @@
 
 This Standard Operating Procedure (SOP) defines the mandatory workflow for designing and implementing Playwright End-to-End (E2E) tests in `e2e/` in strict accordance with [Playwright Official Best Practices](https://playwright.dev/docs/best-practices) and [Page Object Models (POM)](https://playwright.dev/docs/pom).
 
-Every E2E test in this repository is guarded by both this SOP and static code analysis (`oxlint` with `scripts/oxlint-plugin-playwright.mjs`). Following these steps ensures maintainable, deterministic, and non-flaky E2E tests.
+Every E2E test in this repository is guarded by both this SOP and static code analysis (`pnpm lint`; source of truth: `.oxlintrc.json`, combining Oxlint built-in rules, `eslint-plugin-playwright`, and Japanese test-title rules). Following these steps ensures maintainable, deterministic, and non-flaky E2E tests.
 
 ## Parameters
 
@@ -37,8 +37,8 @@ Encapsulate all element locators and user interaction methods inside a dedicated
   2. `page.getByLabel(...)`
   3. `page.getByPlaceholder(...)`
   4. `page.getByText(...)`
-- You MUST NOT use fragile CSS class selectors (`.btn`, `.bg-slate-900`), raw ID selectors (`#input`), or XPath (`//div`) in `.locator(...)`. The only permitted exception is semantic HTML elements that lack ARIA role mapping in browsers (such as `datalist#<id>` and `datalist#<id> option`).
-- You MUST NOT call `expect(...)` inside any Page Object class under `e2e/pages/` (enforced by `playwright-best-practices/no-assertions-in-pom`). Page Objects MUST expose locators or action methods and leave assertions to `.spec.ts`.
+- You MUST NOT use raw selectors (`.locator(...)`) with CSS classes, raw IDs, or XPath. Only explicit exceptions listed in `.oxlintrc.json` (`playwright/no-raw-locators` `allowed`, such as `datalist#hashtag-suggestions` and Next.js error overlay attributes) are permitted.
+- You MUST NOT call `expect(...)` inside any Page Object class under `e2e/pages/` (enforced by `pnpm lint`). Page Objects MUST expose locators or action methods and leave assertions to `.spec.ts`.
 - You MUST NOT use legacy ElementHandle APIs (`page.$`, `page.$$`, `page.$eval`, `locator.elementHandle`) or `{ force: true }` action options.
 - You MUST NOT use hardcoded sleeps (`page.waitForTimeout()`).
 
@@ -57,11 +57,11 @@ Author the test scenarios in `e2e/<feature>.spec.ts` using the injected Page Obj
 
 **Constraints:**
 
-- You MUST import `{ test, expect }` from `./fixtures/test` (enforced by `playwright-best-practices/require-custom-fixture-import`). You MUST NOT import runtime `test` or `expect` directly from `@playwright/test` in `.spec.ts` files.
-- You MUST NOT call `page.locator()`, `page.getByRole()`, `page.getByText()`, `page.getByLabel()`, `page.getByPlaceholder()`, `page.getByTestId()`, or `page.goto()` directly inside `.spec.ts` files (enforced by `playwright-best-practices/no-direct-locators-in-spec`). Always use Page Object properties and methods.
+- You MUST import `{ test, expect }` from `./fixtures/test` (enforced by `eslint/no-restricted-imports` in `.oxlintrc.json`). You MUST NOT import runtime `test` or `expect` directly from `@playwright/test` in `.spec.ts` files (`import type` is allowed).
+- You MUST NOT call `page.locator()`, `page.getByRole()`, `page.getByText()`, `page.getByLabel()`, `page.getByPlaceholder()`, `page.getByTestId()`, or `page.goto()` directly inside `.spec.ts` files (enforced by `eslint/no-restricted-properties` in `.oxlintrc.json`). Always use Page Object properties and methods.
 - You MUST use Playwright's auto-retrying Web-First Assertions (`await expect(locator).toBeVisible()`, `await expect(locator).toHaveValue()`, `await expect(locator).toHaveCount()`, `await expect(page).toHaveURL()`, etc.).
-- You MUST NOT manually `await` state extractors inside `expect(...)` (e.g., `expect(await locator.isVisible()).toBe(true)` or `expect(await locator.inputValue()).toBe(...)` is strictly forbidden by `playwright-best-practices/prefer-web-first-assertions`).
-- You MUST `await` (or `return`) every asynchronous Playwright `expect(...)` call (enforced by `playwright-best-practices/missing-playwright-await`).
+- You MUST NOT manually `await` state extractors inside `expect(...)` (e.g., `expect(await locator.isVisible()).toBe(true)` or `expect(await locator.inputValue()).toBe(...)` is strictly forbidden by `playwright/prefer-web-first-assertions`).
+- You MUST `await` (or `return`) every asynchronous Playwright `expect(...)` call (enforced by `playwright/missing-playwright-await`).
 - You MUST write both `test.describe(...)` and `test(...)` titles in **Japanese** describing user-visible behavior. English-only test titles and temporary test case ID prefixes (`TC-*`, `E2E-*`, etc.) are strictly forbidden.
 - You MUST NOT commit `test.only`, `test.skip`, or `page.pause()`.
 - You MUST isolate external network dependencies (such as authentication session or Instagram API calls) per test using `page.route(...)` or dedicated fixtures so tests never depend on shared mutable state or live third-party rate limits.
@@ -126,11 +126,11 @@ test("Bad E2E test", async ({ page }) => {
 
 ## Troubleshooting
 
-- **Error `playwright-best-practices(no-direct-locators-in-spec)`**:
+- **Error `eslint(no-restricted-properties)` in `.spec.ts`**:
   Move the `page.getBy*()` / `page.locator()` / `page.goto()` call into the appropriate Page Object class in `e2e/pages/` and reference the Page Object property/method in `.spec.ts`.
-- **Error `playwright-best-practices(require-custom-fixture-import)`**:
-  Replace `import { expect, test } from "@playwright/test"` with `import { expect, test } from "./fixtures/test"` in your `.spec.ts` file.
-- **Error `playwright-best-practices(prefer-web-first-assertions)`**:
+- **Error `eslint(no-restricted-imports)` in `.spec.ts`**:
+  Replace `import { expect, test } from "@playwright/test"` with `import { expect, test } from "./fixtures/test"` in your `.spec.ts` file (use `import type` if only types are needed).
+- **Error `playwright(prefer-web-first-assertions)`**:
   Replace `expect(await locator.inputValue()).toBe("foo")` with `await expect(locator).toHaveValue("foo")`.
-- **Error `playwright-best-practices(no-assertions-in-pom)`**:
+- **Error `eslint(no-restricted-imports)` / `eslint(no-restricted-globals)` / `playwright(no-standalone-expect)` in `e2e/pages/`**:
   Remove `expect(...)` from `e2e/pages/*Page.ts` and move the assertion to the calling `.spec.ts` test block.

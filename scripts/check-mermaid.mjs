@@ -49,8 +49,12 @@ function isMainModule() {
 
 /**
  * 環境変数 PUPPETEER_EXECUTABLE_PATH または OS 標準パスからブラウザ実行ファイルを解決する。
- * @param options 環境変数・候補パス・存在確認関数の差し替えオプション
- * @returns 解決された実行ファイルパスと、無効な環境変数パス（該当する場合）
+ * @param {{
+ *   env?: Record<string, string | undefined>;
+ *   candidatePaths?: readonly string[];
+ *   existsSyncRef?: (path: string) => boolean;
+ * }} [options] - 環境変数・候補パス・存在確認関数の差し替えオプション
+ * @returns {{ executablePath: string | null; invalidEnvPath: string | null }} 解決された実行ファイルパスと、無効な環境変数パス（該当する場合）
  */
 export function resolveBrowserExecutablePath({
   env = process.env,
@@ -72,7 +76,7 @@ export function resolveBrowserExecutablePath({
 
 /**
  * mmdc のエラー出力が Chrome / Chromium 未検出や Puppeteer 起動失敗によるものか判定する。
- * @param outputText mmdc の標準出力・標準エラーの結合文字列
+ * @param outputText - mmdc の標準出力・標準エラーの結合文字列
  * @returns ブラウザ未検出・起動失敗に該当する場合は true
  */
 export function isPuppeteerBrowserLaunchError(outputText) {
@@ -84,8 +88,8 @@ export function isPuppeteerBrowserLaunchError(outputText) {
 
 /**
  * Chrome / Chromium 未検出・Puppeteer 起動失敗時の日本語エラー案内メッセージを生成する。
- * @param options 失敗状況の詳細（無効な環境変数パス、検出されたパス）
- * @returns 対処手順を含む日本語エラーメッセージ
+ * @param {{ invalidEnvPath?: string | null; executablePath?: string | null }} [options] - 失敗状況の詳細（無効な環境変数パス、検出されたパス）
+ * @returns {string} 対処手順を含む日本語エラーメッセージ
  */
 export function formatBrowserGuidanceMessage({
   invalidEnvPath = null,
@@ -122,8 +126,18 @@ export function formatBrowserGuidanceMessage({
 
 /**
  * 対象の Mermaid 図面ファイル群を mmdc で検証し、終了コードを返す。
- * @param options CLI 引数・環境変数・外部コマンド実行の差し替えオプション
- * @returns 終了コード（0: 成功、0 以外: 失敗）
+ * @param {{
+ *   argv?: string[];
+ *   cwd?: string;
+ *   env?: Record<string, string | undefined>;
+ *   candidatePaths?: readonly string[];
+ *   existsSyncRef?: (path: string) => boolean;
+ *   spawnSyncRef?: typeof spawnSync;
+ *   consoleRef?: Pick<Console, "log" | "error">;
+ *   stdoutRef?: { write: (chunk: string) => unknown };
+ *   stderrRef?: { write: (chunk: string) => unknown };
+ * }} [options] - CLI 引数・環境変数・外部コマンド実行の差し替えオプション
+ * @returns {number} 終了コード（0: 成功、0 以外: 失敗）
  */
 export function runCheckMermaid({
   argv = process.argv.slice(2),

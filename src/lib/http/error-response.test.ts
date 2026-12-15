@@ -4,7 +4,7 @@ import { resolveApiErrorStatus, toApiErrorResponse } from "./error-response";
 import { ApiUnauthorizedError, ApiValidationError } from "./errors";
 
 describe("共通 HTTP エラーマッピング (resolveApiErrorStatus / toApiErrorResponse)", () => {
-  it.each([
+  it.each<Readonly<{ label: string; error: unknown; expectedStatus: number }>>([
     {
       label: "ApiValidationError は 400",
       error: new ApiValidationError("入力値が不正です"),
