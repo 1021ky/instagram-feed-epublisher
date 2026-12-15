@@ -444,7 +444,9 @@
                   { "to": { "element": { "type": "types" } } }
                 ]
               },
-              // 例外: EPUB 組版内部は投稿画像の取得に Instagram internal の `media-fetcher.ts` のみ直接利用を許可する。
+              // 例外: EPUB 組版内部（`chapter-preparer.ts`）は Instagram CDN からの画像並列取得を必要とするが、
+              // CDN バイナリ取得を `instagram/index.server.ts` へ公開すると Route Handler 等へ不要な公開 API を広げてしまうため、
+              // `media-fetcher.ts` を `instagram/internal/` に閉じ込めたまま `epub/internal` からのみ限定許可する。
               {
                 "from": {
                   "element": {
@@ -571,7 +573,9 @@
       }
     },
     {
-      // 例外: ロガー実装自体（console sink）とテストコードでは `console.*` を許容する。
+      // 例外: 構造化ロガー自身（`src/lib/logger.ts` / `src/lib/client/logger.ts`）はコンソールシンクの出力先として `console` を参照する必要があり
+      // 自分自身のラッパーを呼び出せないため許容する。テストコードは `vi.spyOn(console, ...)` 等によるログ出力・抑止の検証やモックで
+      // `console` 参照が不可欠なため許容する。
       "files": [
         "src/lib/logger.ts",
         "src/lib/client/logger.ts",
