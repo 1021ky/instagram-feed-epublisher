@@ -917,46 +917,139 @@
       }
     },
     {
-      // E2E テストのフレーク防止と決定的実行（自動待機と Web-First アサーションの徹底）を担保する。
-      // 例外（`"off"`）: `require-mock-type-parameters` / `require-to-throw-message` は E2E でも不要な記述強制となるため無効化する。
+      // E2E テストのフレーク防止と決定的実行（自動待機・Web-First アサーション・カスタムフィクスチャ経由でのテスト集中／重複回避）を担保する。
       "files": ["e2e/**/*.ts"],
-      "jsPlugins": ["./scripts/oxlint-plugin-playwright.mjs"],
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "vitest", "jsdoc"],
+      "jsPlugins": ["eslint-plugin-playwright"],
+      "plugins": ["eslint", "typescript", "unicorn", "oxc", "jsdoc"],
       "rules": {
-        "vitest/no-focused-tests": "error",
-        "vitest/no-disabled-tests": "error",
-        "vitest/no-conditional-expect": "error",
-        "vitest/require-mock-type-parameters": "off",
-        "vitest/require-to-throw-message": "off",
-        "playwright-best-practices/no-wait-for-timeout": "error",
-        "playwright-best-practices/no-force-option": "error",
-        "playwright-best-practices/no-element-handle": "error",
-        "playwright-best-practices/no-page-pause": "error",
-        "playwright-best-practices/prefer-web-first-assertions": "error",
-        "playwright-best-practices/missing-playwright-await": "error"
+        "playwright/no-focused-test": "error",
+        "playwright/no-skipped-test": "error",
+        "playwright/no-conditional-expect": "error",
+        "playwright/no-wait-for-timeout": "error",
+        "playwright/no-force-option": "error",
+        "playwright/no-element-handle": "error",
+        "playwright/no-eval": "error",
+        "playwright/no-page-pause": "error",
+        "playwright/prefer-web-first-assertions": "error",
+        "playwright/missing-playwright-await": "error",
+        "playwright/expect-expect": "error",
+        "playwright/no-identical-title": "error",
+        "playwright/no-networkidle": "error",
+        "playwright/no-wait-for-selector": "error",
+        "playwright/no-wait-for-navigation": "error",
+        "playwright/no-unused-locators": "error",
+        "playwright/no-useless-await": "error",
+        "playwright/no-unnecessary-assertions": "error",
+        "playwright/no-unsafe-references": "error",
+        "playwright/no-standalone-expect": "error",
+        "playwright/valid-describe-callback": "error",
+        "playwright/valid-expect": "error",
+        "playwright/valid-expect-in-promise": "error",
+        "playwright/valid-title": "error"
       }
     },
     {
-      // spec ファイルの責務を「シナリオ記述と検証」に限定し、画面構造の変更耐性（POM へのロケータ集約）と日本語仕様可読性を保つ。
+      // spec ファイルの責務を「シナリオ記述と検証」に限定し、画面構造の変更耐性（POM へのロケータ集約とカスタムフィクスチャ経由の実行）および日本語仕様可読性を保つ。
+      // 例外（`allowTypeImports`）: `@playwright/test` からの型参照（`import type`）は実行時のフィクスチャ初期化に影響せず、型注釈のみに必要なため許容する。
       "files": ["e2e/**/*.spec.ts"],
-      "jsPlugins": [
-        "./scripts/oxlint-plugin-playwright.mjs",
-        "./scripts/oxlint-plugin-testing.mjs"
-      ],
+      "jsPlugins": ["eslint-plugin-playwright", "./scripts/oxlint-plugin-testing.mjs"],
       "rules": {
-        "playwright-best-practices/no-direct-locators-in-spec": "error",
-        "playwright-best-practices/require-custom-fixture-import": "error",
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@playwright/test",
+                "allowTypeImports": true,
+                "message": "In `.spec.ts` files, import `{ test, expect }` from `./fixtures/test` (custom POM fixtures) instead of `@playwright/test`."
+              }
+            ]
+          }
+        ],
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "property": "locator",
+            "message": "Direct `.locator()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByRole",
+            "message": "Direct `.getByRole()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByText",
+            "message": "Direct `.getByText()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByLabel",
+            "message": "Direct `.getByLabel()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByPlaceholder",
+            "message": "Direct `.getByPlaceholder()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByAltText",
+            "message": "Direct `.getByAltText()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByTitle",
+            "message": "Direct `.getByTitle()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByTestId",
+            "message": "Direct `.getByTestId()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "frameLocator",
+            "message": "Direct `.frameLocator()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "object": "page",
+            "property": "goto",
+            "message": "Direct `page.goto()` calls are forbidden in `.spec.ts` files. Encapsulate navigation in a Page Object under `e2e/pages/`."
+          }
+        ],
         "testing/require-japanese-test-title": "error",
         "testing/no-temp-test-id": "error"
       }
     },
     {
-      // Page Object の責務を「UI 操作とロケータ提供」に限定してテスト意図との混在を防ぎ、UI 実装詳細に依存しないロケータ設計を促す。
+      // Page Object の責務を「UI 操作とロケータ提供」に限定してアサーション混在を防ぎ、UI 実装詳細に依存しにくいユーザー視点ロケータを促す。
+      // 例外（`allowed`）: HTML `<datalist>` / `<option>` はブラウザ上で標準 ARIA ロールを持たず、Next.js 開発時エラーオーバーレイも専用データ属性でしか識別できないため、当該セレクタのみ許容する。
       "files": ["e2e/pages/**/*.ts"],
-      "jsPlugins": ["./scripts/oxlint-plugin-playwright.mjs"],
+      "jsPlugins": ["eslint-plugin-playwright"],
       "rules": {
-        "playwright-best-practices/no-assertions-in-pom": "error",
-        "playwright-best-practices/prefer-user-facing-locators": "error"
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": ".*",
+                "importNames": ["expect"],
+                "message": "Assertions (`expect`) are forbidden inside Page Object classes (`e2e/pages/`). Expose locators or state getters and place assertions in `.spec.ts` files."
+              }
+            ]
+          }
+        ],
+        "eslint/no-restricted-globals": [
+          "error",
+          {
+            "name": "expect",
+            "message": "Assertions (`expect`) are forbidden inside Page Object classes (`e2e/pages/`). Expose locators or state getters and place assertions in `.spec.ts` files."
+          }
+        ],
+        "playwright/no-standalone-expect": "error",
+        "playwright/no-raw-locators": [
+          "error",
+          {
+            "allowed": [
+              "datalist#hashtag-suggestions",
+              "datalist#hashtag-suggestions option",
+              "[data-nextjs-dialog-overlay], [data-nextjs-dialog], [role='alertdialog']"
+            ]
+          }
+        ]
       }
     }
   ]

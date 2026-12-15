@@ -270,8 +270,8 @@
 
 ### 12.2 採用アーキテクチャ
 
-1. **Oxlint カスタムプラグイン ＋ Agent-SOP による二重ガード**:
-   - `scripts/oxlint-plugin-playwright.mjs` により、`waitForTimeout` 禁止、`.spec.ts` での直接ロケータ・`goto` 禁止、Custom Fixture（`e2e/fixtures/test.ts`）インポート強制、POM 内での `expect` 禁止など 10 ルールを静的コード解析で強制。
+1. **Oxlint 静的解析 ＋ Agent-SOP による二重ガード**:
+   - `.oxlintrc.json`（Oxlint 組み込みルール・公式 `eslint-plugin-playwright`・日本語テスト表記規約）により、`waitForTimeout` / `test.only` / `test.skip` / 条件付き `expect` 禁止、`.spec.ts` での直接ロケータ・`page.goto` 禁止、Custom Fixture（`e2e/fixtures/test.ts`）インポート強制、POM 内での `expect` 禁止およびユーザー視点ロケータ優先を `pnpm lint` で強制。
    - AI エージェント向けに `strands-agents/agent-sop` 形式の作成 SOP（`playwright-e2e-authoring`）およびセルフレビュー SOP（`playwright-e2e-self-review`）を整備。
 2. **OpenAPI 3.1 契約検証付きローカルモックサーバー ＋ ハイブリッド E2E（Option A）**:
    - `docs/openapi/instagram-graph-api.openapi.yaml` は外部 Meta OAuth / Graph API（`/oauth/*`, `/access_token`, `/me`, `/me/media`）専用の契約仕様として管理し、内部 BFF API（`/api/instagram/media`, `/api/instagram/hashtags`, `/api/user/delete`, `/api/epub`, `/api/epub/demo`）は Zod v4 スキーマから `scripts/openapi/bff-document.ts` により OpenAPI 3.1.0 を単一ソース生成する。
