@@ -35,7 +35,7 @@ flowchart TD
     end
 
     subgraph GCP ["Google Cloud (asia-northeast1)"]
-        CR["Google Cloud Run (v2)\nサービス: feedstobook\n(Next.js 15 Standalone)"]
+        CR["Google Cloud Run (v2)\nサービス: feedstobook\n(Next.js 16 Standalone)"]
         AR["Artifact Registry\n(Docker リポジトリ)"]
         SM["Secret Manager\n(Instagram ID/Secret, Auth Key等)"]
         WIF["Workload Identity Federation\n(GitHub OIDC プール)"]
