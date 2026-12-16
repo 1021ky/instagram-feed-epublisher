@@ -5,7 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import subsetFont from "subset-font";
 import { getLogger } from "@/lib/logger";
-import { loadFonts, resolveFontPath } from "./cover-renderer";
+import { loadFonts } from "./cover-renderer";
 
 const logger = getLogger("epub.font-subsetter");
 
@@ -30,7 +30,7 @@ const BASELINE_SAFE_CHARACTERS = [
 export type SubsetFontFn = (
   buffer: Buffer,
   text: string,
-  options: { targetFormat: "truetype" },
+  options: { targetFormat: "truetype"; keepAllGlyphs?: boolean },
 ) => Promise<Buffer>;
 
 /**
@@ -75,7 +75,7 @@ export function buildSubsetCharacterSet(collectedText: string): string {
  *
  * Why not:
  * - WOFF2 は一部の電子書籍変換エンジンで無視・破棄されるため、互換性の高い `truetype`（TTF）出力とする（詳細は ADR-0005 参照）。
- * - サブセット化失敗時に書籍生成全体を落とす案は採らず、元 TTF へフォールバックして可用性を維持する。
+ * - EPUB リーダーの互換性を保つため TTF を出力し、失敗時も WOFF2 原本から全グリフ TTF を生成する。
  *
  * @param collectedText - EPUB 内で描画されるタイトル・キャプション・目次等のテキスト
  * @param outputDir - 一時ビルドディレクトリ
@@ -91,11 +91,11 @@ export async function createSubsetFonts(
   const runSubsetter: SubsetFontFn = options?.subsetter ?? subsetFont;
   const startTime = Date.now();
 
-  try {
-    const loadedFonts = await loadFonts();
-    const regularSource = Buffer.from(loadedFonts.regular);
-    const boldSource = Buffer.from(loadedFonts.bold);
+  const loadedFonts = await loadFonts();
+  const regularSource = Buffer.from(loadedFonts.regular);
+  const boldSource = Buffer.from(loadedFonts.bold);
 
+  try {
     const [subsetRegular, subsetBold] = await Promise.all([
       runSubsetter(regularSource, subsetText, { targetFormat: "truetype" }),
       runSubsetter(boldSource, subsetText, { targetFormat: "truetype" }),
@@ -119,18 +119,41 @@ export async function createSubsetFonts(
       fontPaths: [regularPath, boldPath],
       isSubsetted: true,
     };
-  } catch (error) {
-    logger.warn("フォントのサブセット化に失敗したため元 TTF フォントへフォールバックします", {
+  } catch (subsetError) {
+    logger.warn("フォントのサブセット化に失敗したため全グリフ TTF を生成します", {
       uniqueCharacterCount: Array.from(subsetText).length,
-      error: error instanceof Error ? error.message : String(error),
+      error: subsetError instanceof Error ? subsetError.message : String(subsetError),
     });
 
-    return {
-      fontPaths: [
-        resolveFontPath(EMBEDDED_REGULAR_FONT_FILENAME),
-        resolveFontPath(EMBEDDED_BOLD_FONT_FILENAME),
-      ],
-      isSubsetted: false,
-    };
+    try {
+      const [fullRegular, fullBold] = await Promise.all([
+        runSubsetter(regularSource, "", { targetFormat: "truetype", keepAllGlyphs: true }),
+        runSubsetter(boldSource, "", { targetFormat: "truetype", keepAllGlyphs: true }),
+      ]);
+      const fontsDir = path.join(outputDir, "fonts");
+      await mkdir(fontsDir, { recursive: true });
+      const regularPath = path.join(fontsDir, EMBEDDED_REGULAR_FONT_FILENAME);
+      const boldPath = path.join(fontsDir, EMBEDDED_BOLD_FONT_FILENAME);
+      await Promise.all([writeFile(regularPath, fullRegular), writeFile(boldPath, fullBold)]);
+
+      logger.warn("全グリフ TTF フォントをフォールバックとして生成しました", {
+        originalBytes: regularSource.byteLength + boldSource.byteLength,
+        fallbackBytes: fullRegular.byteLength + fullBold.byteLength,
+        durationMs: Date.now() - startTime,
+      });
+
+      return {
+        fontPaths: [regularPath, boldPath],
+        isSubsetted: false,
+      };
+    } catch (fallbackError) {
+      logger.error("全グリフ TTF フォールバックの生成に失敗しました", {
+        uniqueCharacterCount: Array.from(subsetText).length,
+        error: fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
+      });
+      throw new Error("全グリフ TTF フォールバックの生成に失敗しました", {
+        cause: fallbackError,
+      });
+    }
   }
 }

@@ -27,6 +27,8 @@ declare module "fontkit" {
    * 読み込み済み単一フォントオブジェクト。
    */
   export interface FontkitFont {
+    /** フォントが持つ Unicode コードポイント一覧 */
+    characterSet: number[];
     /** 1 em あたりのフォント設計単位数 */
     unitsPerEm: number;
     /** ベースラインから上端までの距離（フォント単位） */

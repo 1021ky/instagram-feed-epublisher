@@ -9,6 +9,8 @@ declare module "subset-font" {
   export interface SubsetFontOptions {
     /** 出力フォント形式（互換性のため `truetype` を使用） */
     targetFormat?: "sfnt" | "truetype" | "woff" | "woff2";
+    /** 文字を絞らず全グリフを含む出力を生成する */
+    keepAllGlyphs?: boolean;
     /** フォント変換オプション */
     preserveNameIds?: number[];
   }
