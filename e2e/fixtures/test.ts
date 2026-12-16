@@ -6,7 +6,10 @@
  * Fixture 経由で受け取ります。
  */
 import { test as base, expect } from "@playwright/test";
+import { AccountSessionPage } from "../pages/AccountSessionPage";
+import { EpubExportPage } from "../pages/EpubExportPage";
 import { FeedFilterPage } from "../pages/FeedFilterPage";
+import { LegalNavigationPage } from "../pages/LegalNavigationPage";
 import { PostListPage } from "../pages/PostListPage";
 import { TopLoginPage } from "../pages/TopLoginPage";
 
@@ -37,6 +40,9 @@ export type E2EFixtures = {
   topLoginPage: TopLoginPage;
   feedFilterPage: FeedFilterPage;
   postListPage: PostListPage;
+  epubExportPage: EpubExportPage;
+  legalNavigationPage: LegalNavigationPage;
+  accountSessionPage: AccountSessionPage;
   hashtagApiMock: HashtagApiMockController;
 };
 
@@ -49,6 +55,15 @@ export const test = base.extend<E2EFixtures>({
   },
   postListPage: async ({ page }, use) => {
     await use(new PostListPage(page));
+  },
+  epubExportPage: async ({ page }, use) => {
+    await use(new EpubExportPage(page));
+  },
+  legalNavigationPage: async ({ page }, use) => {
+    await use(new LegalNavigationPage(page));
+  },
+  accountSessionPage: async ({ page }, use) => {
+    await use(new AccountSessionPage(page));
   },
   hashtagApiMock: async ({ page }, use) => {
     const controller: HashtagApiMockController = {
