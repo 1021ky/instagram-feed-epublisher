@@ -9,6 +9,8 @@ const nextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.resolve(import.meta.dirname),
   experimental: {
+    // next dev / next build 実行時のアップグレード通知によるコマンド中断や
+    // AGENTS.md への意図しないブロック追記を抑止し、依存関係の更新管理を Dependabot / PR 運用へ一本化する
     agentUpgrade: false,
   },
   serverExternalPackages: [
