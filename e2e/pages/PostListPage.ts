@@ -9,6 +9,7 @@ export class PostListPage {
   readonly sortOrderGroup: Locator;
   readonly sortAscButton: Locator;
   readonly sortDescButton: Locator;
+  readonly deselectAllButton: Locator;
   readonly postCards: Locator;
   readonly carouselSelectionGroup: Locator;
   readonly carouselCountLabel: Locator;
@@ -23,6 +24,7 @@ export class PostListPage {
     this.sortOrderGroup = this.section.getByRole("group", { name: "投稿の並び順" });
     this.sortAscButton = this.sortOrderGroup.getByRole("button", { name: "古い順（おすすめ）" });
     this.sortDescButton = this.sortOrderGroup.getByRole("button", { name: "新しい順" });
+    this.deselectAllButton = this.section.getByRole("button", { name: "選択解除" });
     this.postCards = this.section.getByRole("article");
     this.carouselSelectionGroup = this.section.getByRole("group", {
       name: "カルーセル画像の収録選択",
@@ -53,6 +55,34 @@ export class PostListPage {
    */
   async selectNewestFirst(): Promise<void> {
     await this.sortDescButton.click();
+  }
+
+  /**
+   * すべての投稿の選択を解除します。
+   */
+  async deselectAll(): Promise<void> {
+    await this.deselectAllButton.click();
+  }
+
+  /**
+   * 指定番目（0始まり）の投稿カードの収録チェックボックスを返します。
+   *
+   * @param indexZeroBased - 0始まりの投稿カードインデックス
+   * @returns 投稿収録用のチェックボックス Locator
+   */
+  getPostCheckbox(indexZeroBased: number): Locator {
+    return this.postCards
+      .nth(indexZeroBased)
+      .getByRole("checkbox", { name: /この投稿をEPUBに収録|この投稿をEPUBから除外/ });
+  }
+
+  /**
+   * 指定番目（0始まり）の投稿カードの収録状態を切り替えます。
+   *
+   * @param indexZeroBased - 0始まりの投稿カードインデックス
+   */
+  async togglePostAt(indexZeroBased: number): Promise<void> {
+    await this.getPostCheckbox(indexZeroBased).click();
   }
 
   /**
