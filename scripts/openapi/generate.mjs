@@ -12,7 +12,6 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { format as formatWithOxfmt } from "oxfmt";
-import ts from "typescript";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,7 +30,9 @@ export const REDOCLY_CONFIG_PATH = path.join(repoRoot, "redocly.yaml");
 let hooksRegistered = false;
 
 /**
- * Node.js ESM で `@/*` パスエイリアスと `.ts` モジュールを直接解決・トランスパイルするためのフックを登録する。
+ * Node.js ESM で `@/*` パスエイリアスと拡張子省略の `.ts` モジュールを解決するフックを登録する。
+ *
+ * `.ts` の読み込み自体は Node.js の組み込み TypeScript 型ストリップ機能（`.node-version` = Node 26）へ委譲する。
  */
 export function ensureTsLoaderHooks() {
   if (hooksRegistered) {
@@ -73,27 +74,6 @@ export function ensureTsLoaderHooks() {
       }
 
       return nextResolve(specifier, context);
-    },
-    load(url, context, nextLoad) {
-      if (url.startsWith("file:") && url.endsWith(".ts")) {
-        const filePath = fileURLToPath(url);
-        const source = fs.readFileSync(filePath, "utf8");
-        const transpiled = ts.transpileModule(source, {
-          fileName: filePath,
-          compilerOptions: {
-            module: ts.ModuleKind.ESNext,
-            target: ts.ScriptTarget.ES2022,
-            verbatimModuleSyntax: false,
-          },
-        });
-        return {
-          format: "module",
-          source: transpiled.outputText,
-          shortCircuit: true,
-        };
-      }
-
-      return nextLoad(url, context);
     },
   });
 
