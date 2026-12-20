@@ -2,7 +2,7 @@ services:
   webapp:
     build:
       context: .
-      dockerfile: webapp/Dockerfile.dev
+      dockerfile: Dockerfile.dev
     ports:
       - "3000:3000"
     environment:
@@ -13,8 +13,7 @@ services:
     volumes:
       - .:/app
       - /app/node_modules
-      - /app/webapp/node_modules
-      - /app/webapp/.next
+      - /app/.next
     env_file:
-      - path: webapp/.env.local
+      - path: .env.local
         required: false

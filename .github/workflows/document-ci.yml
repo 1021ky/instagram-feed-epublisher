@@ -15,15 +15,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
-          version: 10.26.0
+          version: 12.26.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -32,14 +32,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - parallel:
-          - name: Lint markdown
-            run: pnpm lint:md
+      - name: Lint markdown
+        run: pnpm lint:md
 
-          - name: Format check
-            run: pnpm format:check
+      - name: Format check
+        run: pnpm format:check
 
-          - name: Check Mermaid diagrams
-            run: pnpm check:mermaid
-            env:
-              PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
+      - name: Check Mermaid diagrams
+        run: pnpm check:mermaid
+        env:
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
+
+      - name: Lint OpenAPI specs
+        run: pnpm lint:openapi

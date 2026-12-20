@@ -1,0 +1,43 @@
+/**
+ * @file Instagram ハッシュタグ候補取得 API ルート (`GET /api/instagram/hashtags`)。
+ */
+import { NextResponse } from "next/server";
+import { resolveInstagramAccessToken } from "@/lib/auth/index.server";
+import { toApiErrorResponse } from "@/lib/http/index.server";
+import {
+  fetchHashtagSuggestionsForUser,
+  parseInstagramHashtagsQuery,
+} from "@/lib/instagram/index.server";
+import { getLogger } from "@/lib/logger";
+
+const logger = getLogger("api.instagram.hashtags");
+
+/**
+ * ログイン中ユーザーの直近投稿からよく使うハッシュタグ候補を集計して返却する。
+ */
+export async function GET(request: Request) {
+  try {
+    const url = new URL(request.url);
+    const { limit } = parseInstagramHashtagsQuery(url.searchParams);
+
+    logger.info("Hashtag suggestions request received", { limit });
+
+    const accessToken = await resolveInstagramAccessToken(request);
+    const { hashtags, scannedPosts } = await fetchHashtagSuggestionsForUser({
+      accessToken,
+      limit,
+    });
+
+    logger.info("Hashtag suggestions response sent", {
+      scannedPosts,
+      suggestionCount: hashtags.length,
+    });
+
+    return NextResponse.json({
+      hashtags,
+      scannedPosts,
+    });
+  } catch (error) {
+    return toApiErrorResponse(error, logger, "Hashtag suggestions request failed");
+  }
+}

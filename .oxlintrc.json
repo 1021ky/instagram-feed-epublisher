@@ -1,0 +1,1066 @@
+{
+  // 本ファイルは Oxlint 設定の正本。各設定には「何のためのルールか（目的）」と「例外を設ける場合はなぜ許容するか（理由）」を明記する
+  // （ルール定義の言い換えや移行経緯は書かない）。
+  // 組み込みルール・外部プラグイン設定の発火確認（`oxlint 設定テスト`）は、設定変更時に使い捨てスクリプト等で実施して
+  // 手順と結果を PR 本文へ記録し、自作 JS プラグイン（`scripts/oxlint-plugin-*.mjs`）のみ `RuleTester` の単体テストで担保する。
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Next.js が自動生成・上書きする型宣言ファイルは手編集の対象外であり、生成コード由来の不要な修正要求を避けるため検査から除外する。
+  "ignorePatterns": ["next-env.d.ts"],
+  "options": {
+    // 無効化コメントの放置や乱用を防ぎ、不要になった抑制指示を速やかに回収できるようにする。
+    "reportUnusedDisableDirectives": "error",
+    // 構文解析だけでは検知できない非同期や型依存の不具合を静的解析段階で捉えるため、型情報付き解析を有効化する。
+    "typeAware": true,
+    // 静的解析と並行して型エラー（`next typegen` 生成型を含む）も同時に検知し、ローカル／CI での見落としを防ぐ。
+    "typeCheck": true
+  },
+  // 全ファイル共通の静的解析基盤。特定の実行環境やテストフレームワークに依存するプラグインは誤検知を避けるため対象ファイルの overrides で付与する。
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "jsdoc"],
+  "rules": {
+    // IDE 補完や `@file` / TSDoc 静的検査でドキュメントブロックが正しく解釈されるよう、書式・タグ構文・記述品質を全ファイルで統一する。
+    // 例外（未有効化）: `jsdoc/require-param` / `jsdoc/require-returns` は「引数・戻り値が自明でない場合のみ記載する」
+    // 規約（`.github/instructions/documentation.instructions.md`）と整合させ、自明な冗長コメントの強制を避けるため有効化しない。
+    "jsdoc/no-blank-blocks": "error",
+    "jsdoc/check-tag-names": "error",
+    "jsdoc/check-property-names": "error",
+    "jsdoc/empty-tags": "error",
+    "jsdoc/require-param-name": "error",
+    "jsdoc/require-param-description": "error",
+    "jsdoc/require-returns-description": "error",
+    "jsdoc/require-template-description": "error",
+    "jsdoc/no-bad-blocks": "error",
+    "jsdoc/require-asterisk-prefix": "error",
+    "jsdoc/require-hyphen-before-param-description": "error"
+  },
+  "settings": {
+    // `nextjs/*` ルールが App Router のルート解決を正確に行えるよう、Next.js プロジェクトの基点を明示する。
+    "next": {
+      "rootDir": ["."]
+    },
+    // エイリアスや相対パスを tsconfig 基準で解決し、層・ドメイン間の依存方向を正確に判定できるようにする。
+    "import/resolver": {
+      "typescript": {
+        "project": ["./tsconfig.json"]
+      }
+    },
+    // テンプレート記法を `${...}` ではなく明示的なオブジェクト参照形式に統一し、境界条件の可読性を保つ。
+    "boundaries/legacy-templates": false,
+    // 解決不能なパスを「外部モジュール」として素通りさせず、未定義・誤設定の依存を確実に検出できるようにする。
+    "boundaries/flag-as-external": {
+      "unresolvableAlias": false
+    },
+    // ADR-0002 / ADR-0004 / Atomic Design に基づく責務境界を機械判定するためのアーキテクチャ要素マップ。
+    // 具体的なパスを先に定義して汎用パターンより優先させ、ドメイン単位の分離判定のために `domain` を捕捉する。
+    "boundaries/elements": [
+      {
+        "type": "api-route",
+        "pattern": ["app/api"],
+        "partialMatch": false
+      },
+      {
+        "type": "app-page",
+        "pattern": ["app"],
+        "partialMatch": false
+      },
+      {
+        "type": "atom",
+        "pattern": ["src/components/atoms"],
+        "partialMatch": false
+      },
+      {
+        "type": "molecule",
+        "pattern": ["src/components/molecules"],
+        "partialMatch": false
+      },
+      {
+        "type": "organism",
+        "pattern": ["src/components/organisms"],
+        "partialMatch": false
+      },
+      {
+        "type": "feature",
+        "pattern": ["src/features/*"],
+        "capture": ["feature"],
+        "partialMatch": false
+      },
+      {
+        "type": "lib-client",
+        "pattern": ["src/lib/client"],
+        "partialMatch": false
+      },
+      {
+        "type": "lib-internal",
+        "pattern": ["src/lib/internal"],
+        "partialMatch": false
+      },
+      {
+        "type": "lib-domain-internal",
+        "pattern": ["src/lib/*/internal"],
+        "capture": ["domain"],
+        "partialMatch": false
+      },
+      {
+        "type": "lib-domain",
+        "pattern": ["src/lib/*"],
+        "capture": ["domain"],
+        "partialMatch": false
+      },
+      {
+        "type": "lib-root",
+        "pattern": ["src/lib"],
+        "partialMatch": false
+      },
+      {
+        "type": "types",
+        "pattern": ["src/types"],
+        "partialMatch": false
+      },
+      {
+        "type": "fixtures",
+        "pattern": ["src/__fixtures__"],
+        "partialMatch": false
+      }
+    ],
+    // 本番バンドルへのテスト混入防止と、純粋モデルのフレームワーク非依存性を担保するためのファイル種別分類。
+    "boundaries/files": [
+      {
+        "category": "test-file",
+        "pattern": ["**/*.test.*", "**/*.browser.test.*", "**/*.spec.*"],
+        "exclusive": true
+      },
+      {
+        "category": "feature-hook",
+        "pattern": [
+          "src/features/*/model/**/use[A-Z]*.ts",
+          "src/features/*/model/**/use[A-Z]*.tsx",
+          "src/features/*/model/**/use[A-Z]*.ts",
+          "src/features/*/model/**/use[A-Z]*.tsx"
+        ],
+        "exclusive": true
+      },
+      {
+        "category": "feature-pure-model",
+        "pattern": [
+          "src/features/*/model/**/*.ts",
+          "src/features/*/model/**/*.tsx",
+          "src/features/*/model/**/*.ts",
+          "src/features/*/model/**/*.tsx"
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      // 型情報に依存する非同期バグ・分岐漏れ・非推奨 API 依存・危険な代入を静的段階で防ぎ、コードの安全性と保守性を高める。
+      // 例外（`checksVoidReturn.attributes: false`）: React JSX のイベントハンドラ属性へ `async` 関数を直接渡す記述は一般的であり、不要なラッパー追加やノイズを避けるため JSX 属性のみ許容する。
+      "files": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
+      "rules": {
+        "typescript/no-floating-promises": "error",
+        "typescript/no-misused-promises": [
+          "error",
+          {
+            "checksVoidReturn": {
+              "attributes": false
+            }
+          }
+        ],
+        "typescript/await-thenable": "error",
+        "typescript/switch-exhaustiveness-check": "error",
+        "typescript/no-deprecated": "error",
+        "typescript/no-unnecessary-type-assertion": "error",
+        "typescript/no-unsafe-enum-assignment": "error",
+        "typescript/no-unsafe-class-instance-assignment": "error"
+      }
+    },
+    {
+      // モジュールの循環依存による初期化不整合を防ぎ、公開 API の最小化・設計意図の可視化・BFF エラー応答の一貫性を保つ。
+      "files": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx"],
+      "jsPlugins": ["./scripts/oxlint-plugin-architecture.mjs"],
+      "rules": {
+        "import/no-cycle": "error",
+        "architecture/no-wildcard-reexport": "error",
+        "architecture/require-file-header": "error",
+        "architecture/require-jsdoc": "error",
+        "architecture/no-raw-error-json-in-api-route": "error"
+      }
+    },
+    {
+      // Atomic Design・Feature 垂直分割・サーバー／クライアント境界の依存方向を維持し、層間の密結合やサーバー実装のクライアント混入を防ぐ。
+      // 例外（excludeFiles）: テストファイルは内部実装の直接検証やモック設定を伴い、型宣言ファイルは型定義のみのため対象外とする。
+      "files": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx"],
+      "excludeFiles": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.browser.test.ts",
+        "**/*.browser.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx",
+        "**/*.d.ts"
+      ],
+      "jsPlugins": ["eslint-plugin-boundaries"],
+      "rules": {
+        "boundaries/no-unknown-files": "error",
+        "boundaries/no-unknown-dependencies": ["error", { "require": "element" }],
+        "boundaries/dependencies": [
+          "error",
+          {
+            "default": "disallow",
+            "checkAllOrigins": true,
+            "checkUnknownLocals": true,
+            "checkInternals": true,
+            "policies": [
+              // 同一層・同一ドメイン内のモジュール分割による過度な制約を避けるため、要素内部の相互参照は許容する。
+              {
+                "allow": {
+                  "dependency": { "relationship": { "to": "internal" } }
+                }
+              },
+              // 外部ライブラリの利用を広く許容しつつ、UI 層の React 制限など個別制約は後続の disallow ルールで制御する。
+              {
+                "allow": {
+                  "to": { "module": { "origin": "external" } }
+                }
+              },
+              // Node 標準モジュールによるブラウザバンドルエラーを防ぐため、サーバー実行が保証された層にのみ利用を限定する。
+              {
+                "from": {
+                  "element": {
+                    "type": [
+                      "lib-domain",
+                      "lib-domain-internal",
+                      "lib-internal",
+                      "lib-root",
+                      "fixtures"
+                    ]
+                  }
+                },
+                "allow": {
+                  "to": { "module": { "origin": "core" } }
+                }
+              },
+              // Route Handler を薄い I/O 境界に保ち、ドメインの内部実装変更がエンドポイントへ波及するのを防ぐ。
+              {
+                "from": { "element": { "type": "api-route" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": ["index.server.ts", "index.ts"]
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": "logger.ts"
+                      }
+                    }
+                  }
+                ]
+              },
+              // App Router ページを合成責務に限定し、サーバー専用処理の誤混入や各層の内部実装への直接結合を防ぐ。
+              {
+                "from": { "element": { "type": "app-page" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": ["atom", "molecule", "organism"],
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "feature",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "lib-client" } } },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": ["legal.ts", "auth-client.ts", "env.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              // Atomic Design の階層構造を維持し、下位汎用パーツが上位コンポーネントへ逆依存して再利用性を損なうのを防ぐ。
+              {
+                "from": { "element": { "type": "molecule" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "atom",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  }
+                ]
+              },
+              // 複合 UI コンポーネントの再利用性を保つため、ビジネス機能（Feature）への逆依存を防ぐ。
+              {
+                "from": { "element": { "type": "organism" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": ["atom", "molecule"],
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "lib-client" } } },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": ["legal.ts", "auth-client.ts", "env.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              // 機能単位の独立性を維持するため、別 Feature への直接結合を防いで共通 UI 層とドメイン API 経由の連携に限定する。
+              {
+                "from": { "element": { "type": "feature" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": ["atom", "molecule", "organism"],
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "lib-client" } } },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": ["legal.ts", "auth-client.ts", "env.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              // クライアント API ラッパーがサーバー実装へ依存しないよう、共有スキーマと公開環境変数のみに参照先を限定する。
+              {
+                "from": { "element": { "type": "lib-client" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": "env.ts"
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              // ドメイン間の結合度を公開境界のみに抑え、他ドメインの内部リファクタリングによる波及を防ぐ。
+              {
+                "from": { "element": { "type": "lib-domain" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": ["index.ts", "index.server.ts"]
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain-internal",
+                        "captured": { "domain": "{{ from.element.captured.domain }}" }
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "lib-internal" } } },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": ["logger.ts", "env.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              // 内部実装同士の結合を抑え、ドメイン間連携を各ドメインの公開境界経由に統一する。
+              {
+                "from": { "element": { "type": "lib-domain-internal" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "captured": { "domain": "{{ from.element.captured.domain }}" }
+                      }
+                    }
+                  },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": ["index.ts", "index.server.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "lib-internal" } } },
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": ["logger.ts", "env.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              // 共通ユーティリティやアプリ基盤が特定ドメインに依存して循環構造を生まないよう、下位層のみの参照に保つ。
+              {
+                "from": { "element": { "type": "lib-internal" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-root",
+                        "fileInternalPath": ["logger.ts", "env.ts"]
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              {
+                "from": { "element": { "type": "lib-root" } },
+                "allow": [{ "to": { "element": { "type": "types" } } }]
+              },
+              // 共有型定義から実行時コードへの依存を断ち、型 import 循環や不要なバンドル膨張を防ぐ。
+              // 例外: ドメイン公開スキーマに対する `import type` は実行時バンドルに含まれないため許容する。
+              {
+                "from": { "element": { "type": "types" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": "index.ts"
+                      }
+                    },
+                    "dependency": { "kind": "type" }
+                  }
+                ]
+              },
+              // テスト用ダミーデータと本番内部実装の結合を避け、ドメインの公開契約に沿ったテストデータ維持を保つ。
+              {
+                "from": { "element": { "type": "fixtures" } },
+                "allow": [
+                  {
+                    "to": {
+                      "element": {
+                        "type": "lib-domain",
+                        "fileInternalPath": "index.ts"
+                      }
+                    }
+                  },
+                  { "to": { "element": { "type": "types" } } }
+                ]
+              },
+              // 業務ロジックを React や DOM から独立させ、高速な純粋単体テスト可能性を維持する。
+              {
+                "from": { "file": { "categories": "feature-pure-model" } },
+                "disallow": [
+                  {
+                    "to": {
+                      "module": { "origin": "external", "source": ["react", "react-dom"] }
+                    }
+                  },
+                  { "to": { "element": { "type": ["atom", "molecule", "organism"] } } },
+                  { "to": { "element": { "type": "feature", "fileInternalPath": "ui/**" } } }
+                ],
+                "message": "Pure model files under `src/features/*/model/` (excluding `use[A-Z]*.ts`) must remain React- and UI-independent."
+              },
+              // 最小 UI プリミティブの軽量性を保つため実行時依存を防ぎつつ、Props 等の型定義参照のみ例外として許容する。
+              {
+                "from": { "element": { "type": "atom" } },
+                "disallow": [
+                  {
+                    "to": {
+                      "module": { "origin": "external", "source": ["react", "react-dom"] }
+                    },
+                    "dependency": { "kind": "value" }
+                  }
+                ],
+                "message": "Runtime imports from `react` / `react-dom` are forbidden inside `src/components/atoms/`. Use `import type` for React types only."
+              },
+              // テスト用コードやフィクスチャが本番アプリケーションバンドルへ混入するのを防ぐ。
+              {
+                "disallow": [{ "to": { "file": { "categories": "test-file" } } }],
+                "message": "Production code must not import test files."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // BFF Route Handler を認証・入力検証・HTTP 応答変換に専念させ、ファイルシステム等の低レベル I/O を `src/lib/` 側へ分離する（ADR-0004）。
+      // 例外（excludeFiles）: テストコードはフィクスチャ操作や一時ディレクトリ検証等で Node API を用いる場合があるため対象外とする。
+      "files": ["app/api/**/route.ts", "app/api/**/route.tsx"],
+      "excludeFiles": ["**/*.test.*", "**/*.spec.*"],
+      "rules": {
+        "import/no-nodejs-modules": "error"
+      }
+    },
+    {
+      // ログ出力形式の統一・環境別の出力制御・機密情報マスク漏れ防止のため、アプリコードからの出力を構造化ロガー経由に統一する。
+      "files": [
+        "app/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "rules": {
+        "eslint/no-console": "error"
+      }
+    },
+    {
+      // 例外: 構造化ロガー自身（`src/lib/logger.ts` / `src/lib/client/logger.ts`）はコンソールシンクの出力先として `console` を参照する必要があり
+      // 自分自身のラッパーを呼び出せないため許容する。テストコードは `vi.spyOn(console, ...)` 等によるログ出力・抑止の検証やモックで
+      // `console` 参照が不可欠なため許容する。
+      "files": [
+        "src/lib/logger.ts",
+        "src/lib/client/logger.ts",
+        "**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.browser.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "rules": {
+        "eslint/no-console": "off"
+      }
+    },
+    {
+      // 環境変数の未設定・型不整合を実行時ではなく Zod スキーマ検証点（`src/lib/env.ts`）で確実に検知するため、直接参照を禁止する。
+      // 例外（excludeFiles）: `src/lib/env.ts` 自体は環境変数の読み取り・検証責務を担い、テストコードは環境条件の差し替え検証を行うため許容する。
+      "files": [
+        "app/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "excludeFiles": [
+        "src/lib/env.ts",
+        "**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.browser.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.spec.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "rules": {
+        "node/no-process-env": "error"
+      }
+    },
+    {
+      // フロントエンドの API 通信に共通エラー処理と Zod レスポンス検証を必ず通すため、UI / Feature 層からの直接通信を抑止する。
+      // 例外（excludeFiles）: サーバー側エンドポイント（`app/api/**`）は外部 API 通信を行う責務であり、テストコードは境界検証やスタブ操作を伴うため対象外とする。
+      "files": [
+        "app/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/components/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/features/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "excludeFiles": [
+        "app/api/**",
+        "**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.browser.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.spec.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "checkGlobalObject": true,
+            "globals": [
+              {
+                "name": "fetch",
+                "message": "Direct `fetch` calls are forbidden in frontend UI/feature layers. Use API client wrappers under `src/lib/client/` instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // ブラウザ実行コードで新しすぎる標準 API による旧バージョン Safari 等の実行時エラーを防ぐため、該当メソッドの利用を抑止する。
+      // 例外（excludeFiles）: サーバー専用モジュール（`app/api/**` や未列挙のサーバー lib）は Node.js ランタイムで互換性を担保でき、テストコードは本番ブラウザ環境へ配信されないため許容する。
+      "files": [
+        "app/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/components/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/features/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/lib/client/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "src/lib/demo/**/*.{ts,tsx}",
+        "src/lib/format/**/*.{ts,tsx}",
+        "src/lib/auth-client.ts",
+        "src/lib/env.ts",
+        "src/lib/legal.ts",
+        "src/lib/auth/index.ts",
+        "src/lib/auth/user-delete.schema.ts",
+        "src/lib/epub/index.ts",
+        "src/lib/epub/chapter-title.ts",
+        "src/lib/epub/epub-request.schema.ts",
+        "src/lib/epub/themes.ts",
+        "src/lib/http/index.ts",
+        "src/lib/http/api-response.schema.ts",
+        "src/lib/http/errors.ts",
+        "src/lib/instagram/index.ts",
+        "src/lib/instagram/filter-service.ts",
+        "src/lib/instagram/hashtag-service.ts",
+        "src/lib/instagram/media-resolver.ts",
+        "src/lib/instagram/instagram-api.schema.ts"
+      ],
+      "excludeFiles": [
+        "app/api/**",
+        "**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.browser.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.spec.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "rules": {
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "property": "getOrInsert",
+            "message": "`Map/WeakMap.prototype.getOrInsert` (Baseline 2026) is forbidden in browser-reachable code. Use `get`/`set` or keep it in server-only modules."
+          },
+          {
+            "property": "getOrInsertComputed",
+            "message": "`Map/WeakMap.prototype.getOrInsertComputed` (Baseline 2026) is forbidden in browser-reachable code. Use `get`/`set` or keep it in server-only modules."
+          },
+          {
+            "object": "RegExp",
+            "property": "escape",
+            "message": "`RegExp.escape()` (Baseline 2025) is forbidden in browser-reachable code for Safari < 18.2 compatibility."
+          },
+          {
+            "object": "Promise",
+            "property": "try",
+            "message": "`Promise.try()` (Baseline 2025) is forbidden in browser-reachable code for Safari < 18.2 compatibility."
+          }
+        ]
+      }
+    },
+    {
+      // 未検証レスポンスの流入を防ぎ、クライアント API ラッパー全体でエラー解析と Zod ランタイム検証を一貫させる。
+      // 例外（excludeFiles）: `api-client.ts` は共通検証ヘルパー自体を実装する基盤モジュールであり、テストコードはモック応答生成等の検証用途のため対象外とする（上記 Baseline 制約は override 上書き防止のため再掲）。
+      "files": ["src/lib/client/**/*.{ts,tsx}"],
+      "excludeFiles": [
+        "src/lib/client/api-client.ts",
+        "**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.browser.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+        "**/*.spec.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      ],
+      "rules": {
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "property": "json",
+            "message": "Raw `.json()` calls are forbidden in `src/lib/client/`. Use `parseValidatedJsonResponse` from `./api-client` for Zod runtime validation."
+          },
+          {
+            "property": "text",
+            "message": "Raw `.text()` calls are forbidden in `src/lib/client/`. Use `extractApiErrorDetail` from `./api-client` for unified error extraction."
+          },
+          {
+            "object": "JSON",
+            "property": "parse",
+            "message": "Raw `JSON.parse()` calls are forbidden in `src/lib/client/`. Use helpers in `./api-client` with Zod runtime validation."
+          },
+          {
+            "property": "getOrInsert",
+            "message": "`Map/WeakMap.prototype.getOrInsert` (Baseline 2026) is forbidden in browser-reachable code. Use `get`/`set` or keep it in server-only modules."
+          },
+          {
+            "property": "getOrInsertComputed",
+            "message": "`Map/WeakMap.prototype.getOrInsertComputed` (Baseline 2026) is forbidden in browser-reachable code. Use `get`/`set` or keep it in server-only modules."
+          },
+          {
+            "object": "RegExp",
+            "property": "escape",
+            "message": "`RegExp.escape()` (Baseline 2025) is forbidden in browser-reachable code for Safari < 18.2 compatibility."
+          },
+          {
+            "object": "Promise",
+            "property": "try",
+            "message": "`Promise.try()` (Baseline 2025) is forbidden in browser-reachable code for Safari < 18.2 compatibility."
+          }
+        ]
+      }
+    },
+    {
+      // React のレンダリング整合性・Hooks 契約・XSS 耐性を担保し、再描画ループや実行時不整合を防ぐ。
+      "files": ["app/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"],
+      "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "react", "jsdoc"],
+      "rules": {
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "error",
+        "react/jsx-key": "error",
+        "react/jsx-no-duplicate-props": "error",
+        "react/jsx-no-undef": "error",
+        "react/no-children-prop": "error",
+        "react/no-danger-with-children": "error",
+        "react/no-danger": "error",
+        "react/no-direct-mutation-state": "error",
+        "react/no-find-dom-node": "error",
+        "react/no-is-mounted": "error",
+        "react/no-render-return-value": "error",
+        "react/no-string-refs": "error",
+        "react/no-this-in-sfc": "error",
+        "react/no-unstable-nested-components": "error",
+        "react/button-has-type": "error",
+        "react/jsx-no-target-blank": "error",
+        "react/jsx-no-comment-textnodes": "error",
+        "react/jsx-no-script-url": "error",
+        "react/void-dom-elements-no-children": "error",
+        "react/checked-requires-onchange-or-readonly": "error",
+        "react/set-state-in-effect": "error",
+        "react/set-state-in-render": "error"
+      }
+    },
+    {
+      // ユーザーや読者が触れる JSX 出力（EPUB 本文 XHTML を含む）の基本的なアクセシビリティ要件（代替テキスト・ラベル・キーボード操作・ARIA 整合性）を担保する。
+      // 例外（excludeFiles）: `app/api/**` とテストファイルは画面 UI を提供しないため対象外とする。
+      "files": [
+        "app/**/*.tsx",
+        "src/components/**/*.tsx",
+        "src/features/**/*.tsx",
+        "src/lib/epub/**/*.tsx"
+      ],
+      "excludeFiles": [
+        "app/api/**",
+        // Satori 表紙レンダラーは最終的にラスタライズされた JPEG 画像 (cover.jpg) として出力されるため、
+        // 将来装飾用 <img> 等を追加した際に意味のない alt や oxlint-disable ノイズが生じるのを避けて対象外とする。
+        "src/lib/epub/internal/cover-renderer.tsx",
+        "**/*.test.tsx",
+        "**/*.browser.test.tsx",
+        "**/*.spec.tsx"
+      ],
+      "plugins": [
+        "eslint",
+        "typescript",
+        "unicorn",
+        "oxc",
+        "import",
+        "node",
+        "react",
+        "jsx-a11y",
+        "jsdoc"
+      ],
+      "rules": {
+        "jsx-a11y/alt-text": "error",
+        "jsx-a11y/anchor-has-content": "error",
+        "jsx-a11y/anchor-is-valid": "error",
+        "jsx-a11y/aria-activedescendant-has-tabindex": "error",
+        "jsx-a11y/aria-props": "error",
+        "jsx-a11y/aria-proptypes": "error",
+        "jsx-a11y/aria-role": "error",
+        "jsx-a11y/aria-unsupported-elements": "error",
+        "jsx-a11y/autocomplete-valid": "error",
+        "jsx-a11y/click-events-have-key-events": "error",
+        "jsx-a11y/heading-has-content": "error",
+        "jsx-a11y/html-has-lang": "error",
+        "jsx-a11y/iframe-has-title": "error",
+        "jsx-a11y/interactive-supports-focus": "error",
+        "jsx-a11y/label-has-associated-control": "error",
+        "jsx-a11y/lang": "error",
+        "jsx-a11y/media-has-caption": "error",
+        "jsx-a11y/mouse-events-have-key-events": "error",
+        "jsx-a11y/no-access-key": "error",
+        "jsx-a11y/no-aria-hidden-on-focusable": "error",
+        "jsx-a11y/no-autofocus": "error",
+        "jsx-a11y/no-distracting-elements": "error",
+        "jsx-a11y/no-interactive-element-to-noninteractive-role": "error",
+        "jsx-a11y/no-noninteractive-element-interactions": "error",
+        "jsx-a11y/no-noninteractive-element-to-interactive-role": "error",
+        "jsx-a11y/no-noninteractive-tabindex": "error",
+        "jsx-a11y/no-redundant-roles": "error",
+        "jsx-a11y/no-static-element-interactions": "error",
+        "jsx-a11y/role-has-required-aria-props": "error",
+        "jsx-a11y/role-supports-aria-props": "error",
+        "jsx-a11y/scope": "error",
+        "jsx-a11y/tabindex-no-positive": "error"
+      }
+    },
+    {
+      // Next.js App Router の最適化機能（画像最適化・クライアント遷移・スクリプト制御・メタデータ管理）を正しく効かせ、性能劣化やビルド不具合を防ぐ。
+      // 例外（excludeFiles）: テストファイルは Next.js ランタイム外で単体実行されるため対象外とする。
+      "files": [
+        "app/**/*.{ts,tsx}",
+        "src/components/**/*.{ts,tsx}",
+        "src/features/**/*.{ts,tsx}",
+        "proxy.ts"
+      ],
+      "excludeFiles": [
+        // Atoms は Next.js 固有モジュールに依存しない汎用 UI 要素のため、`nextjs` 制約の対象外とする。
+        "src/components/atoms/**",
+        "**/*.test.{ts,tsx}",
+        "**/*.browser.test.{ts,tsx}",
+        "**/*.spec.{ts,tsx}"
+      ],
+      "plugins": [
+        "eslint",
+        "typescript",
+        "unicorn",
+        "oxc",
+        "import",
+        "node",
+        "react",
+        "nextjs",
+        "jsx-a11y",
+        "jsdoc"
+      ],
+      "rules": {
+        "nextjs/no-async-client-component": "error",
+        "nextjs/no-html-link-for-pages": "error",
+        "nextjs/no-head-element": "error",
+        "nextjs/no-sync-scripts": "error",
+        "nextjs/no-img-element": "error",
+        "nextjs/no-duplicate-head": "error",
+        "nextjs/no-head-import-in-document": "error",
+        "nextjs/no-document-import-in-page": "error",
+        "nextjs/no-title-in-document-head": "error",
+        "nextjs/no-typos": "error",
+        "nextjs/inline-script-id": "error",
+        "nextjs/no-assign-module-variable": "error",
+        "nextjs/no-before-interactive-script-outside-document": "error",
+        "nextjs/no-css-tags": "error",
+        "nextjs/no-page-custom-font": "error",
+        "nextjs/no-script-component-in-head": "error",
+        "nextjs/no-styled-jsx-in-document": "error",
+        "nextjs/no-unwanted-polyfillio": "error",
+        "nextjs/google-font-display": "error",
+        "nextjs/google-font-preconnect": "error",
+        "nextjs/next-script-for-ga": "error"
+      }
+    },
+    {
+      // テストスイートの独立性・再現性・仕様書としての可読性（日本語タイトル・実ファイルでの検証）を保つ。
+      // 例外（`"off"`）: `require-mock-type-parameters` は TypeScript の型推論で十分な場面でも冗長な型引数を要求し、
+      // `require-to-throw-message` は型・クラスのみを検証したいケースでノイズとなるため無効化する。
+      "files": ["**/*.test.{ts,tsx}"],
+      "plugins": [
+        "eslint",
+        "typescript",
+        "unicorn",
+        "oxc",
+        "import",
+        "node",
+        "react",
+        "vitest",
+        "jsdoc"
+      ],
+      "jsPlugins": ["./scripts/oxlint-plugin-testing.mjs"],
+      "rules": {
+        "vitest/no-focused-tests": "error",
+        "vitest/no-disabled-tests": "error",
+        "vitest/no-conditional-expect": "error",
+        "vitest/no-conditional-tests": "error",
+        "vitest/no-standalone-expect": "error",
+        "vitest/no-duplicate-hooks": "error",
+        "vitest/prefer-hooks-on-top": "error",
+        "vitest/prefer-hooks-in-order": "error",
+        "vitest/hoisted-apis-on-top": "error",
+        "vitest/valid-expect": "error",
+        "vitest/valid-expect-in-promise": "error",
+        "vitest/valid-describe-callback": "error",
+        "vitest/no-test-return-statement": "error",
+        "vitest/no-commented-out-tests": "error",
+        "vitest/consistent-vitest-vi": "error",
+        "vitest/prefer-each": "error",
+        "vitest/no-identical-title": "error",
+        "vitest/expect-expect": "error",
+        "vitest/valid-title": "error",
+        "vitest/require-mock-type-parameters": "off",
+        "vitest/require-to-throw-message": "off",
+        "testing/require-japanese-test-title": "error",
+        "testing/no-temp-test-id": "error",
+        "testing/no-fs-promises-mock": "error"
+      }
+    },
+    {
+      // E2E テストのフレーク防止と決定的実行（自動待機・Web-First アサーション・カスタムフィクスチャ経由でのテスト集中／重複回避）を担保する。
+      "files": ["e2e/**/*.ts"],
+      "jsPlugins": ["eslint-plugin-playwright"],
+      "plugins": ["eslint", "typescript", "unicorn", "oxc", "jsdoc"],
+      "rules": {
+        "playwright/no-focused-test": "error",
+        "playwright/no-skipped-test": "error",
+        "playwright/no-conditional-expect": "error",
+        "playwright/no-wait-for-timeout": "error",
+        "playwright/no-force-option": "error",
+        "playwright/no-element-handle": "error",
+        "playwright/no-eval": "error",
+        "playwright/no-page-pause": "error",
+        "playwright/prefer-web-first-assertions": "error",
+        "playwright/missing-playwright-await": "error",
+        "playwright/expect-expect": "error",
+        "playwright/no-identical-title": "error",
+        "playwright/no-networkidle": "error",
+        "playwright/no-wait-for-selector": "error",
+        "playwright/no-wait-for-navigation": "error",
+        "playwright/no-unused-locators": "error",
+        "playwright/no-useless-await": "error",
+        "playwright/no-unnecessary-assertions": "error",
+        "playwright/no-unsafe-references": "error",
+        "playwright/no-standalone-expect": "error",
+        "playwright/valid-describe-callback": "error",
+        "playwright/valid-expect": "error",
+        "playwright/valid-expect-in-promise": "error",
+        "playwright/valid-title": "error"
+      }
+    },
+    {
+      // spec ファイルの責務を「シナリオ記述と検証」に限定し、画面構造の変更耐性（POM へのロケータ集約とカスタムフィクスチャ経由の実行）および日本語仕様可読性を保つ。
+      // 例外（`allowTypeImports`）: `@playwright/test` からの型参照（`import type`）は実行時のフィクスチャ初期化に影響せず、型注釈のみに必要なため許容する。
+      "files": ["e2e/**/*.spec.ts"],
+      "jsPlugins": ["eslint-plugin-playwright", "./scripts/oxlint-plugin-testing.mjs"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@playwright/test",
+                "allowTypeImports": true,
+                "message": "In `.spec.ts` files, import `{ test, expect }` from `./fixtures/test` (custom POM fixtures) instead of `@playwright/test`."
+              }
+            ]
+          }
+        ],
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "property": "locator",
+            "message": "Direct `.locator()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByRole",
+            "message": "Direct `.getByRole()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByText",
+            "message": "Direct `.getByText()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByLabel",
+            "message": "Direct `.getByLabel()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByPlaceholder",
+            "message": "Direct `.getByPlaceholder()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByAltText",
+            "message": "Direct `.getByAltText()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByTitle",
+            "message": "Direct `.getByTitle()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "getByTestId",
+            "message": "Direct `.getByTestId()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "property": "frameLocator",
+            "message": "Direct `.frameLocator()` calls are forbidden in `.spec.ts` files. Encapsulate locators in a Page Object under `e2e/pages/`."
+          },
+          {
+            "object": "page",
+            "property": "goto",
+            "message": "Direct `page.goto()` calls are forbidden in `.spec.ts` files. Encapsulate navigation in a Page Object under `e2e/pages/`."
+          }
+        ],
+        "testing/require-japanese-test-title": "error",
+        "testing/no-temp-test-id": "error"
+      }
+    },
+    {
+      // Page Object の責務を「UI 操作とロケータ提供」に限定してアサーション混在を防ぎ、UI 実装詳細に依存しにくいユーザー視点ロケータを促す。
+      // 例外（`allowed`）: HTML `<datalist>` / `<option>` はブラウザ上で標準 ARIA ロールを持たず、Next.js 開発時エラーオーバーレイも専用データ属性でしか識別できないため、当該セレクタのみ許容する。
+      "files": ["e2e/pages/**/*.ts"],
+      "jsPlugins": ["eslint-plugin-playwright"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": ".*",
+                "importNames": ["expect"],
+                "message": "Assertions (`expect`) are forbidden inside Page Object classes (`e2e/pages/`). Expose locators or state getters and place assertions in `.spec.ts` files."
+              }
+            ]
+          }
+        ],
+        "eslint/no-restricted-globals": [
+          "error",
+          {
+            "name": "expect",
+            "message": "Assertions (`expect`) are forbidden inside Page Object classes (`e2e/pages/`). Expose locators or state getters and place assertions in `.spec.ts` files."
+          }
+        ],
+        "playwright/no-standalone-expect": "error",
+        "playwright/no-raw-locators": [
+          "error",
+          {
+            "allowed": [
+              "datalist#hashtag-suggestions",
+              "datalist#hashtag-suggestions option",
+              "[data-nextjs-dialog-overlay], [data-nextjs-dialog], [role='alertdialog']"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

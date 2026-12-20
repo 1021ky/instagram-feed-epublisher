@@ -3,7 +3,7 @@
 ## ドキュメント管理
 
 - **モノレポ/サブディレクトリからの集約**:
-  - CLI や過去のアーキテクチャの名残でサブディレクトリ（`webapp/`）に手順や環境構築情報が集約されていた場合、リポジトリルートの `README.md` を総合ポータル化し、サブディレクトリ側は固有のコンポーネント構成やコマンド一覧に絞ることで二重管理や情報の陳腐化を防げる。
+  - CLI や過去のアーキテクチャの名残でアプリ固有の手順や環境構築情報が分散していた場合、ルート `README.md` を総合ポータル化し、二重管理や情報の陳腐化を防げる。
 - **資産の可視化**:
   - `designdoc/` や Mermaid 図（ER図、フローチャート、シーケンス図）など、リポジトリ内の設計資産へのリンクをルート `README.md` に明記することで、後から参加する開発者や数ヶ月後の自分へのオンボーディングコストを大幅に下げられる。
 
@@ -46,7 +46,7 @@
 ## ネイティブアドオンと Node.js バージョン整合性 (過去の知見・撤廃済み)
 
 - **ABI 不一致とリビルド**:
-  - `better-sqlite3` などのネイティブアドオンを含む場合、ビルド時と実行時の Node.js バージョン（ABI）が異なると `ERR_DLOPEN_FAILED` が発生する。モノレポ環境ではルート直下での `pnpm rebuild <pkg>` がスキップされる場合があるため、対象パッケージのスコープを指定して `pnpm --filter <workspace> rebuild <pkg>` を実行する必要があった（※本プロジェクトではステートレス化により `better-sqlite3` は撤廃済み）。
+  - `better-sqlite3` などのネイティブアドオンを含む場合、ビルド時と実行時の Node.js バージョン（ABI）が異なると `ERR_DLOPEN_FAILED` が発生する。必要な場合は現在のパッケージルートから対象パッケージを再ビルドする（※本プロジェクトではステートレス化により `better-sqlite3` は撤廃済み）。
 - **pnpm で不要な optional peerDependencies を除外する overrides**:
   - `auto-install-peers=true`（pnpm のデフォルト動作）の環境では、ライブラリ（Better Auth 等）が宣言している optional peerDependencies（`better-sqlite3` 等）が自動的に解決・インストールされ、lockfile やコンテナ環境に残存してしまう場合がある。
   - ルート `package.json` の `pnpm.overrides` に `"package-name": "-"` を指定することで、依存関係グラフから対象パッケージを完全に除外・無効化できる。
@@ -68,10 +68,10 @@
 ## コンテナ化・Cloud Run デプロイ・Docker 開発基盤
 
 - **Next.js 15 standalone 出力とモノレポ構成**:
-  - `pnpm` ワークスペース（モノレポ）構成下では、`next.config.mjs` で `output: "standalone"` に加えて `outputFileTracingRoot: path.resolve(__dirname, "..")`（リポジトリルート）を指定することで、親ディレクトリの lockfile や共有設定が正しくトレースされ、`.next/standalone` 配下に完全な実行ファイル群が生成される。
+  - `pnpm` ワークスペース（モノレポ）構成下では、`next.config.mjs` で `output: "standalone"` に加えて `outputFileTracingRoot: path.resolve(import.meta.dirname,"..")`（リポジトリルート）を指定することで、親ディレクトリの lockfile や共有設定が正しくトレースされ、`.next/standalone` 配下に完全な実行ファイル群が生成される。
   - 静的アセット（`.next/static`）および `public` ディレクトリは standalone 出力に自動コピーされないため、Dockerfile の runner ステージで明示的に `COPY` する必要がある。また `public` ディレクトリが存在しない場合のビルド失敗を防ぐため、`.gitkeep` やワイルドカード（`public*`）による防御的コピーが有効。
 - **Docker ローカル開発におけるホットリロードとボリューム分離**:
-  - ホスト側ソースコードをバインドマウント（`-v .:/app`）する際、ホスト（macOS）の `node_modules` や `.next` でコンテナ内（Linux）の依存関係が上書きされないよう、匿名ボリューム（`/app/node_modules`, `/app/webapp/node_modules`, `/app/webapp/.next`）で保護する。
+  - ホスト側ソースコードをバインドマウント（`-v .:/app`）する際、ホスト（macOS）の `node_modules` や `.next` でコンテナ内（Linux）の依存関係が上書きされないよう、匿名ボリューム（`/app/node_modules`, `/app/node_modules`, `/app/.next`）で保護する。
   - macOS の Docker Desktop 上でのファイル変更検知を安定させるため `WATCHPACK_POLLING=true` を指定し、HTTPS 開発サーバーではコンテナ外（ホストブラウザ）からの接続を許可するため `HTTPS_HOST=0.0.0.0` にバインドする。
 - **Google Cloud Run へのキーレス CI/CD (Workload Identity Federation)**:
   - 永続的なサービスアカウントキー（JSON）を発行せず、GitHub Actions の OIDC トークンと GCP Workload Identity Pool を連携させることで、鍵漏洩リスクを排除したセキュアな自動デプロイを実現できる。
@@ -80,7 +80,7 @@
   - Alpine Linux では musl libc の制約により Playwright 公式の Chromium バイナリが動作しないため、Debian (`node:24-bookworm-slim`) をベースイメージとして採用する。
   - Dockerfile 内で `npx -y playwright@<version> install --with-deps chromium` を実行して Chromium ヘッドレスバイナリと共有ライブラリをプリインストールし、表紙レンダリング時の日本語文字化け（豆腐）を防ぐため `fonts-noto-cjk` を同時に導入する。
   - コンテナ内で Chromium を起動する際は、sandbox 権限エラーや共有メモリ不足を防ぐため `args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"]` を指定する。
-- **Next.js の公開環境変数（NEXT_PUBLIC\_*）とコンテナビルド時の注意点**:
+- **Next.js の公開環境変数（NEXT_PUBLIC\_\*）とコンテナビルド時の注意点**:
   - `NEXT_PUBLIC_*` プレフィックスの環境変数は、Next.js のビルド時（`next build`）に Webpack / Turbopack の DefinePlugin によりクライアントバンドルおよび静的生成（SSG）ページ内にインライン展開（ハードコード）される。
   - 実行時（Cloud Run 起動時や Secret Manager マウント）に注入しても、クライアントバンドルや SSG 成果物には反映されず、コード上のデフォルトフォールバック値が固定化されてしまう。
   - お問い合わせフォーム URL のような公開設定は機密情報（Secret）ではないため、Secret Manager ではなく GitHub Actions の Repository Variables（`vars`）から Dockerfile の `ARG` / `ENV` を通じてビルド時に埋め込むのが適切な設計である。
@@ -130,7 +130,7 @@
   - Dockerfile から Chromium バイナリ本体（数百MB）、OS 依存ライブラリ、apt パッケージ、および `browsers.json` 抽出・配置ワークアラウンドを全廃でき、イメージコンテンツサイズを約 118MB まで極小化。
 - **Satori におけるフォントバイナリ要件と Next.js 16 (Turbopack) 対策**:
   - Satori は Yoga による Flexbox レイアウト計算時に文字幅と折り返しを正確に測定するため、フォントバイナリ（`ArrayBuffer` / TTF・OTF・WOFF）の明示的提供が必須。
-  - `Noto Sans JP`（Bold / Regular）の TTF を `webapp/public/fonts/` に配置する。Next.js standalone ビルドは `public/` を自動コピーしないため、Dockerfile の runner ステージで `public/` を明示的に COPY 配置することでコンテナ環境へ同封・解決する。
+  - `Noto Sans JP`（Bold / Regular）の TTF を `public/fonts/` に配置する。Next.js standalone ビルドは `public/` を自動コピーしないため、Dockerfile の runner ステージで `public/` を明示的に COPY 配置することでコンテナ環境へ同封・解決する。
   - フォントファイルを動的読み込み（`readFile`）する際は、Next.js 16 (Turbopack) のプロジェクト全体トレース警告を防ぐため `/*turbopackIgnore: true*/` を付与する。
   - また、Satori の内部 wasm（`harfbuzzjs` 等）や sharp の native prebuilds をバンドラーから除外して Node.js ネイティブ環境で解決させるため、`next.config.mjs` の `serverExternalPackages` に `["@lesjoursfr/html-to-epub", "satori", "sharp"]` を指定する。
 
@@ -156,3 +156,27 @@
   - タイムアウト（`AbortSignal.timeout`）、Exponential Backoff リトライ（`p-retry`）、エラー分類、トークン秘匿（`[REDACTED]`）、構造化ロギングは `meta-api-client.ts` に集約し、`/me/media` 固有のフィールドやページング制御のみを `graph-client.ts` に持たせることで、将来 `/me` や `/{media-id}/children` 等の他エンドポイントを追加する際も安全に共通基盤を再利用できる。
 - **Vitest における `vi.restoreAllMocks()` とトップレベル `vi.mock()` の相互作用**:
   - `vi.mock("...", () => ({ fn: vi.fn().mockResolvedValue(...) }))` のようにファクトリ内で初期実装を与えている場合、テスト後に `vi.restoreAllMocks()` を呼ぶとモック実装がリセットされ、2つ目以降のテストで返り値が `undefined` になる。`beforeEach` 内で `vi.mocked(fn).mockResolvedValue(...)` を毎回明示的に設定することでテスト間の順序依存を排除できる。
+
+## 2026-10-25: Issue #35 ハッシュタグ候補機能 & Playwright E2E（OpenAPI モック + Agent-SOP）実装で得た知見
+
+- **Next.js App Router の `#__next-route-announcer__` と Playwright `getByRole('alert')` の衝突**:
+  - Next.js App Router はクライアント遷移時にスクリーンリーダー通知用の空要素 `<div role="alert" aria-live="assertive" id="__next-route-announcer__"></div>` を DOM 上に常駐させる。
+  - そのため、エラーバナー非表示を検証しようとして無条件の `expect(page.getByRole("alert")).toBeHidden()` を実行すると、`#__next-route-announcer__` にマッチして失敗する。アプリケーション固有のエラーバナーを検証する際は `page.getByRole("alert").filter({ hasText: "✕" })` のように表示コンテンツや親ランドマークで絞り込むこと。
+- **ローディング状態 E2E テストでの非同期ゲート（Promise Latch）活用**:
+  - ローディングスピナーの表示確認に `setTimeout` や `waitForTimeout` を使うと CI の負荷次第で Flaky になる。Playwright の `page.route()` 内で `arrived` Promise と `release()` 関数を持つゲート（Latch）を返す Custom Fixture を用意すれば、(1) リクエスト到達確定 → (2) ローディング表示アサート → (3) `release()` で実 BFF / モックサーバーへ通過 → (4) 完了表示アサート、を待機時間ゼロ・競合ゼロで決定論的に検証できる。
+- **外部 OAuth / Graph API を伴う Next.js アプリのフルスタック E2E 構成**:
+  - `META_GRAPH_API_BASE_URL` や OAuth エンドポイント URL を環境変数で差し替え可能にし、OpenAPI 3.1 スキーマを実行時検証するローカルモックサーバーを `playwright.config.ts` の `webServer` 配列で同時起動（開発用 `:3000` と分離した `:3100` を使用）することで、本番 Instagram に一切アクセスせず Better Auth の暗号化 JWE セッション発行から Route Handler 集計まで一気通貫で安全に E2E 検証できる。
+- **環境変数によるベース URL オーバーライドの境界値正規化**:
+  - `envValue.trim()` が非空かを先に判定してから `.replace(/\/+$/, "")` で末尾スラッシュを除去すると、`META_GRAPH_API_BASE_URL="/"` や `"  ///  "` が設定された際に `""`（空文字）を返してしまい、後続の `new URL(...)` で実行時例外となる。
+  - 必ず `trim()` と末尾 `/` 除去の**両方を行った後の文字列**が空でないかを判定し、空になる場合は本番デフォルト URL へ安全にフォールバックさせること。
+- **V8 の非標準 `Date.parse()` 推測挙動とタイムスタンプソートの全順序性担保**:
+  - V8（Node.js / Chromium）の `Date.parse()` は、`"not-a-timestamp-2"` のように末尾に `-1`〜`-12` を含む任意の非日時文字列を「2001年1月〜12月」の有効な日時として推測パースしてしまう。
+  - ISO 8601 日時文字列を比較する処理では `^\d{4}-\d{2}-\d{2}` の先頭一致を必須としたうえで、不正値を `-Infinity` に正規化して有限タイムスタンプより常に後ろへ配置することで、有効日時と不正文字列が混在しても例外を投げず厳密な弱順序（Strict Weak Ordering）を維持できる。
+
+## 2026-12-15: Issue #220 プロキシ環境下の `pnpm docker:build` TLS 証明書エラー調査で得た知見
+
+- **BuildKit の `AuthProvider.FetchToken` コールバックと macOS 側 Go バイナリの `SSL_CERT_FILE` 無視**:
+  - `docker build` 時に `failed to fetch oauth token: Post "https://auth.docker.io/token": tls: failed to verify certificate: x509: “auth.docker.io” certificate is not trusted`（カーリークォート付き）が出る場合、失敗しているのは Colima VM 側（Ubuntu `dockerd`）ではなく、BuildKit からコールバックされる **macOS ホスト側の `docker-buildx` クライアント**（macOS `Security.framework` によるエラー）。
+  - `docker-buildx` / `docker` の `go.mod` が `go 1.27` 未満で宣言されている間は `DefaultGODEBUG=...,x509sslcertoverrideplatform=0` が埋め込まれており、macOS 上では `SSL_CERT_FILE` を無視してキーチェーンのみを参照するため、起動ごとに鍵が変わる動的 CA（`antigravity CA`）を拒絶する。
+  - Colima VM 内の `dockerd` にはプロキシが引き継がれていないため、Colima の `provision` へ CA 証明書を入れても解決しない。また、Docker Hub 匿名トークン（`expires_in: 300` 秒）のキャッシュ残存有無で成功・失敗が揺れる。
+  - 一時的なツール間の噛み合わせを吸収する `GODEBUG` ラッパーをリポジトリへ抱えると保守負荷が高いため、コード側にはワークアラウンドを持たず（パターン 1-b）、エージェントシェルで失敗した場合はホスト通常ターミナルから `pnpm verify` / `git push` を実行し、上流（`docker-buildx` の `go 1.27` 化または Antigravity 更新）での解消を待つ方針とした。

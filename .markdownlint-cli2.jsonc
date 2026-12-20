@@ -7,6 +7,16 @@
       "siblings_only": true,
     },
   },
-  "globs": ["**/*.md"],
-  "ignores": ["**/node_modules/**", "**/.next/**", "**/build/**", "**/dist/**", "**/.git/**"],
+  "globs": ["**/*.md", ".agent/**/*.md", ".github/**/*.md"],
+  "ignores": [
+    "**/node_modules/**",
+    "**/.next/**",
+    "**/.next-e2e/**",
+    "**/build/**",
+    "**/dist/**",
+    "**/.git/**",
+    "**/CLAUDE.md",
+    "**/test-results/**",
+    "**/playwright-report/**",
+  ],
 }

@@ -1,0 +1,286 @@
+/**
+ * @file AST 固有アーキテクチャ制約カスタム Oxlint プラグイン（`oxlint-plugin-architecture.mjs`）の
+ * `RuleTester` による単体テスト。
+ *
+ * 組み込みルール・外部プラグインの設定（`.oxlintrc.json`）が期待どおり発火するかを確かめる
+ * `oxlint 設定テスト` はリポジトリに置かず、設定変更時に使い捨てで実施して PR 本文へ記録する方針（#182）。
+ */
+import { RuleTester } from "oxlint/plugins-dev";
+import { describe, it } from "vitest";
+import { rules } from "./oxlint-plugin-architecture.mjs";
+
+/** RuleTester の動的スイート名を Vitest の describe へ委譲するためのエイリアス */
+const registerSuite = describe;
+RuleTester.describe = (text: string, fn: () => void) => {
+  const label =
+    text === "valid"
+      ? "正常系（許可されるコード）"
+      : text === "invalid"
+        ? "異常系（違反として検出されるコード）"
+        : text;
+  return registerSuite(label, fn);
+};
+RuleTester.it = it;
+
+/** TypeScript / TSX 構文で AST 固有アーキテクチャルールを検証するための Oxlint RuleTester インスタンス */
+const ruleTester = new RuleTester({
+  languageOptions: {
+    sourceType: "module",
+    parserOptions: {
+      lang: "tsx",
+    },
+  },
+});
+
+describe("AST 固有アーキテクチャ制約 Oxlint プラグイン (oxlint-plugin-architecture)", () => {
+  ruleTester.run(
+    "バレルファイルでのワイルドカード再エクスポート禁止ルール (no-wildcard-reexport)",
+    rules["no-wildcard-reexport"],
+    {
+      valid: [
+        {
+          name: "バレルファイルでの明示的な名前付きエクスポートを許可する",
+          filename: "/repo/src/features/auth/index.ts",
+          code: 'export { LoginCard, type LoginCardProps } from "./ui/LoginCard";',
+        },
+        {
+          name: "index.server.ts での明示的な名前付きエクスポートを許可する",
+          filename: "/repo/src/lib/epub/index.server.ts",
+          code: 'import "server-only"; export { generateFeedEpub } from "./composition";',
+        },
+        {
+          name: "index.ts / index.server.ts 以外のファイルは対象外とする",
+          filename: "/repo/src/lib/client/instagram.ts",
+          code: 'export * from "@/lib/instagram";',
+        },
+      ],
+      invalid: [
+        {
+          name: "index.ts での export * from を禁止する",
+          filename: "/repo/src/features/auth/index.ts",
+          code: 'export * from "./model/profile";',
+          errors: [{ message: /Wildcard re-export \(`export \*`\) is forbidden/ }],
+        },
+        {
+          name: "index.server.ts での export * from を禁止する",
+          filename: "/repo/src/lib/instagram/index.server.ts",
+          code: 'export * from "./media-feed-service";',
+          errors: [{ message: /Wildcard re-export \(`export \*`\) is forbidden/ }],
+        },
+      ],
+    },
+  );
+
+  ruleTester.run(
+    "実装ファイル先頭の @file ヘッダ必須ルール (require-file-header)",
+    rules["require-file-header"],
+    {
+      valid: [
+        {
+          name: "先頭 JSDoc に具体的な @file 説明文がある実装ファイルを許可する",
+          filename: "/repo/src/features/feed/model/selection.ts",
+          code: "/**\n * @file 投稿一覧の選択判定と状態更新を行う。\n */\nexport const count = 1;",
+        },
+        {
+          name: "テストファイルは @file 必須チェックの対象外とする",
+          filename: "/repo/src/features/feed/model/selection.test.ts",
+          code: 'import { describe } from "vitest";',
+        },
+        {
+          name: "型宣言ファイル (.d.ts) は @file 必須チェックの対象外とする",
+          filename: "/repo/src/types/custom.d.ts",
+          code: "export type Example = string;",
+        },
+      ],
+      invalid: [
+        {
+          name: "先頭 JSDoc が無い実装ファイルを禁止する",
+          filename: "/repo/src/features/feed/model/selection.ts",
+          code: "export const count = 1;",
+          errors: [{ message: /must start with a JSDoc header containing `@file/ }],
+        },
+        {
+          name: "先頭 JSDoc に @file タグが含まれない実装ファイルを禁止する",
+          filename: "/repo/src/components/atoms/FilterChip.tsx",
+          code: "/**\n * フィルターチップ\n */\nexport function FilterChip() { return null; }",
+          errors: [{ message: /must start with a JSDoc header containing `@file/ }],
+        },
+        {
+          name: "@file タグの後に説明文が空の実装ファイルを禁止する",
+          filename: "/repo/src/lib/format/date.ts",
+          code: "/**\n * @file   \n */\nexport function formatDate() { return ''; }",
+          errors: [{ message: /must start with a JSDoc header containing `@file/ }],
+        },
+      ],
+    },
+  );
+
+  ruleTester.run(
+    "公開・非公開シンボルの TSDoc/JSDoc 必須ルール (require-jsdoc)",
+    rules["require-jsdoc"],
+    {
+      valid: [
+        {
+          name: "公開・非公開の function / interface / type / class に JSDoc があるコードを許可する",
+          filename: "/repo/src/lib/epub/example.ts",
+          code: [
+            "/** @file サンプル実装ファイル。 */",
+            "/** 内部用の設定型。 */",
+            "type InternalConfig = { limit: number };",
+            "/** 公開用のオプション契約。 */",
+            "export interface PublicOptions { name: string }",
+            "/** 非公開の内部ヘルパー関数。 */",
+            "function normalizeLimit(limit: number): number { return Math.max(1, limit); }",
+            "/** 公開エントリ関数。 */",
+            "export function executeTask(opts: PublicOptions, cfg: InternalConfig) {",
+            "  return `${opts.name}:${normalizeLimit(cfg.limit)}`;",
+            "}",
+            "/** サービスクラス。 */",
+            "class InternalRunner {",
+            "  /** 実行メソッド。 */",
+            "  run(): void {}",
+            "}",
+            "export { InternalRunner };",
+          ].join("\n"),
+        },
+        {
+          name: "トップレベルのアロー関数定数および export default 関数に JSDoc があるコードを許可する",
+          filename: "/repo/src/components/atoms/SampleView.tsx",
+          code: [
+            "/** @file サンプルコンポーネント。 */",
+            "/** ラベル整形用のモジュールスコープ関数。 */",
+            "const formatLabel = (text: string) => text.trim();",
+            "/** デフォルトエクスポートのコンポーネント。 */",
+            "export default function SampleView() {",
+            "  const handleClick = () => formatLabel('ok');",
+            "  return <button onClick={handleClick}>OK</button>;",
+            "}",
+          ].join("\n"),
+        },
+        {
+          name: "テストファイルは JSDoc 必須チェックの対象外とする",
+          filename: "/repo/src/lib/epub/example.test.ts",
+          code: "function helperWithoutDoc() { return 1; }\ntype LocalType = string;",
+        },
+        {
+          name: "型宣言ファイル (.d.ts) は JSDoc 必須チェックの対象外とする",
+          filename: "/repo/src/types/global.d.ts",
+          code: "export interface CustomGlobal { flag: boolean }",
+        },
+      ],
+      invalid: [
+        {
+          name: "非公開（非 export）の function に JSDoc が無い場合を禁止する",
+          filename: "/repo/src/lib/epub/helper.ts",
+          code: [
+            "/** @file ヘルパーモジュール。 */",
+            'import path from "node:path";',
+            "function resolvePath(name: string) { return path.join('/tmp', name); }",
+          ].join("\n"),
+          errors: [
+            { message: /Function `resolvePath` must have a preceding TSDoc\/JSDoc comment/ },
+          ],
+        },
+        {
+          name: "公開（export）の function に JSDoc が無い場合を禁止する",
+          filename: "/repo/src/lib/epub/public-fn.ts",
+          code: [
+            "/** @file 公開モジュール。 */",
+            'import path from "node:path";',
+            "export function buildPath(name: string) { return path.join('/tmp', name); }",
+          ].join("\n"),
+          errors: [{ message: /Function `buildPath` must have a preceding TSDoc\/JSDoc comment/ }],
+        },
+        {
+          name: "非公開の type および公開の interface に JSDoc が無い場合を禁止する",
+          filename: "/repo/src/lib/epub/models.ts",
+          code: [
+            "/** @file 型定義モジュール。 */",
+            'import type { ReactNode } from "react";',
+            "type InternalId = string;",
+            "export interface CardProps { children: ReactNode }",
+          ].join("\n"),
+          errors: [
+            { message: /Type alias `InternalId` must have a preceding TSDoc\/JSDoc comment/ },
+            { message: /Interface `CardProps` must have a preceding TSDoc\/JSDoc comment/ },
+          ],
+        },
+        {
+          name: "モジュールトップレベルのアロー関数定数に JSDoc が無い場合を禁止する",
+          filename: "/repo/src/lib/epub/arrow.ts",
+          code: [
+            "/** @file アロー関数モジュール。 */",
+            'import path from "node:path";',
+            "const toPosix = (p: string) => p.split(path.sep).join('/');",
+            "export const formatName = (name: string) => toPosix(name);",
+          ].join("\n"),
+          errors: [
+            { message: /Function `toPosix` must have a preceding TSDoc\/JSDoc comment/ },
+            { message: /Function `formatName` must have a preceding TSDoc\/JSDoc comment/ },
+          ],
+        },
+        {
+          name: "import が無く先頭の @file JSDoc の直後に JSDoc 無し関数がある場合を禁止する（@file 流用防止）",
+          filename: "/repo/src/lib/epub/no-import.ts",
+          code: "/**\n * @file import を持たないファイル。\n */\nfunction computeSum(a: number, b: number) { return a + b; }",
+          errors: [{ message: /Function `computeSum` must have a preceding TSDoc\/JSDoc comment/ }],
+        },
+        {
+          name: "通常のブロックコメント (/* ... */) や行コメント (//) や空の JSDoc (/** */) のみの場合を禁止する",
+          filename: "/repo/src/lib/epub/invalid-comments.ts",
+          code: [
+            "/** @file コメント種別検証。 */",
+            "// 行コメントのみ",
+            "function lineCommentOnly() {}",
+            "/* 通常のブロックコメントのみ */",
+            "function blockCommentOnly() {}",
+            "/**   */",
+            "function emptyJsDoc() {}",
+          ].join("\n"),
+          errors: [
+            { message: /Function `lineCommentOnly` must have a preceding TSDoc\/JSDoc comment/ },
+            { message: /Function `blockCommentOnly` must have a preceding TSDoc\/JSDoc comment/ },
+            { message: /Function `emptyJsDoc` must have a preceding TSDoc\/JSDoc comment/ },
+          ],
+        },
+      ],
+    },
+  );
+
+  ruleTester.run(
+    "BFF Route Handler の catch 内生エラー JSON 禁止ルール (no-raw-error-json-in-api-route)",
+    rules["no-raw-error-json-in-api-route"],
+    {
+      valid: [
+        {
+          name: "catch ブロックで共通 toApiErrorResponse へ委譲することを許可する",
+          filename: "/repo/app/api/instagram/media/route.ts",
+          code: 'export async function GET() { try { return NextResponse.json({ items: [] }); } catch (error) { return toApiErrorResponse(error, logger, "failed"); } }',
+        },
+        {
+          name: "try ブロック内の正常 JSON レスポンスを許可する",
+          filename: "/repo/app/api/user/delete/route.ts",
+          code: 'export async function POST() { try { return NextResponse.json({ ok: true }); } catch (error) { return toApiErrorResponse(error, logger, "failed"); } }',
+        },
+        {
+          name: "Better Auth 管理下の /api/auth ルートは対象外とする",
+          filename: "/repo/app/api/auth/[...all]/route.ts",
+          code: 'export async function GET() { try { return null; } catch { return NextResponse.json({ error: "x" }, { status: 500 }); } }',
+        },
+        {
+          name: "src/lib/http/error-response.ts 自体での NextResponse.json({ error }) は対象外とする",
+          filename: "/repo/src/lib/http/error-response.ts",
+          code: 'export function handle() { try { return null; } catch { return NextResponse.json({ error: "x" }, { status: 500 }); } }',
+        },
+      ],
+      invalid: [
+        {
+          name: "BFF Route Handler の catch 内で NextResponse.json({ error: ... }) を手書きすることを禁止する",
+          filename: "/repo/app/api/instagram/hashtags/route.ts",
+          code: 'export async function GET() { try { return NextResponse.json({ hashtags: [] }); } catch (error) { return NextResponse.json({ error: "failed" }, { status: 401 }); } }',
+          errors: [{ message: /must not hand-write `NextResponse\.json\(\{ error: \.\.\. \}\)`/ }],
+        },
+      ],
+    },
+  );
+});

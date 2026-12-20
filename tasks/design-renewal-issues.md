@@ -11,10 +11,10 @@ flowchart TD
     I1["【Phase 1: 共通基盤】 #39<br/>Tailwind CSS v4 + Lucide導入 & モバイル共通基盤<br/>(共通型定義・ディレクトリ構造・100dvh・Safe Area)"]
 
     subgraph Parallel["【Phase 2: 完全並列実装ゾーン】（担当ファイルが独立・競合ゼロ）"]
-        I2["#40: ナビゲーション & ログイン画面<br/>📁 webapp/src/components/auth/<br/>(Navbar, LoginCard, デモデータ注入, WebView誘導)"]
-        I3["#41: Step 1 (絞り込み) & Step 2 (投稿選択)<br/>📁 webapp/src/components/feed/<br/>(FilterStep, PostCard, StickyActionBar)"]
-        I4["#42: Step 3 (装丁・表紙カスタムUI)<br/>📁 webapp/src/components/epub/<br/>(EpubCustomizeStep, CoverThemeSelector)"]
-        I5["#43: サーバー側EPUB生成APIの拡張<br/>📁 webapp/src/lib/epub/, webapp/app/api/epub/<br/>(表紙テーマ・選択投稿反映・並び順 ※いいね数は除外)"]
+        I2["#40: ナビゲーション & ログイン画面<br/>📁 src/components/auth/<br/>(Navbar, LoginCard, デモデータ注入, WebView誘導)"]
+        I3["#41: Step 1 (絞り込み) & Step 2 (投稿選択)<br/>📁 src/components/feed/<br/>(FilterStep, PostCard, StickyActionBar)"]
+        I4["#42: Step 3 (装丁・表紙カスタムUI)<br/>📁 src/components/epub/<br/>(EpubCustomizeStep, CoverThemeSelector)"]
+        I5["#43: サーバー側EPUB生成APIの拡張<br/>📁 src/lib/epub/, app/api/epub/<br/>(表紙テーマ・選択投稿反映・並び順 ※いいね数は除外)"]
     end
 
     I6["【Phase 3: 画面統合】 #44<br/>page.tsx での3ステップ進行・状態連携"]
@@ -43,17 +43,17 @@ flowchart TD
 ### ゴール & 作業内容
 
 1. **パッケージ追加 (Exact Version)**:
-   - `@tailwindcss/postcss`, `tailwindcss`, `lucide-react` を `webapp/package.json` に追加。
+   - `@tailwindcss/postcss`, `tailwindcss`, `lucide-react` を `package.json` に追加。
 2. **Tailwind CSS v4 設定**:
-   - `webapp/app/globals.css` に Tailwind v4 インポートディレクティブを設定。
+   - `app/globals.css` に Tailwind v4 インポートディレクティブを設定。
    - モバイル向けのビューポート高さ（`100dvh`）や iOS セーフエリア（`env(safe-area-inset-bottom)`）ユーティリティを定義。
 3. **共通型定義の作成**:
-   - `webapp/src/types/ui.ts`（フィルター条件、EPUB設定、投稿アイテム、デモデータ型など）。
+   - `src/types/ui.ts`（フィルター条件、EPUB設定、投稿アイテム、デモデータ型など）。
 4. **ディレクトリ雛形の作成**:
-   - `webapp/src/components/auth/`
-   - `webapp/src/components/feed/`
-   - `webapp/src/components/epub/`
-   - `webapp/src/components/common/`
+   - `src/components/auth/`
+   - `src/components/feed/`
+   - `src/components/epub/`
+   - `src/components/common/`
 
 ### 受入基準 (Acceptance Criteria)
 
@@ -64,10 +64,10 @@ flowchart TD
 
 ### 変更対象ファイル
 
-- `webapp/package.json`
-- `webapp/pnpm-lock.yaml`
-- `webapp/app/globals.css`
-- `webapp/src/types/ui.ts` (新規)
+- `package.json`
+- `pnpm-lock.yaml`
+- `app/globals.css`
+- `src/types/ui.ts` (新規)
 
 ---
 
@@ -103,10 +103,10 @@ flowchart TD
 
 ### 変更対象ファイル
 
-- `webapp/src/components/auth/Navbar.tsx` (新規)
-- `webapp/src/components/auth/LoginCard.tsx` (新規)
-- `webapp/src/components/auth/InAppBrowserAlert.tsx` (新規)
-- `webapp/src/lib/demo/sampleData.ts` (新規)
+- `src/components/auth/Navbar.tsx` (新規)
+- `src/components/auth/LoginCard.tsx` (新規)
+- `src/components/auth/InAppBrowserAlert.tsx` (新規)
+- `src/lib/demo/sampleData.ts` (新規)
 
 ---
 
@@ -145,10 +145,10 @@ flowchart TD
 
 ### 変更対象ファイル
 
-- `webapp/src/components/feed/FeedFilterStep.tsx` (新規)
-- `webapp/src/components/feed/PostListStep.tsx` (新規)
-- `webapp/src/components/feed/PostCard.tsx` (新規)
-- `webapp/src/components/feed/StickyActionBar.tsx` (新規)
+- `src/components/feed/FeedFilterStep.tsx` (新規)
+- `src/components/feed/PostListStep.tsx` (新規)
+- `src/components/feed/PostCard.tsx` (新規)
+- `src/components/feed/StickyActionBar.tsx` (新規)
 
 ---
 
@@ -182,9 +182,9 @@ Kindle や電子書籍リーダーで美しく読める電子書籍に仕立て�
 
 ### 変更対象ファイル
 
-- `webapp/src/components/epub/EpubCustomizeStep.tsx` (新規)
-- `webapp/src/components/epub/CoverThemeSelector.tsx` (新規)
-- `webapp/src/components/epub/ExportModal.tsx` (新規)
+- `src/components/epub/EpubCustomizeStep.tsx` (新規)
+- `src/components/epub/CoverThemeSelector.tsx` (新規)
+- `src/components/epub/ExportModal.tsx` (新規)
 
 ---
 
@@ -219,11 +219,11 @@ Kindle や電子書籍リーダーで美しく読める電子書籍に仕立て�
 
 ### 変更対象ファイル
 
-- `webapp/src/lib/epub/types.ts`
-- `webapp/src/lib/epub/epub-builder.ts`
-- `webapp/src/lib/epub/themes.ts` (新規: 表紙テーマ定義)
-- `webapp/app/api/epub/route.ts`
-- `webapp/src/lib/epub/__tests__/epub-builder.test.ts`
+- `src/lib/epub/types.ts`
+- `src/lib/epub/epub-builder.ts`
+- `src/lib/epub/themes.ts` (新規: 表紙テーマ定義)
+- `app/api/epub/route.ts`
+- `src/lib/epub/__tests__/epub-builder.test.ts`
 
 ---
 
@@ -235,7 +235,7 @@ Kindle や電子書籍リーダーで美しく読める電子書籍に仕立て�
 
 ### 目的・背景
 
-Issue #2 〜 #5 で独立して開発された各コンポーネントを `webapp/app/page.tsx` に集約し、スムーズなステップ進行・データ受け渡し・API 呼び出しを結合する。
+Issue #2 〜 #5 で独立して開発された各コンポーネントを `app/page.tsx` に集約し、スムーズなステップ進行・データ受け渡し・API 呼び出しを結合する。
 
 ### ゴール & 作業内容
 
@@ -255,7 +255,7 @@ Issue #2 〜 #5 で独立して開発された各コンポーネントを `webap
 
 ### 変更対象ファイル
 
-- `webapp/app/page.tsx`
+- `app/page.tsx`
 
 ---
 
@@ -289,5 +289,5 @@ Issue #2 〜 #5 で独立して開発された各コンポーネントを `webap
 
 ### 変更対象ファイル
 
-- `webapp/playwright.config.ts`
-- `webapp/e2e/...`
+- `playwright.config.ts`
+- `e2e/...`

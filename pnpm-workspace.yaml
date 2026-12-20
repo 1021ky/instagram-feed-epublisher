@@ -1,9 +1,4 @@
-packages:
-  - webapp
-
-onlyBuiltDependencies:
-  - esbuild
-  - sharp
-
+allowBuilds:
+  puppeteer: true
 patchedDependencies:
-  "@lesjoursfr/html-to-epub": patches/@lesjoursfr__html-to-epub.patch
+  "@lesjoursfr/html-to-epub@6.2.3": patches/@lesjoursfr__html-to-epub@6.2.3.patch
