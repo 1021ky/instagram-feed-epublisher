@@ -59,7 +59,7 @@
   },
   "devDependencies": {
     "@mermaid-js/mermaid-cli": "12.2.0",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "@redocly/cli": "2.84.0",
     "@tailwindcss/postcss": "4.3.3",
     "@types/node": "26.6.11",
