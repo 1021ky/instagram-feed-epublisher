@@ -73,4 +73,42 @@ test.describe("Step 3: EPUB 生成とダウンロード", () => {
     await epubExportPage.closeModal();
     await expect(epubExportPage.completedBanner).toBeVisible();
   });
+
+  test("ログイン後にカスタム表紙画像とまえがき・あとがき・著者紹介（アイコン付き）を設定してEPUBを生成・ダウンロードできること", async ({
+    topLoginPage,
+    feedFilterPage,
+    epubExportPage,
+  }) => {
+    await topLoginPage.goto();
+    await topLoginPage.loginWithInstagram();
+
+    await feedFilterPage.selectHashtagChip("京都カフェ");
+    await feedFilterPage.submitFilter();
+    await expect(epubExportPage.generateButton).toContainText("(3件収録)");
+
+    await epubExportPage.uploadValidCustomCover();
+    await expect(epubExportPage.customCoverPreviewImage).toBeVisible();
+
+    await epubExportPage.fillEditorialPages({
+      preface: "はじめに。京都のカフェ巡りをまとめました。",
+      afterword: "最後までご覧いただきありがとうございました。",
+      authorIntroduction: "日々のカフェ写真と記録を発信しています。",
+    });
+
+    const download = await epubExportPage.generateAndWaitForDownload();
+    const artifact = await epubExportPage.readDownloadedEpubMetadata(download);
+
+    expect(artifact.fileName).toBe("instagram-feed.epub");
+    expect(artifact.byteLength).toBeGreaterThan(1024);
+    expect(artifact.isZipArchive).toBe(true);
+    expect(artifact.hasEpubMimetype).toBe(true);
+    expect(artifact.entryNames.some((name) => name.includes("preface-1.xhtml"))).toBe(true);
+    expect(artifact.entryNames.some((name) => name.includes("afterword-1.xhtml"))).toBe(true);
+    expect(artifact.entryNames.some((name) => name.includes("author-intro-1.xhtml"))).toBe(true);
+    expect(
+      artifact.entryNames.some((name) => name.endsWith(".jpeg") || name.endsWith(".jpg")),
+    ).toBe(true);
+
+    await expect(epubExportPage.completedHeading).toBeVisible();
+  });
 });

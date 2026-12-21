@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { applyFeedFilter, type FeedFilter, type InstagramMedia } from "@/lib/instagram";
-import type { FetchMediaBinaries } from "@/lib/instagram/index.server";
+import type { FetchAuthorAvatar, FetchMediaBinaries } from "@/lib/instagram/index.server";
 import { EpubRequestValidationError, type NormalizedEpubRequest } from "./epub-request.schema";
 import { buildEpub } from "./internal/epub-builder";
 import { prepareEpubMaterials } from "./internal/epub-material-preparer";
@@ -25,6 +25,8 @@ export interface EpubGeneratorDeps {
   fetchItems: FetchMediaItems;
   /** EPUB に収録するメディアのバイナリを取得する関数 */
   fetchMediaBinaries: FetchMediaBinaries;
+  /** 著者紹介ページ用のプロフィールアイコンを取得する関数（未指定時はアイコンなし） */
+  fetchAuthorAvatar?: FetchAuthorAvatar;
   /** 作業用一時ディレクトリのプレフィックス */
   tempPrefix: string;
 }
@@ -35,6 +37,8 @@ export type RenderEpubDeps = {
   tempPrefix: string;
   /** EPUB に収録するメディアのバイナリを取得する関数 */
   fetchMediaBinaries: FetchMediaBinaries;
+  /** 著者紹介ページ用のプロフィールアイコンを取得する関数（未指定時はアイコンなし） */
+  fetchAuthorAvatar?: FetchAuthorAvatar;
 };
 
 /**
@@ -75,7 +79,12 @@ export function selectMediaItems(
 export async function renderEpubToBuffer(input: EpubInput, deps: RenderEpubDeps): Promise<Buffer> {
   const workDir = await mkdtemp(path.join(os.tmpdir(), deps.tempPrefix));
   try {
-    const materials = await prepareEpubMaterials(input, workDir, deps.fetchMediaBinaries);
+    const materials = await prepareEpubMaterials(
+      input,
+      workDir,
+      deps.fetchMediaBinaries,
+      deps.fetchAuthorAvatar,
+    );
     const epubPath = await buildEpub(materials, workDir);
     return await readFile(epubPath);
   } finally {
@@ -110,6 +119,7 @@ export async function generateEpub(
       items: selectedItems,
       metadata: payload.metadata,
       coverTheme: payload.coverTheme,
+      ...(payload.coverImageDataUrl ? { coverImageDataUrl: payload.coverImageDataUrl } : {}),
       sortOrder: payload.sortOrder,
       chapterTitleTemplate: payload.chapterTitleTemplate,
       timeZone: payload.timeZone,

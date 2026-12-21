@@ -66,6 +66,17 @@ function EpubExportHarness({
         }
       />
 
+      <input aria-label="カスタム表紙画像" ref={epubExport.coverInputRef} type="file" />
+      <output data-testid="cover-mode">{epubExport.customSettings.coverMode ?? "theme"}</output>
+      <output data-testid="cover-errors">{epubExport.coverErrors.join("|")}</output>
+      <output data-testid="cover-preview">{epubExport.coverPreviewUrl ?? ""}</output>
+
+      <button type="button" onClick={() => epubExport.setCoverMode("custom")}>
+        カスタム表紙モード
+      </button>
+      <button type="button" onClick={() => epubExport.setCoverMode("theme")}>
+        テーマ表紙モード
+      </button>
       <button type="button" onClick={() => setUsername("alice")}>
         aliceでログイン
       </button>
@@ -97,7 +108,7 @@ function EpubExportHarness({
       <button type="button" onClick={epubExport.closeModal}>
         モーダルを閉じる
       </button>
-      <button type="button" onClick={epubExport.resetExportState}>
+      <button type="button" onClick={() => epubExport.resetExportState()}>
         リセット
       </button>
     </div>
@@ -250,4 +261,21 @@ describe("EPUB 書き出し状態フックの振る舞い (useEpubExport)", () =
       expect("items" in sentBody).toBe(false);
     },
   );
+
+  it("カスタム表紙モードで画像未選択のまま生成すると送信をブロックし入力欄へフォーカス誘導すること", async () => {
+    const fetchMock = vi.fn();
+    globalThis.fetch = fetchMock;
+    const onError = vi.fn();
+    const screen = await render(<EpubExportHarness initialUsername="alice" onError={onError} />);
+
+    await screen.getByRole("button", { name: "カスタム表紙モード" }).click();
+    await screen.getByRole("button", { name: "EPUB生成" }).click();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith("カスタム表紙画像を選択してください。");
+    await expect
+      .element(screen.getByTestId("cover-errors"))
+      .toHaveTextContent("カスタム表紙画像を選択してください。");
+    await expect.element(screen.getByLabelText("カスタム表紙画像")).toHaveFocus();
+  });
 });

@@ -73,7 +73,7 @@ export const CAPTION_MAX_LINE_WIDTH_PX = Math.floor(
 );
 
 /** 1 ページあたりの安全許容高さ（px: 1696 * 0.85 = 1441） */
-const CAPTION_SAFE_CONTENT_HEIGHT_PX = Math.floor(
+export const CAPTION_SAFE_CONTENT_HEIGHT_PX = Math.floor(
   CAPTION_CONTENT_HEIGHT_PX * PAGE_HEIGHT_SAFETY_RATIO,
 );
 
@@ -81,16 +81,16 @@ const CAPTION_SAFE_CONTENT_HEIGHT_PX = Math.floor(
 export const CAPTION_BODY_FONT_SIZE_PX = 38;
 
 /** 本文 1 行あたりの高さ（px: 38 * 1.65 = 62.7） */
-const CAPTION_BODY_LINE_HEIGHT_PX = CAPTION_BODY_FONT_SIZE_PX * 1.65;
+export const CAPTION_BODY_LINE_HEIGHT_PX = CAPTION_BODY_FONT_SIZE_PX * 1.65;
 
 /** 見出しフォントサイズ（px・book_layout/layout.css の `.caption-title` と一致） */
 export const CAPTION_TITLE_FONT_SIZE_PX = 48;
 
 /** 見出し 1 行あたりの高さ（px: 48 * 1.35 = 64.8） */
-const CAPTION_TITLE_LINE_HEIGHT_PX = CAPTION_TITLE_FONT_SIZE_PX * 1.35;
+export const CAPTION_TITLE_LINE_HEIGHT_PX = CAPTION_TITLE_FONT_SIZE_PX * 1.35;
 
 /** 見出しの下部パディング・下マージン・枠線分の固定高さ（px: 24 + 40 + 2 = 66） */
-const CAPTION_TITLE_CHROME_HEIGHT_PX = 24 + 40 + 2;
+export const CAPTION_TITLE_CHROME_HEIGHT_PX = 24 + 40 + 2;
 
 /** 最終ページの元投稿リンク領域高さ（px: margin-top 40 + padding-top 24 + border 1 + 30 * 1.5 = 110） */
 const CAPTION_POST_LINK_HEIGHT_PX = 40 + 24 + 1 + 30 * 1.5;
@@ -142,7 +142,7 @@ export function createMeasurementFontFromBuffer(buffer: Uint8Array): FontkitFont
 /**
  * 幅計測に用いる本文・見出しフォントを遅延ロードしてキャッシュします。
  */
-function getMeasurementFonts(): CaptionMeasurementFonts {
+export function getMeasurementFonts(): CaptionMeasurementFonts {
   if (cachedMeasurementFonts) {
     return cachedMeasurementFonts;
   }
@@ -267,7 +267,7 @@ function splitOversizedToken(
 /**
  * 1 論理行を Unicode UAX #14（`linebreak`）と実フォント幅（`fontkit`）で安全幅以内の視覚行配列へ折り返します。
  */
-function wrapLogicalLine(
+export function wrapLogicalLine(
   logicalLine: string,
   maxWidthPx: number,
   role: CaptionFontRole,

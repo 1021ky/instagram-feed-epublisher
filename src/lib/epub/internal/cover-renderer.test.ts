@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
+import { EpubRequestValidationError } from "../epub-request.schema";
 import type { CoverThemeId } from "../types";
 import {
   buildCoverElement,
@@ -218,4 +219,98 @@ describe("EPUB 表紙画像レンダラー (cover-renderer)", () => {
 
     expect(optimizedSize).toBeLessThan(quality90Buffer.length);
   });
+
+  it("カスタム表紙 Data URL から 1600x2560 の sRGB JPEG を生成し、透過 PNG は白背景で合成すること", async () => {
+    const tempDir = await createTempDir();
+    const transparentPng = await sharp({
+      create: {
+        width: 1400,
+        height: 2240,
+        channels: 4,
+        background: { r: 255, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .png()
+      .toBuffer();
+    const dataUrl = `data:image/png;base64,${transparentPng.toString("base64")}`;
+
+    const coverPath = await renderCoverJpg(
+      {
+        title: "Custom Cover Book",
+        author: "Author",
+        contact: "",
+        instagramUrl: "",
+      },
+      tempDir,
+      "navy",
+      dataUrl,
+    );
+
+    const metadata = await sharp(coverPath).metadata();
+    expect(metadata.format).toBe("jpeg");
+    expect(metadata.width).toBe(1600);
+    expect(metadata.height).toBe(2560);
+    expect(metadata.space).toBe("srgb");
+    expect(metadata.exif).toBeUndefined();
+
+    const { data: rawPixels } = await sharp(coverPath).raw().toBuffer({ resolveWithObject: true });
+    // 透過領域が白背景 (#ffffff) へ合成されていること
+    expect(rawPixels[0]).toBeGreaterThan(245);
+    expect(rawPixels[1]).toBeGreaterThan(245);
+    expect(rawPixels[2]).toBeGreaterThan(245);
+  });
+
+  it.each([
+    {
+      label: "比率不一致 (1600x2561)",
+      width: 1600,
+      height: 2561,
+      expectedMessage: "画像は横1 : 縦1.6の比率にしてください。",
+    },
+    {
+      label: "最小解像度未満 (1395x2232)",
+      width: 1395,
+      height: 2232,
+      expectedMessage: "画像解像度は1400 × 2240px〜3200 × 5120pxの範囲にしてください。",
+    },
+    {
+      label: "最大解像度超過 (3205x5128)",
+      width: 3205,
+      height: 5128,
+      expectedMessage: "画像解像度は1400 × 2240px〜3200 × 5120pxの範囲にしてください。",
+    },
+  ])(
+    "カスタム表紙のサーバー再検証で $label の場合にエラーを送出すること",
+    async ({ width, height, expectedMessage }) => {
+      const tempDir = await createTempDir();
+      const buffer = await sharp({
+        create: {
+          width,
+          height,
+          channels: 3,
+          background: { r: 20, g: 40, b: 80 },
+        },
+      })
+        .jpeg()
+        .toBuffer();
+      const dataUrl = `data:image/jpeg;base64,${buffer.toString("base64")}`;
+
+      await expect(
+        renderCoverJpg(
+          { title: "Invalid", author: "", contact: "", instagramUrl: "" },
+          tempDir,
+          "navy",
+          dataUrl,
+        ),
+      ).rejects.toThrow(EpubRequestValidationError);
+      await expect(
+        renderCoverJpg(
+          { title: "Invalid", author: "", contact: "", instagramUrl: "" },
+          tempDir,
+          "navy",
+          dataUrl,
+        ),
+      ).rejects.toThrow(expectedMessage);
+    },
+  );
 });

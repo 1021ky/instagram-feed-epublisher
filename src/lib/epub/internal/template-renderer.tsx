@@ -211,10 +211,149 @@ export async function renderPhotoPageHtml(input: RenderPhotoPageInput): Promise<
 }
 
 /**
+ * 固定レイアウト前付け・後付けページ（まえがき・あとがき）のレンダリング入力パラメータ。
+ */
+export interface RenderEditorialPageInput {
+  /** 1 ページ目の見出しに表示するタイトル */
+  title: string;
+  /** 当該ページ分の本文テキスト */
+  text: string;
+  /** タイトル見出し `<h1>` を表示するか（1 ページ目のみ true） */
+  showTitle: boolean;
+}
+
+/**
+ * 固定レイアウト著者紹介ページのレンダリング入力パラメータ。
+ */
+export interface RenderAuthorIntroPageInput {
+  /** 当該ページ分の著者紹介文テキスト */
+  text: string;
+  /** 見出し `<h1>著者紹介</h1>` を表示するか（1 ページ目のみ true） */
+  showTitle: boolean;
+  /** 著者ヘッダー（アイコン・著者名・URL・連絡先）を表示するか（1 ページ目のみ true） */
+  showAuthorHeader: boolean;
+  /** 著者名（任意） */
+  author?: string;
+  /** 連絡先（任意） */
+  contact?: string;
+  /** Instagram URL（任意） */
+  instagramUrl?: string;
+  /** プロフィールアイコン画像の file:// URL（未設定時は省略） */
+  avatarSrc?: string;
+}
+
+/**
+ * 安全な http/https URL かどうかを判定する。
+ */
+function isHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * まえがき・あとがきページの JSX 要素を構築します。
+ */
+export function buildEditorialPageElement({
+  title,
+  text,
+  showTitle,
+}: RenderEditorialPageInput): React.ReactElement {
+  return (
+    <div className="editorial-page">
+      {showTitle ? <h1 className="caption-title">{title}</h1> : null}
+      {text.length > 0 ? <p className="caption">{renderMultilineText(text)}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * 著者紹介ページの JSX 要素を構築します。
+ */
+export function buildAuthorIntroPageElement({
+  text,
+  showTitle,
+  showAuthorHeader,
+  author,
+  contact,
+  instagramUrl,
+  avatarSrc,
+}: RenderAuthorIntroPageInput): React.ReactElement {
+  const trimmedAuthor = author?.trim() ?? "";
+  const trimmedContact = contact?.trim() ?? "";
+  const trimmedInstagramUrl = instagramUrl?.trim() ?? "";
+  const hasMeta = Boolean(trimmedAuthor || trimmedContact || trimmedInstagramUrl);
+  const shouldRenderHeader = showAuthorHeader && (Boolean(avatarSrc) || hasMeta);
+  const avatarAlt = trimmedAuthor
+    ? `${trimmedAuthor}のプロフィールアイコン`
+    : "著者のプロフィールアイコン";
+
+  return (
+    <div className="editorial-page author-intro-page">
+      {showTitle ? <h1 className="caption-title">著者紹介</h1> : null}
+      {shouldRenderHeader ? (
+        <div className="author-profile">
+          {avatarSrc ? (
+            <img
+              className="author-avatar"
+              src={avatarSrc}
+              alt={avatarAlt}
+              width={140}
+              height={140}
+            />
+          ) : null}
+          {hasMeta ? (
+            <div className="author-meta">
+              {trimmedAuthor ? <p className="author-name">{trimmedAuthor}</p> : null}
+              {trimmedInstagramUrl ? (
+                <p className="author-detail">
+                  {isHttpUrl(trimmedInstagramUrl) ? (
+                    <a href={trimmedInstagramUrl}>{trimmedInstagramUrl}</a>
+                  ) : (
+                    trimmedInstagramUrl
+                  )}
+                </p>
+              ) : null}
+              {trimmedContact ? <p className="author-detail">{trimmedContact}</p> : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {text.length > 0 ? <p className="caption">{renderMultilineText(text)}</p> : null}
+    </div>
+  );
+}
+
+/**
  * 1 ページ分の固定レイアウトキャプションページ HTML を TSX コンポーネントから安全にレンダリングします。
  */
 export async function renderCaptionPageHtml(input: RenderCaptionPageInput): Promise<string> {
   const element = buildCaptionPageElement(input);
+  const html = await renderJsxToStaticMarkup(element);
+  validateXhtmlFragment(html);
+  return html;
+}
+
+/**
+ * 1 ページ分のまえがき・あとがきページ HTML を TSX コンポーネントから安全にレンダリングします。
+ */
+export async function renderEditorialPageHtml(input: RenderEditorialPageInput): Promise<string> {
+  const element = buildEditorialPageElement(input);
+  const html = await renderJsxToStaticMarkup(element);
+  validateXhtmlFragment(html);
+  return html;
+}
+
+/**
+ * 1 ページ分の著者紹介ページ HTML を TSX コンポーネントから安全にレンダリングします。
+ */
+export async function renderAuthorIntroPageHtml(
+  input: RenderAuthorIntroPageInput,
+): Promise<string> {
+  const element = buildAuthorIntroPageElement(input);
   const html = await renderJsxToStaticMarkup(element);
   validateXhtmlFragment(html);
   return html;

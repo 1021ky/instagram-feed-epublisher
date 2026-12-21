@@ -125,4 +125,74 @@ describe("EPUB 材料準備 (prepareEpubMaterials)", () => {
     expect(existsSync(materials.coverPath)).toBe(true);
     expect(statSync(materials.coverPath).size).toBeGreaterThan(1000);
   });
+
+  it("まえがき・あとがき・著者紹介（アイコンあり）が指定された場合に所定のページ順・目次フラグで組み立てられること", async () => {
+    const materials = await prepareEpubMaterials(
+      {
+        items: sampleItems,
+        metadata: {
+          title: "前付け後付け書籍",
+          author: "@creator",
+          contact: "creator@example.com",
+          instagramUrl: "https://instagram.com/creator",
+          preface: Array.from({ length: 50 }, (_, i) => `前${i + 1}`).join("\n"),
+          afterword: "読んでいただきありがとうございました。",
+          authorIntroduction: "日々の写真をまとめています。",
+        },
+      },
+      tempDir,
+      fetchMediaBinaries,
+      async () => sampleImageBytes,
+    );
+
+    const filenames = materials.chapters.map((ch) => ch.filename);
+    expect(filenames[0]).toBe("preface-1.xhtml");
+    expect(filenames.filter((name) => name.startsWith("preface-")).length).toBeGreaterThanOrEqual(
+      3,
+    );
+    expect(filenames).toContain("post-1-photo-1.xhtml");
+    expect(filenames).toContain("post-1-caption-1.xhtml");
+    expect(filenames.at(-2)).toBe("afterword-1.xhtml");
+    expect(filenames.at(-1)).toBe("author-intro-1.xhtml");
+
+    expect(materials.chapters.find((ch) => ch.filename === "preface-1.xhtml")?.excludeFromToc).toBe(
+      false,
+    );
+    expect(materials.chapters.find((ch) => ch.filename === "preface-2.xhtml")?.excludeFromToc).toBe(
+      true,
+    );
+    expect(
+      materials.chapters.find((ch) => ch.filename === "afterword-1.xhtml")?.excludeFromToc,
+    ).toBe(false);
+    expect(
+      materials.chapters.find((ch) => ch.filename === "author-intro-1.xhtml")?.excludeFromToc,
+    ).toBe(false);
+    expect(existsSync(path.join(tempDir, "author-avatar.jpg"))).toBe(true);
+    expect(materials.chapters.at(-1)?.data).toContain("author-avatar.jpg");
+  });
+
+  it("著者紹介文が空で著者名・Instagram URL のみ入力されている場合は著者紹介ページとアイコン取得を実行しないこと", async () => {
+    const fetchAuthorAvatarMock = vi.fn().mockResolvedValue(sampleImageBytes);
+    const materials = await prepareEpubMaterials(
+      {
+        items: sampleItems,
+        metadata: {
+          title: "本文のみ書籍",
+          author: "@creator",
+          contact: "",
+          instagramUrl: "https://instagram.com/creator",
+          authorIntroduction: "   ",
+        },
+      },
+      tempDir,
+      fetchMediaBinaries,
+      fetchAuthorAvatarMock,
+    );
+
+    expect(fetchAuthorAvatarMock).not.toHaveBeenCalled();
+    expect(materials.chapters.map((ch) => ch.filename)).toEqual([
+      "post-1-photo-1.xhtml",
+      "post-1-caption-1.xhtml",
+    ]);
+  });
 });

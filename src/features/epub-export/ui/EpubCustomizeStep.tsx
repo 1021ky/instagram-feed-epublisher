@@ -1,5 +1,5 @@
 /**
- * @file Step 3 の EPUB 装丁・メタデータ入力フォームを表示し、必須タイトルの即時検証・推奨タイトル補完・表紙テーマ選択を提供する。
+ * @file Step 3 の EPUB 装丁・メタデータ入力フォームを表示し、必須タイトルの即時検証・推奨タイトル補完・表紙テーマ／カスタム画像選択・前付け後付け設定を提供する。
  */
 "use client";
 
@@ -7,8 +7,10 @@ import type * as React from "react";
 import { FieldErrorMessage, FormInput } from "@/components/atoms";
 import { StepCardHeader } from "@/components/molecules";
 import { validateEpubTitle } from "@/lib/epub";
-import type { EpubCustomSettings } from "@/types/ui";
+import type { CoverSelectionMode, EpubCustomSettings } from "@/types/ui";
 import { CoverThemeSelector } from "./CoverThemeSelector";
+import { CustomCoverUploader } from "./CustomCoverUploader";
+import { EditorialPagesSection } from "./EditorialPagesSection";
 
 /**
  * EPUB 装丁設定ステップコンポーネントのプロパティ。
@@ -24,14 +26,27 @@ export interface EpubCustomizeStepProps {
   showValidationErrors?: boolean;
   /** タイトル入力欄へフォーカス誘導するための Ref */
   titleInputRef?: React.RefObject<HTMLInputElement | null>;
+  /** 表紙モード（テーマ / カスタム画像）切替ハンドラ */
+  onCoverModeChange?: (mode: CoverSelectionMode) => void;
+  /** カスタム表紙プレビュー用 ObjectURL */
+  coverPreviewUrl?: string | null;
+  /** 選択済みカスタム表紙の元ファイル名 */
+  coverFileName?: string | null;
+  /** カスタム表紙の検証エラーメッセージ一覧 */
+  coverErrors?: readonly string[];
+  /** カスタム表紙画像の検証・正規化処理中フラグ */
+  isProcessingCover?: boolean;
+  /** カスタム表紙ファイル入力欄へフォーカス誘導するための Ref */
+  coverInputRef?: React.RefObject<HTMLInputElement | null>;
+  /** カスタム表紙ファイル選択時のハンドラ */
+  onSelectCustomCoverFile?: (file: File) => void | Promise<boolean>;
+  /** カスタム表紙削除時のハンドラ */
+  onClearCustomCover?: () => void;
 }
 
 const TITLE_INPUT_ID = "epub-book-title-input";
 const TITLE_ERROR_ID = "epub-book-title-error";
 const SUBTITLE_INPUT_ID = "epub-book-subtitle-input";
-const AUTHOR_INPUT_ID = "epub-book-author-input";
-const CONTACT_INPUT_ID = "epub-book-contact-input";
-const INSTAGRAM_URL_INPUT_ID = "epub-book-instagram-url-input";
 
 /**
  * EPUB 書き出し向けの Step 3 装丁設定フォームを表示する。
@@ -41,6 +56,14 @@ export function EpubCustomizeStep({
   onChange,
   defaultTitle,
   titleInputRef,
+  onCoverModeChange,
+  coverPreviewUrl = null,
+  coverFileName = null,
+  coverErrors = [],
+  isProcessingCover = false,
+  coverInputRef,
+  onSelectCustomCoverFile,
+  onClearCustomCover,
 }: EpubCustomizeStepProps) {
   const update = <Key extends keyof EpubCustomSettings>(
     key: Key,
@@ -51,6 +74,27 @@ export function EpubCustomizeStep({
 
   const titleError = validateEpubTitle(settings.title);
   const isTitleEmpty = settings.title.trim().length === 0;
+  const coverMode: CoverSelectionMode = settings.coverMode ?? "theme";
+
+  const handleSelectTheme = (themeId: EpubCustomSettings["coverTheme"]) => {
+    if (onCoverModeChange) {
+      onCoverModeChange("theme");
+    }
+    onChange({
+      ...settings,
+      coverMode: "theme",
+      coverTheme: themeId,
+      ...(onCoverModeChange ? {} : { coverImageDataUrl: undefined }),
+    });
+  };
+
+  const handleSelectCustom = () => {
+    if (onCoverModeChange) {
+      onCoverModeChange("custom");
+    } else {
+      onChange({ ...settings, coverMode: "custom" });
+    }
+  };
 
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-6">
@@ -103,36 +147,6 @@ export function EpubCustomizeStep({
             onChange={(event) => update("subtitle", event.target.value)}
           />
         </div>
-        <div className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
-          <label htmlFor={AUTHOR_INPUT_ID}>著者名</label>
-          <FormInput
-            id={AUTHOR_INPUT_ID}
-            type="text"
-            placeholder="@your_account"
-            value={settings.author}
-            onChange={(event) => update("author", event.target.value)}
-          />
-        </div>
-        <div className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
-          <label htmlFor={CONTACT_INPUT_ID}>連絡先（メールなど）</label>
-          <FormInput
-            id={CONTACT_INPUT_ID}
-            type="text"
-            placeholder="you@example.com"
-            value={settings.contact ?? ""}
-            onChange={(event) => update("contact", event.target.value)}
-          />
-        </div>
-        <div className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">
-          <label htmlFor={INSTAGRAM_URL_INPUT_ID}>Instagram URL</label>
-          <FormInput
-            id={INSTAGRAM_URL_INPUT_ID}
-            type="url"
-            placeholder="https://instagram.com/your_account"
-            value={settings.instagramUrl ?? ""}
-            onChange={(event) => update("instagramUrl", event.target.value)}
-          />
-        </div>
       </div>
 
       <div className="space-y-4 pt-1">
@@ -146,10 +160,26 @@ export function EpubCustomizeStep({
           </div>
           <CoverThemeSelector
             selectedTheme={settings.coverTheme}
-            onChange={(themeId) => update("coverTheme", themeId)}
+            coverMode={coverMode}
+            onChange={handleSelectTheme}
+            onSelectCustom={handleSelectCustom}
           />
         </div>
+
+        {coverMode === "custom" && (
+          <CustomCoverUploader
+            previewUrl={coverPreviewUrl}
+            fileName={coverFileName}
+            errors={coverErrors}
+            isProcessing={isProcessingCover}
+            inputRef={coverInputRef}
+            onSelectFile={onSelectCustomCoverFile ?? (() => undefined)}
+            onClear={onClearCustomCover ?? (() => undefined)}
+          />
+        )}
       </div>
+
+      <EditorialPagesSection settings={settings} onUpdate={update} />
     </section>
   );
 }

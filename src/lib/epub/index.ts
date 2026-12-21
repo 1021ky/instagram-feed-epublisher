@@ -15,8 +15,14 @@ export {
   type ResolvedChapterTitleEntry,
 } from "./chapter-title";
 export {
+  AfterwordTextSchema,
+  AuthorIntroductionTextSchema,
   ChapterTitleTemplateSchema,
+  countEditorialGraphemes,
+  COVER_IMAGE_MAX_BYTES,
+  CoverImageDataUrlSchema,
   CoverThemeIdSchema,
+  EDITORIAL_TEXT_MAX_LENGTH,
   EpubFilterSchema,
   EpubMetadataSchema,
   type EpubRequestBody,
@@ -25,8 +31,10 @@ export {
   EpubSortOrderSchema,
   EpubTitleSchema,
   type NormalizedEpubRequest,
+  PrefaceTextSchema,
   TimeZoneSchema,
   validateChapterTitleTemplate,
+  validateEditorialText,
   validateEpubTitle,
 } from "./epub-request.schema";
 export {

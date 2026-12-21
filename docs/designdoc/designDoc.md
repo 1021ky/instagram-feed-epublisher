@@ -63,7 +63,8 @@
 ### 4.3 出力仕様
 
 - Apple Books / Google Play Books / Amazon KDP の 3 ストア準拠の **EPUB 3 固定レイアウト（ポップアップなし・基準キャンバス `1200×1920` / 縦横比 1.6:1・左綴じ `ltr`・横向き見開き `rendition:spread=landscape`）** で出力（詳細は [ADR-0005](../adr/0005-fixed-layout-epub3-photo-book-architecture.md) 参照）
-- EPUB にタイトル/著者/連絡先/Instagram URL を埋め込み、表紙画像は `1600×2560`（1.6:1・sRGB JPEG・白/アイボリー背景テーマ時は KDP 推奨の淡灰色枠線付き）で生成
+- EPUB にタイトル/著者/連絡先/Instagram URL を埋め込み、表紙画像はテーマ選択（`1600×2560`・1.6:1・sRGB JPEG・白/アイボリー背景テーマ時は KDP 推奨の淡灰色枠線付き）または 1 枚絵のカスタム表紙画像（`1:1.6` 厳密・`1400×2240`〜`3200×5120px`・JPEG/PNG/WebP・5MB 以下をブラウザ `<canvas>` で `1600×2560` JPEG 正規化＆サーバー `sharp` 再検証）で生成
+- 任意の「まえがき・あとがき・著者紹介」（各書記素 400 文字以内・自動ページ分割・裏表紙なし）に対応し、著者紹介文入力時のみ `/me` の `profile_picture_url`（デモ時は同梱アバター）を取得して巻末に配置
 - `Noto Sans JP`（Regular / Bold）の WOFF2 を表紙画像とキャプション幅計測に使い、EPUBには収録テキストから動的サブセット化した TTF を埋め込む。サブセット生成失敗時は全グリフ TTF へ変換し、実行コンテナから原本 TTF を除いてライブテキストと軽量化を両立
 - 写真ページとキャプションページを分離（見開きで「左: 写真 / 右: タイトル＋キャプション＋元投稿リンク」、カルーセル投稿は写真 1〜N ページに続いてキャプションページを配置）。長文キャプション（最大 2,200 文字）は安全マージン付きで自動ページ分割し欠損・溢れを防止
 - 目次（`toc.xhtml` `properties="nav"`・`toc.ncx`）は見出し `'目次'` を使用して `<manifest>` へ登録（`<spine>` からは除外し 200 件でも溢れない構成）。各投稿の先頭写真ページのみ 1 ポスト 1 項目で目次登録し、テンプレート（既定: `Post {N}: {YYYY/MM/DD}`、ユーザータイムゾーン変換対応）で統一出力
@@ -88,7 +89,7 @@
 
 - 認証・セッション管理（公開口: `src/lib/auth/index.ts`, `index.server.ts`）: `src/lib/auth/better-auth.ts`、`src/lib/auth/session-service.ts`、`src/lib/auth/account-deletion-service.ts`
 - Instagram 連携・集計（公開口: `src/lib/instagram/index.ts`, `index.server.ts`）: `src/lib/instagram/media-feed-service.ts`、`src/lib/instagram/hashtag-service.ts`、内部通信基盤 `src/lib/instagram/internal/`（`meta-api-client.ts`, `graph-client.ts`, `media-fetcher.ts`）
-- EPUB 生成・組版（公開口: `src/lib/epub/index.ts`, `index.server.ts`）: `src/lib/epub/epub-generation-service.ts`（引数渡し DI）、`src/lib/epub/composition.ts`（通常・デモ別の具象依存配線）、`src/lib/epub/chapter-title.ts`、内部組版基盤 `src/lib/epub/internal/`（`epub-builder.ts`, `epub-material-preparer.ts`, `chapter-preparer.ts`, `page-layout.ts`, `caption-paginator.ts`, `font-subsetter.ts`, `media-downloader.ts`, `cover-renderer.tsx`, `template-renderer.tsx`, `jsx-renderer.ts`）、レイアウト定義 `book_layout/`（`layout.css`, `templates/{content.opf.ejs,toc.xhtml.ejs,toc.ncx.ejs}`）およびライブラリパッチ `patches/@lesjoursfr__html-to-epub@6.2.3.patch`
+- EPUB 生成・組版（公開口: `src/lib/epub/index.ts`, `index.server.ts`）: `src/lib/epub/epub-generation-service.ts`（引数渡し DI）、`src/lib/epub/composition.ts`（通常・デモ別の具象依存配線）、`src/lib/epub/chapter-title.ts`、内部組版基盤 `src/lib/epub/internal/`（`epub-builder.ts`, `epub-material-preparer.ts`, `chapter-preparer.ts`, `page-layout.ts`, `caption-paginator.ts`, `editorial-paginator.ts`, `font-subsetter.ts`, `media-downloader.ts`, `cover-renderer.tsx`, `template-renderer.tsx`, `jsx-renderer.ts`）、レイアウト定義 `book_layout/`（`layout.css`, `templates/{content.opf.ejs,toc.xhtml.ejs,toc.ncx.ejs}`）およびライブラリパッチ `patches/@lesjoursfr__html-to-epub@6.2.3.patch`
 - 汎用内部基盤・フォーマット・HTTP 契約: `src/lib/internal/concurrency.ts`、`src/lib/format/`（`date.ts`, `sort.ts`, `index.ts`）、`src/lib/http/`（`index.ts`, `index.server.ts`）
 - クライアント API ラッパー: `src/lib/client/api-client.ts`、`src/lib/client/instagram.ts`、`src/lib/client/epub.ts`、`src/lib/client/user.ts`
 - ロギング基盤: サーバー側 `src/lib/logger.ts`（LogTape + Winston、本番 Cloud Logging 1 行 JSON 出力・`LOG_LEVEL=silent` 抑止）、クライアント側 `src/lib/client/logger.ts`（LogTape + `getConsoleSink`、ブラウザ安全・本番既定 `warn`・`NEXT_PUBLIC_LOG_LEVEL` 制御）

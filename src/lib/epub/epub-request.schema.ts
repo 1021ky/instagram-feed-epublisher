@@ -61,6 +61,99 @@ const EPUB_MAX_COUNT_ERROR = `filter.maxCount は 1 以上 ${MAX_MEDIA_MAX_COUNT
 const SELECTED_MEDIA_IDS_ERROR = "selectedMediaIds は文字列配列で指定してください";
 const EXCLUDED_MEDIA_IDS_ERROR = "excludedMediaIds は文字列配列で指定してください";
 
+/** まえがき・あとがき・著者紹介文の最大書記素文字数 */
+export const EDITORIAL_TEXT_MAX_LENGTH = 400;
+
+/** カスタム表紙画像の最大ファイルサイズ（5MB） */
+export const COVER_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+/** カスタム表紙 Data URL の許可形式パターン（JPEG / PNG / WebP の Base64 のみ） */
+const COVER_IMAGE_DATA_URL_PATTERN =
+  /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+
+/** 書記素クラスタ単位の文字数カウントに用いるセグメンタ */
+const editorialGraphemeSegmenter = new Intl.Segmenter("ja", { granularity: "grapheme" });
+
+/**
+ * 改行を `\n` へ正規化したうえで、書記素クラスタ単位の文字数（全角・半角・絵文字・改行すべて1文字）を算出する。
+ */
+export function countEditorialGraphemes(text: string): number {
+  const normalized = text.replace(/\r\n?/g, "\n");
+  let count = 0;
+  for (const _segment of editorialGraphemeSegmenter.segment(normalized)) {
+    count += 1;
+  }
+  return count;
+}
+
+/**
+ * Base64 Data URL のデコード後バイト数を概算する（パディング `=` を考慮）。
+ */
+function estimateBase64ByteLength(base64Body: string): number {
+  const paddingLength = base64Body.endsWith("==") ? 2 : base64Body.endsWith("=") ? 1 : 0;
+  return Math.floor((base64Body.length * 3) / 4) - paddingLength;
+}
+
+/**
+ * 任意の前付け・後付けテキスト（まえがき・あとがき・著者紹介文）用 Zod スキーマを生成する。
+ */
+function createEditorialTextSchema(label: string, description: string) {
+  return z
+    .string({ error: `${label}は文字列で指定してください` })
+    .transform((value) => value.replace(/\r\n?/g, "\n"))
+    .refine((value) => countEditorialGraphemes(value) <= EDITORIAL_TEXT_MAX_LENGTH, {
+      error: `${label}は${EDITORIAL_TEXT_MAX_LENGTH}文字以内で入力してください`,
+    })
+    .optional()
+    .meta({
+      description,
+    });
+}
+
+/** まえがき本文の Zod スキーマ（UI と API で共有） */
+export const PrefaceTextSchema = createEditorialTextSchema(
+  "まえがき",
+  `まえがき本文（任意・最大${EDITORIAL_TEXT_MAX_LENGTH}文字）`,
+);
+
+/** あとがき本文の Zod スキーマ（UI と API で共有） */
+export const AfterwordTextSchema = createEditorialTextSchema(
+  "あとがき",
+  `あとがき本文（任意・最大${EDITORIAL_TEXT_MAX_LENGTH}文字）`,
+);
+
+/** 著者紹介文の Zod スキーマ（UI と API で共有） */
+export const AuthorIntroductionTextSchema = createEditorialTextSchema(
+  "著者紹介文",
+  `著者紹介文（任意・最大${EDITORIAL_TEXT_MAX_LENGTH}文字。入力時のみ著者紹介ページを生成）`,
+);
+
+/**
+ * カスタム表紙画像 Base64 Data URL の Zod スキーマ（形式および 5MB 上限を検証）。
+ */
+export const CoverImageDataUrlSchema = z
+  .string({ error: "coverImageDataUrl は文字列で指定してください" })
+  .refine((value) => COVER_IMAGE_DATA_URL_PATTERN.test(value), {
+    error: "画像フォーマットはJPEG・PNG・WebPにしてください。",
+  })
+  .refine(
+    (value) => {
+      const match = COVER_IMAGE_DATA_URL_PATTERN.exec(value);
+      if (!match?.[1]) {
+        return false;
+      }
+      return estimateBase64ByteLength(match[1]) <= COVER_IMAGE_MAX_BYTES;
+    },
+    {
+      error: "画像サイズは5MB以下にしてください。",
+    },
+  )
+  .meta({
+    id: "CoverImageDataUrl",
+    description:
+      "カスタム表紙画像のBase64 Data URL（JPEG/PNG/WebP・5MB以下・1:1.6比率・1400×2240〜3200×5120px）",
+  });
+
 /**
  * EPUB リクエスト内の日付文字列（未指定・空文字は未設定扱い、非空時は YYYY-MM-DD の実在暦日）を検証するスキーマ。
  */
@@ -208,6 +301,9 @@ export const EpubMetadataSchema = z
         examples: ["ja"],
       }),
     coverTheme: CoverThemeIdSchema.optional(),
+    preface: PrefaceTextSchema,
+    afterword: AfterwordTextSchema,
+    authorIntroduction: AuthorIntroductionTextSchema,
   })
   .meta({
     id: "EpubMetadata",
@@ -222,6 +318,7 @@ export const EpubRequestBodySchema = z
     filter: EpubFilterSchema,
     metadata: EpubMetadataSchema,
     coverTheme: CoverThemeIdSchema.optional(),
+    coverImageDataUrl: CoverImageDataUrlSchema.optional(),
     sortOrder: EpubSortOrderSchema.optional(),
     chapterTitleTemplate: ChapterTitleTemplateSchema.optional(),
     timeZone: TimeZoneSchema.optional(),
@@ -266,6 +363,7 @@ export type NormalizedEpubRequest = {
   filter: FeedFilter;
   metadata: EpubMetadata;
   coverTheme: CoverThemeId;
+  coverImageDataUrl?: string;
   sortOrder: EpubSortOrder;
   chapterTitleTemplate: string;
   timeZone: string;
@@ -299,10 +397,29 @@ export function validateChapterTitleTemplate(template: string): string | null {
 }
 
 /**
+ * クライアント UI とサーバー双方で利用できる任意テキスト（まえがき・あとがき・著者紹介文）検証ヘルパー。
+ * 有効な場合は `null`、上限超過時はエラーメッセージを返します。
+ */
+export function validateEditorialText(value: string, label: string): string | null {
+  const normalized = value.replace(/\r\n?/g, "\n");
+  if (countEditorialGraphemes(normalized) <= EDITORIAL_TEXT_MAX_LENGTH) {
+    return null;
+  }
+  return `${label}は${EDITORIAL_TEXT_MAX_LENGTH}文字以内で入力してください`;
+}
+
+/**
  * 空文字を `undefined` に正規化し、非空文字列のみをそのまま返す。
  */
 function optionalNonEmptyString(value?: string): string | undefined {
   return value && value.length > 0 ? value : undefined;
+}
+
+/**
+ * 空白のみの文字列を `undefined` に正規化し、1 文字以上含まれる文字列のみを返す。
+ */
+function optionalNonBlankString(value?: string): string | undefined {
+  return value && value.trim().length > 0 ? value : undefined;
 }
 
 /**
@@ -362,6 +479,9 @@ export function parseEpubRequestPayload(raw: unknown): NormalizedEpubRequest {
   const chapterTitleTemplate = data.chapterTitleTemplate ?? DEFAULT_CHAPTER_TITLE_TEMPLATE;
   const timeZone = data.timeZone ?? DEFAULT_TIME_ZONE;
   const subtitle = optionalNonEmptyString(data.metadata.subtitle);
+  const preface = optionalNonBlankString(data.metadata.preface);
+  const afterword = optionalNonBlankString(data.metadata.afterword);
+  const authorIntroduction = optionalNonBlankString(data.metadata.authorIntroduction);
 
   return {
     filter: {
@@ -377,9 +497,13 @@ export function parseEpubRequestPayload(raw: unknown): NormalizedEpubRequest {
       instagramUrl: data.metadata.instagramUrl,
       language: optionalNonEmptyString(data.metadata.language),
       ...(subtitle ? { subtitle } : {}),
+      ...(preface ? { preface } : {}),
+      ...(afterword ? { afterword } : {}),
+      ...(authorIntroduction ? { authorIntroduction } : {}),
       coverTheme,
     },
     coverTheme,
+    ...(data.coverImageDataUrl ? { coverImageDataUrl: data.coverImageDataUrl } : {}),
     sortOrder,
     chapterTitleTemplate,
     timeZone,

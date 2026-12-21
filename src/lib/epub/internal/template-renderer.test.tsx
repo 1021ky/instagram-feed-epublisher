@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildImageAltText,
   loadLayoutCss,
+  renderAuthorIntroPageHtml,
   renderCaptionPageHtml,
+  renderEditorialPageHtml,
   renderPhotoPageHtml,
   type RenderCaptionPageInput,
   type RenderPhotoPageInput,
@@ -264,4 +266,54 @@ describe("固定レイアウトキャプションページの TSX レンダリ�
       expect(document.querySelectorAll("parsererror")).toHaveLength(0);
     },
   );
+});
+
+describe("まえがき・あとがき・著者紹介ページの TSX レンダリング", () => {
+  it("renderEditorialPageHtml が 1 ページ目で見出しと改行付き本文を出力すること", async () => {
+    const html = await renderEditorialPageHtml({
+      title: "まえがき",
+      text: "はじめまして\nよろしく",
+      showTitle: true,
+    });
+
+    expect(html).toContain('<div class="editorial-page">');
+    expect(html).toContain('<h1 class="caption-title">まえがき</h1>');
+    expect(html).toContain('<p class="caption">はじめまして<br/>よろしく</p>');
+  });
+
+  it("renderAuthorIntroPageHtml がアイコン・著者名・Instagram URL・連絡先・紹介文を整形式 XHTML で出力すること", async () => {
+    const html = await renderAuthorIntroPageHtml({
+      text: "写真好きの記録です。",
+      showTitle: true,
+      showAuthorHeader: true,
+      author: "@creator",
+      instagramUrl: "https://instagram.com/creator",
+      contact: "creator@example.com",
+      avatarSrc: "file:///tmp/author-avatar.jpg",
+    });
+
+    expect(html).toContain('<h1 class="caption-title">著者紹介</h1>');
+    expect(html).toContain(
+      '<img class="author-avatar" src="file:///tmp/author-avatar.jpg" alt="@creatorのプロフィールアイコン" width="140" height="140"/>',
+    );
+    expect(html).toContain('<p class="author-name">@creator</p>');
+    expect(html).toContain(
+      '<a href="https://instagram.com/creator">https://instagram.com/creator</a>',
+    );
+    expect(html).toContain('<p class="author-detail">creator@example.com</p>');
+    expect(html).toContain('<p class="caption">写真好きの記録です。</p>');
+  });
+
+  it("renderAuthorIntroPageHtml がアイコンなし・危険な URL スキームの場合に安全にフォールバックすること", async () => {
+    const html = await renderAuthorIntroPageHtml({
+      text: "紹介文のみ",
+      showTitle: true,
+      showAuthorHeader: true,
+      instagramUrl: "javascript:alert(1)",
+    });
+
+    expect(html).not.toContain("author-avatar");
+    expect(html).not.toContain("<a ");
+    expect(html).toContain("javascript:alert(1)");
+  });
 });
