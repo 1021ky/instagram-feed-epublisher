@@ -79,6 +79,7 @@
     "husky": "9.1.7",
     "lint-staged": "16.4.0",
     "markdownlint-cli2": "0.24.2",
+    "msw": "^3.0.13",
     "openapi-backend": "^5.26.1",
     "oxfmt": "0.83.0",
     "oxlint": "1.97.0",

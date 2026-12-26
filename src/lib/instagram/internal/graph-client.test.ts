@@ -1,7 +1,9 @@
 /**
  * @file Unit tests for Instagram `/me/media` client (`graph-client.ts`).
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+import { mswServer } from "../../../../test-fakes/msw/server";
 import {
   calculateMaxLookbackMs,
   DEFAULT_MAX_SCAN_ITEMS,
@@ -10,13 +12,6 @@ import {
   MAX_LOOKBACK_YEARS,
 } from "./graph-client";
 import type { InstagramMedia } from "../types";
-
-const originalFetch = globalThis.fetch;
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  vi.restoreAllMocks();
-});
 
 function createMediaItems(
   count: number,
@@ -47,12 +42,13 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
   });
 
   it("リクエスト URL に limit=100 および期間指定時の since / until が付与される", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: createMediaItems(1) }),
-    });
-    globalThis.fetch = fetchMock;
+    const calledUrls: string[] = [];
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", ({ request }) => {
+        calledUrls.push(request.url);
+        return HttpResponse.json({ data: createMediaItems(1) });
+      }),
+    );
 
     await fetchGraphMedia("token", {
       filter: {
@@ -62,8 +58,8 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
       },
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const calledUrl = new URL(fetchMock.mock.calls[0]?.[0] as string);
+    expect(calledUrls).toHaveLength(1);
+    const calledUrl = new URL(calledUrls[0]);
     expect(calledUrl.searchParams.get("limit")).toBe(String(DEFAULT_PAGE_LIMIT));
     expect(calledUrl.searchParams.get("since")).toBe(
       String(Math.floor(Date.parse("2026-09-01T00:00:00Z") / 1000)),
@@ -83,27 +79,22 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
       baseTimestampMs: Date.parse("2026-10-05T00:00:00Z"),
     });
 
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: page1,
-          paging: {
-            cursors: { after: "cursor-page-2" },
-            next: "https://graph.instagram.com/me/media?after=cursor-page-2",
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: page2,
-        }),
-      });
-    globalThis.fetch = fetchMock;
+    const calledUrls: string[] = [];
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", ({ request }) => {
+        calledUrls.push(request.url);
+        if (calledUrls.length === 1) {
+          return HttpResponse.json({
+            data: page1,
+            paging: {
+              cursors: { after: "cursor-page-2" },
+              next: "https://graph.instagram.com/me/media?after=cursor-page-2",
+            },
+          });
+        }
+        return HttpResponse.json({ data: page2 });
+      }),
+    );
 
     const items = await fetchGraphMedia("token", {
       filter: {
@@ -114,8 +105,8 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
     });
 
     expect(items).toHaveLength(200);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const secondCallUrl = new URL(fetchMock.mock.calls[1]?.[0] as string);
+    expect(calledUrls).toHaveLength(2);
+    const secondCallUrl = new URL(calledUrls[1]);
     expect(secondCallUrl.searchParams.get("after")).toBe("cursor-page-2");
   });
 
@@ -123,31 +114,28 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
     const page1 = createMediaItems(100, { prefix: "p1" });
     const page2 = createMediaItems(100, { prefix: "p2" });
 
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: page1,
-          paging: {
-            cursors: { after: "cursor-2" },
-            next: "https://graph.instagram.com/me/media?after=cursor-2",
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () => {
+        callCount += 1;
+        if (callCount === 1) {
+          return HttpResponse.json({
+            data: page1,
+            paging: {
+              cursors: { after: "cursor-2" },
+              next: "https://graph.instagram.com/me/media?after=cursor-2",
+            },
+          });
+        }
+        return HttpResponse.json({
           data: page2,
           paging: {
             cursors: { after: "cursor-3" },
             next: "https://graph.instagram.com/me/media?after=cursor-3",
           },
-        }),
-      });
-    globalThis.fetch = fetchMock;
+        });
+      }),
+    );
 
     const items = await fetchGraphMedia("token", {
       filter: {
@@ -158,19 +146,19 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
     });
 
     // 2ページ目（計200件）で maxCount=150 を満たすため、3ページ目はリクエストしない
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(callCount).toBe(2);
     expect(items).toHaveLength(200);
   });
 
   it("【最大スキャン500件上限】合致件数が maxCount 未満でも累積スキャン500件（5ページ）で打ち切る", async () => {
-    const fetchMock = vi.fn().mockImplementation((urlStr: string) => {
-      const url = new URL(urlStr);
-      const after = url.searchParams.get("after") ?? "0";
-      const pageNum = Number(after) + 1;
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        json: async () => ({
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", ({ request }) => {
+        callCount += 1;
+        const url = new URL(request.url);
+        const after = url.searchParams.get("after") ?? "0";
+        const pageNum = Number(after) + 1;
+        return HttpResponse.json({
           data: createMediaItems(100, {
             prefix: `p${pageNum}`,
             caption: "#other_tag",
@@ -179,10 +167,9 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
             cursors: { after: String(pageNum) },
             next: `https://graph.instagram.com/me/media?after=${pageNum}`,
           },
-        }),
-      } as Response);
-    });
-    globalThis.fetch = fetchMock;
+        });
+      }),
+    );
 
     const items = await fetchGraphMedia("token", {
       filter: {
@@ -194,7 +181,7 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
     });
 
     // 100件 × 5ページ = 500件 (DEFAULT_MAX_SCAN_ITEMS) で確実に停止すること
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(callCount).toBe(5);
     expect(items).toHaveLength(DEFAULT_MAX_SCAN_ITEMS);
   });
 
@@ -208,18 +195,19 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
       baseTimestampMs: Date.parse("2026-08-15T00:00:00Z"),
     });
 
-    const fetchMock = vi.fn().mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        data: [...inRangeItems, ...olderItems],
-        paging: {
-          cursors: { after: "cursor-next" },
-          next: "https://graph.instagram.com/me/media?after=cursor-next",
-        },
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () => {
+        callCount += 1;
+        return HttpResponse.json({
+          data: [...inRangeItems, ...olderItems],
+          paging: {
+            cursors: { after: "cursor-next" },
+            next: "https://graph.instagram.com/me/media?after=cursor-next",
+          },
+        });
       }),
-    });
-    globalThis.fetch = fetchMock;
+    );
 
     const items = await fetchGraphMedia("token", {
       filter: {
@@ -229,7 +217,7 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
       },
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(callCount).toBe(1);
     expect(items).toHaveLength(30);
   });
 
@@ -246,18 +234,19 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
       baseTimestampMs: Date.parse("2024-01-15T00:00:00Z"), // 2年超前
     });
 
-    const fetchMock = vi.fn().mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        data: [...withinTwoYears, ...olderThanTwoYears],
-        paging: {
-          cursors: { after: "cursor-more" },
-          next: "https://graph.instagram.com/me/media?after=cursor-more",
-        },
+    const calledUrls: string[] = [];
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", ({ request }) => {
+        calledUrls.push(request.url);
+        return HttpResponse.json({
+          data: [...withinTwoYears, ...olderThanTwoYears],
+          paging: {
+            cursors: { after: "cursor-more" },
+            next: "https://graph.instagram.com/me/media?after=cursor-more",
+          },
+        });
       }),
-    });
-    globalThis.fetch = fetchMock;
+    );
 
     const items = await fetchGraphMedia("token", {
       now: baseNow,
@@ -266,8 +255,8 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
       },
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const calledUrl = new URL(fetchMock.mock.calls[0]?.[0] as string);
+    expect(calledUrls).toHaveLength(1);
+    const calledUrl = new URL(calledUrls[0]);
     expect(calledUrl.searchParams.get("since")).toBe(String(Math.floor(twoYearsAgoMs / 1000)));
     expect(calledUrl.searchParams.get("until")).toBeNull();
     // 2年以内の40件のみが含まれ、2年超前の10件は除外＆次ページ取得を打ち切る
@@ -292,18 +281,19 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
       },
     ];
 
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        data: duplicateItems,
-        paging: {
-          cursors: { after: "same-cursor" },
-          next: "https://graph.instagram.com/me/media?after=same-cursor",
-        },
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () => {
+        callCount += 1;
+        return HttpResponse.json({
+          data: duplicateItems,
+          paging: {
+            cursors: { after: "same-cursor" },
+            next: "https://graph.instagram.com/me/media?after=same-cursor",
+          },
+        });
       }),
-    });
-    globalThis.fetch = fetchMock;
+    );
 
     const items = await fetchGraphMedia("token", {
       filter: {
@@ -313,7 +303,7 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
       },
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(callCount).toBe(2);
     expect(items).toHaveLength(1);
     expect(items[0]?.id).toBe("dup-1");
   });
@@ -322,32 +312,25 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
     const page1 = createMediaItems(100, { prefix: "p1" });
     const page2 = createMediaItems(50, { prefix: "p2" });
 
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: page1,
-          paging: {
-            cursors: { after: "cursor-p2" },
-            next: "https://graph.instagram.com/me/media?after=cursor-p2",
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 503,
-        text: async () => "Service Unavailable",
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: page2,
-        }),
-      });
-    globalThis.fetch = fetchMock;
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () => {
+        callCount += 1;
+        if (callCount === 1) {
+          return HttpResponse.json({
+            data: page1,
+            paging: {
+              cursors: { after: "cursor-p2" },
+              next: "https://graph.instagram.com/me/media?after=cursor-p2",
+            },
+          });
+        }
+        if (callCount === 2) {
+          return HttpResponse.text("Service Unavailable", { status: 503 });
+        }
+        return HttpResponse.json({ data: page2 });
+      }),
+    );
 
     const items = await fetchGraphMedia("token", {
       filter: {
@@ -359,39 +342,41 @@ describe("投稿一覧ページネーション・絞り込み取得クライア�
       maxRetryDelayMs: 5,
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(callCount).toBe(3);
     expect(items).toHaveLength(150);
   });
 
   it("【fields オプション指定】指定された fields パラメータが Meta Graph API リクエストに反映されること", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: createMediaItems(1) }),
-    });
-    globalThis.fetch = fetchMock;
+    const calledUrls: string[] = [];
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", ({ request }) => {
+        calledUrls.push(request.url);
+        return HttpResponse.json({ data: createMediaItems(1) });
+      }),
+    );
 
     await fetchGraphMedia("token", {
       fields: "id,caption,timestamp",
       maxScanItems: 10,
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const calledUrl = new URL(fetchMock.mock.calls[0]?.[0] as string);
+    expect(calledUrls).toHaveLength(1);
+    const calledUrl = new URL(calledUrls[0]);
     expect(calledUrl.searchParams.get("fields")).toBe("id,caption,timestamp");
   });
 
   it("【デフォルト fields】media_type・thumbnail_url・children を含むフィールドを要求すること", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: createMediaItems(1) }),
-    });
-    globalThis.fetch = fetchMock;
+    const calledUrls: string[] = [];
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", ({ request }) => {
+        calledUrls.push(request.url);
+        return HttpResponse.json({ data: createMediaItems(1) });
+      }),
+    );
 
     await fetchGraphMedia("token", { maxScanItems: 10 });
 
-    const calledUrl = new URL(fetchMock.mock.calls[0]?.[0] as string);
+    const calledUrl = new URL(calledUrls[0]);
     const fields = calledUrl.searchParams.get("fields") ?? "";
     expect(fields).toContain("media_type");
     expect(fields).toContain("thumbnail_url");

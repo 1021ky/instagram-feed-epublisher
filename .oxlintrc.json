@@ -4,8 +4,8 @@
   // 組み込みルール・外部プラグイン設定の発火確認（`oxlint 設定テスト`）は、設定変更時に使い捨てスクリプト等で実施して
   // 手順と結果を PR 本文へ記録し、自作 JS プラグイン（`scripts/oxlint-plugin-*.mjs`）のみ `RuleTester` の単体テストで担保する。
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  // Next.js が自動生成・上書きする型宣言ファイルは手編集の対象外であり、生成コード由来の不要な修正要求を避けるため検査から除外する。
-  "ignorePatterns": ["next-env.d.ts"],
+  // Next.js が自動生成・上書きする型宣言ファイルおよび MSW が生成する Service Worker スクリプトは手編集の対象外のため検査から除外する。
+  "ignorePatterns": ["next-env.d.ts", "test-fakes/msw/public/mockServiceWorker.js"],
   "options": {
     // 無効化コメントの放置や乱用を防ぎ、不要になった抑制指示を速やかに回収できるようにする。
     "reportUnusedDisableDirectives": "error",

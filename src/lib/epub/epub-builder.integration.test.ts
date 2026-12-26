@@ -4,20 +4,14 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseHTML } from "linkedom";
+import { http, HttpResponse } from "msw";
 import sharp from "sharp";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import { sampleDemoFeedData } from "@/lib/demo";
 import { fetchMediaBinaries } from "@/lib/instagram/index.server";
+import { mswServer } from "../../../test-fakes/msw/server";
 import { renderEpubToBuffer } from "./epub-generation-service";
-
-/** 元の fetch 実装をテスト後に復元するための退避参照 */
-const originalFetch = globalThis.fetch;
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  vi.restoreAllMocks();
-});
 
 describe("固定レイアウト EPUB 3 実生成出力の結合検証 (renderEpubToBuffer)", () => {
   it("単体・カルーセル・長文キャプション投稿から固定レイアウト EPUB 3 が軽量に生成され全 XHTML・アセット参照が整合していること", async () => {
@@ -39,19 +33,18 @@ describe("固定レイアウト EPUB 3 実生成出力の結合検証 (renderEpu
       ["https://example.com/sample02.png", fixture2],
     ]);
 
-    globalThis.fetch = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
-      const url =
-        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      const body = fixtureMap.get(url);
-      if (!body) {
-        return { ok: false, status: 404 } as Response;
-      }
-      return {
-        ok: true,
-        arrayBuffer: async () =>
+    mswServer.use(
+      http.get("https://example.com/*", ({ request }): Response => {
+        const body = fixtureMap.get(request.url);
+        if (!body) {
+          return HttpResponse.text("Not found", { status: 404 });
+        }
+        return HttpResponse.arrayBuffer(
           body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
-      } as Response;
-    });
+          { status: 200, headers: { "Content-Type": "image/png" } },
+        );
+      }),
+    );
 
     const longCaption = "京都の街並みを記録した写真集の長文キャプションです。".repeat(60);
 
