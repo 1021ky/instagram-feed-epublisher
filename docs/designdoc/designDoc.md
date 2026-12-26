@@ -275,8 +275,9 @@
    - `.oxlintrc.json`（Oxlint 組み込みルール・公式 `eslint-plugin-playwright`・日本語テスト表記規約）により、`waitForTimeout` / `test.only` / `test.skip` / 条件付き `expect` 禁止、`.spec.ts` での直接ロケータ・`page.goto` 禁止、Custom Fixture（`e2e/fixtures/test.ts`）インポート強制、POM 内での `expect` 禁止およびユーザー視点ロケータ優先を `pnpm lint` で強制。
    - AI エージェント向けに `strands-agents/agent-sop` 形式の作成 SOP（`playwright-e2e-authoring`）およびセルフレビュー SOP（`playwright-e2e-self-review`）を整備。
 2. **OpenAPI 3.1 契約検証付きローカルモックサーバー ＋ ハイブリッド E2E（Option A）**:
-   - `docs/openapi/instagram-graph-api.openapi.yaml` は外部 Meta OAuth / Graph API（`/oauth/*`, `/access_token`, `/me`, `/me/media`）専用の契約仕様として管理し、内部 BFF API（`/api/instagram/media`, `/api/instagram/hashtags`, `/api/user/delete`, `/api/epub`, `/api/epub/demo`）は Zod v4 スキーマから `scripts/openapi/bff-document.ts` により OpenAPI 3.1.0 を単一ソース生成する。
-   - E2E 実行時は `playwright.config.ts` が OpenAPI スキーマ検証付きのローカルモックサーバー（`scripts/mock-instagram-server.mjs`）と E2E 専用 Next.js サーバーを自動起動し、OAuth ログインから Route Handler・`graph-client.ts`・`hashtag-service.ts` まで本番 Instagram に一切触れずに一気通貫で検証。
+   - `docs/openapi/instagram-graph-api.openapi.yaml` は外部 Meta OAuth / Graph API（`/oauth/*`, `/access_token`, `/me`, `/me/media`）専用の契約仕様定義であり、`yaml` と `ajv`（`ajv/dist/2020` + `ajv-formats`）で読み込み・レスポンス JSON 検証を行う。
+   - 内部 BFF API（`/api/instagram/media`, `/api/instagram/hashtags`, `/api/user/delete`, `/api/epub`, `/api/epub/demo`）は Zod v4 スキーマを API 入出力スキーマの定義元として実行時検証を行い、`scripts/openapi/bff-document.ts` で生成した OpenAPI 3.1.0 仕様に対する実 HTTP レスポンス JSON の OpenAPI 仕様準拠チェックを結合テストで `ajv` を用いて行う。
+   - E2E 実行時は `playwright.config.ts` が `openapi-backend` 駆動のローカルモックサーバー（`scripts/mock-instagram-server.mjs`）と E2E 専用 Next.js サーバーを自動起動し、OAuth ログインから Route Handler・`graph-client.ts`・`hashtag-service.ts` まで本番 Instagram に一切触れずに一気通貫で検証する。`/health`・`/mock-avatar.svg` 等のモック固有ルートは YAML に含めず前段で分離する。
    - エラー応答（502）やローディング待機などの異常系・境界値シナリオは、Custom Fixture 内の `page.route()` ゲートを用いてテストケース単位で完全分離して検証。
 
 ---
@@ -312,3 +313,4 @@
 - [ADR-0003: EPUB 各ページタイトルの一括テンプレート設計と TSX 章レンダリングへの移行](../adr/0003-chapter-title-template-and-epub-tsx-rendering.md)
 - [ADR-0004: BFF Route Handler の責務と「引数渡し DI ＋ `composition.ts`」によるサービス疎結合化](../adr/0004-bff-route-service-di-and-composition-root.md)
 - [ADR-0005: 3 ストア対応 EPUB 3 固定レイアウト（写真集）アーキテクチャおよび `html-to-epub` パッチ運用方針](../adr/0005-fixed-layout-epub3-photo-book-architecture.md)
+- [ADR-0006: OpenAPI 契約検証とモックサーバー／Vitest HTTP モックの標準化（`yaml` + `ajv` + `openapi-backend` + `msw`）](../adr/0006-openapi-contract-validation-and-mocking-architecture.md)
