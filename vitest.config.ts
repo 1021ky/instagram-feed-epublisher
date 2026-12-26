@@ -55,6 +55,7 @@ export default defineConfig({
       },
       {
         plugins: [react()],
+        publicDir: path.resolve(import.meta.dirname, "./test-fakes/msw/public"),
         devtools: isVitestRuntime ? false : { apply: "serve" },
         optimizeDeps: {
           include: ["@logtape/logtape", "server-only"],

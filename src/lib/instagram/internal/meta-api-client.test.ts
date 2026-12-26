@@ -1,7 +1,9 @@
 /**
  * @file Unit tests for Meta Graph API common HTTP client (`meta-api-client.ts`).
  */
+import { delay, http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { mswServer } from "../../../../test-fakes/msw/server";
 import {
   buildMetaApiUrls,
   classifyGraphError,
@@ -13,11 +15,9 @@ import {
   resolveMetaGraphApiBaseUrl,
 } from "./meta-api-client";
 
-const originalFetch = globalThis.fetch;
 const originalMetaBaseUrlEnv = process.env.META_GRAPH_API_BASE_URL;
 
 afterEach(() => {
-  globalThis.fetch = originalFetch;
   if (originalMetaBaseUrlEnv === undefined) {
     delete process.env.META_GRAPH_API_BASE_URL;
   } else {
@@ -139,8 +139,13 @@ describe("エラー分類・リトライ可否判定 (classifyGraphError / isRet
 
 describe("共通通信クライアントのリトライ・Exponential Backoff・タイムアウト動作 (requestMetaGraphApi)", () => {
   it("トークン未指定時に fetch を呼ばず即座にエラーを送出する", async () => {
-    const fetchMock = vi.fn();
-    globalThis.fetch = fetchMock;
+    const requestSpy = vi.fn();
+    mswServer.use(
+      http.get("https://graph.instagram.com/me", () => {
+        requestSpy();
+        return HttpResponse.json({ id: "unused" });
+      }),
+    );
 
     await expect(
       requestMetaGraphApi({
@@ -148,38 +153,32 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
         accessToken: "",
       }),
     ).rejects.toThrow("アクセストークンがありません");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(requestSpy).not.toHaveBeenCalled();
   });
 
   it("Meta レート制限エラー (HTTP 400, code: 4, is_transient: true) からリトライで回復する", async () => {
-    const rateLimitResponse = {
-      ok: false,
-      status: 400,
-      text: async () =>
-        JSON.stringify({
-          error: {
-            message: "(#4) Application request limit reached",
-            type: "OAuthException",
-            is_transient: true,
-            code: 4,
-            error_subcode: 2207051,
-            fbtrace_id: "trace-rate-limit-1",
-          },
-        }),
-    } as Response;
-
-    const successResponse = {
-      ok: true,
-      status: 200,
-      json: async () => ({ id: "123", username: "testuser" }),
-    } as Response;
-
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(rateLimitResponse)
-      .mockResolvedValueOnce(rateLimitResponse)
-      .mockResolvedValueOnce(successResponse);
-    globalThis.fetch = fetchMock;
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me", () => {
+        callCount += 1;
+        if (callCount <= 2) {
+          return HttpResponse.json(
+            {
+              error: {
+                message: "(#4) Application request limit reached",
+                type: "OAuthException",
+                is_transient: true,
+                code: 4,
+                error_subcode: 2207051,
+                fbtrace_id: "trace-rate-limit-1",
+              },
+            },
+            { status: 400 },
+          );
+        }
+        return HttpResponse.json({ id: "123", username: "testuser" });
+      }),
+    );
 
     const payload = await requestMetaGraphApi<{ id: string; username: string }>({
       path: "/me",
@@ -191,47 +190,45 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
     });
 
     expect(payload).toEqual({ id: "123", username: "testuser" });
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(callCount).toBe(3);
   });
 
   it("ネットワークエラー (TypeError) およびタイムアウト (TimeoutError) からリトライで回復する", async () => {
-    const timeoutErr = new Error("The operation was aborted due to timeout");
-    timeoutErr.name = "TimeoutError";
-
-    const successResponse = {
-      ok: true,
-      status: 200,
-      json: async () => ({ id: "123" }),
-    } as Response;
-
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError("fetch failed"))
-      .mockRejectedValueOnce(timeoutErr)
-      .mockResolvedValueOnce(successResponse);
-    globalThis.fetch = fetchMock;
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me", async () => {
+        callCount += 1;
+        if (callCount === 1) {
+          return HttpResponse.error();
+        }
+        if (callCount === 2) {
+          await delay("infinite");
+        }
+        return HttpResponse.json({ id: "123" });
+      }),
+    );
 
     const payload = await requestMetaGraphApi<{ id: string }>({
       path: "/me",
       accessToken: "valid-token",
+      timeoutMs: 20,
       minRetryDelayMs: 1,
       maxRetryDelayMs: 5,
       randomizeRetry: false,
     });
 
     expect(payload.id).toBe("123");
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(callCount).toBe(3);
   });
 
   it("初回 + 最大リトライ回数（計4回）すべて失敗した場合に InstagramGraphApiError をスローする", async () => {
-    const serverErrorResponse = {
-      ok: false,
-      status: 500,
-      text: async () => "Internal Server Error",
-    } as Response;
-
-    const fetchMock = vi.fn().mockResolvedValue(serverErrorResponse);
-    globalThis.fetch = fetchMock;
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () => {
+        callCount += 1;
+        return HttpResponse.text("Internal Server Error", { status: 500 });
+      }),
+    );
 
     await expect(
       requestMetaGraphApi({
@@ -245,28 +242,29 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
     ).rejects.toThrow("Graph API error: 500");
 
     // 初回1回 + リトライ3回 = 計4回
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(callCount).toBe(4);
   });
 
   it("Non-Retryable エラー (code: 190 トークン失効) ではリトライせず1回目で即座に失敗する", async () => {
-    const authErrorResponse = {
-      ok: false,
-      status: 400,
-      text: async () =>
-        JSON.stringify({
-          error: {
-            message: "Error validating access token: Session has expired",
-            type: "OAuthException",
-            code: 190,
-            error_subcode: 463,
-            is_transient: false,
-            fbtrace_id: "trace-auth-expired",
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () => {
+        callCount += 1;
+        return HttpResponse.json(
+          {
+            error: {
+              message: "Error validating access token: Session has expired",
+              type: "OAuthException",
+              code: 190,
+              error_subcode: 463,
+              is_transient: false,
+              fbtrace_id: "trace-auth-expired",
+            },
           },
-        }),
-    } as Response;
-
-    const fetchMock = vi.fn().mockResolvedValue(authErrorResponse);
-    globalThis.fetch = fetchMock;
+          { status: 400 },
+        );
+      }),
+    );
 
     let caughtError: unknown;
     try {
@@ -280,7 +278,7 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
       caughtError = err;
     }
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(callCount).toBe(1);
     expect(caughtError).toBeInstanceOf(InstagramGraphApiError);
     const graphErr = caughtError as InstagramGraphApiError;
     expect(graphErr.kind).toBe("auth");
@@ -290,20 +288,21 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
   });
 
   it("HTTP 200 JSON にリトライ不可の認証エラーが含まれる場合はリトライせず 401 認証エラーとして送出される", async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        error: {
-          message: "Error validating access token: Session has expired",
-          type: "OAuthException",
-          code: 190,
-          is_transient: false,
-          fbtrace_id: "trace-auth-200",
-        },
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me", () => {
+        callCount += 1;
+        return HttpResponse.json({
+          error: {
+            message: "Error validating access token: Session has expired",
+            type: "OAuthException",
+            code: 190,
+            is_transient: false,
+            fbtrace_id: "trace-auth-200",
+          },
+        });
       }),
-    });
-    globalThis.fetch = fetchMock;
+    );
 
     await expect(
       requestMetaGraphApi({
@@ -321,31 +320,28 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
       recommendedHttpStatus: 401,
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(callCount).toBe(1);
   });
 
   it("HTTP 200 JSON にリトライ可能な一時エラーが含まれる場合はリトライ後に成功レスポンスを返す", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          error: {
-            message: "(#2) Service temporarily unavailable",
-            type: "OAuthException",
-            code: 2,
-            is_transient: true,
-            fbtrace_id: "trace-transient-200",
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({ id: "ok" }),
-      });
-    globalThis.fetch = fetchMock;
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me", () => {
+        callCount += 1;
+        if (callCount === 1) {
+          return HttpResponse.json({
+            error: {
+              message: "(#2) Service temporarily unavailable",
+              type: "OAuthException",
+              code: 2,
+              is_transient: true,
+              fbtrace_id: "trace-transient-200",
+            },
+          });
+        }
+        return HttpResponse.json({ id: "ok" });
+      }),
+    );
 
     await expect(
       requestMetaGraphApi<{ id: string }>({
@@ -358,27 +354,20 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
       }),
     ).resolves.toEqual({ id: "ok" });
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(callCount).toBe(2);
   });
 
   it("リクエストが timeoutMs を超過した場合に AbortSignal で中断されリトライされる", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockImplementationOnce((_url: string, init?: RequestInit) => {
-        return new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () => {
-            const err = new Error("Timed out");
-            err.name = "TimeoutError";
-            reject(err);
-          });
-        });
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({ id: "ok" }),
-      });
-    globalThis.fetch = fetchMock;
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me", async () => {
+        callCount += 1;
+        if (callCount === 1) {
+          await delay("infinite");
+        }
+        return HttpResponse.json({ id: "ok" });
+      }),
+    );
 
     const result = await requestMetaGraphApi<{ id: string }>({
       path: "/me",
@@ -389,7 +378,7 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
     });
 
     expect(result.id).toBe("ok");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(callCount).toBe(2);
   });
 
   it("buildMetaApiUrls およびエラーメッセージで生の access_token が漏洩せずマスクされる", async () => {
@@ -404,20 +393,20 @@ describe("共通通信クライアントのリトライ・Exponential Backoff・
     expect(safeUrl).not.toContain(secretToken);
     expect(redactAccessToken(`token=${secretToken}`, secretToken)).toBe("token=[REDACTED]");
 
-    const errorResponse = {
-      ok: false,
-      status: 400,
-      text: async () =>
-        JSON.stringify({
-          error: {
-            message: `Invalid token ${secretToken} provided`,
-            code: 190,
-            is_transient: false,
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () =>
+        HttpResponse.json(
+          {
+            error: {
+              message: `Invalid token ${secretToken} provided`,
+              code: 190,
+              is_transient: false,
+            },
           },
-        }),
-    } as Response;
-
-    globalThis.fetch = vi.fn().mockResolvedValue(errorResponse);
+          { status: 400 },
+        ),
+      ),
+    );
 
     let caughtError: Error | undefined;
     try {

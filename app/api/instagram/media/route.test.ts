@@ -1,8 +1,10 @@
 /**
  * @file Integration tests for GET /api/instagram/media (Test Pyramid - Integration Layer with mocked Meta API boundary).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type InstagramMedia, InstagramMediaResponseSchema } from "@/lib/instagram";
+import { mswServer } from "../../../../test-fakes/msw/server";
 
 vi.mock("@/lib/auth/session-service", () => ({
   resolveInstagramAccessToken: vi.fn(),
@@ -17,15 +19,9 @@ import { ApiUnauthorizedError } from "@/lib/http";
 /** BFF OpenAPI 3.1 契約検証に用いるドキュメント */
 const bffSpec = buildBffOpenApiDocument();
 
-const originalFetch = globalThis.fetch;
-
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(resolveInstagramAccessToken).mockResolvedValue("mock-instagram-access-token");
-});
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
 });
 
 function buildMockPosts(
@@ -58,27 +54,22 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
       baseTimestampMs: Date.parse("2026-10-05T12:00:00Z"),
     });
 
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: page1,
-          paging: {
-            cursors: { after: "cursor-2" },
-            next: "https://graph.instagram.com/me/media?after=cursor-2",
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: page2,
-        }),
-      });
-    globalThis.fetch = fetchMock;
+    const requestedUrls: string[] = [];
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", ({ request }) => {
+        requestedUrls.push(request.url);
+        if (requestedUrls.length === 1) {
+          return HttpResponse.json({
+            data: page1,
+            paging: {
+              cursors: { after: "cursor-2" },
+              next: "https://graph.instagram.com/me/media?after=cursor-2",
+            },
+          });
+        }
+        return HttpResponse.json({ data: page2 });
+      }),
+    );
 
     const response = await GET(
       new Request(
@@ -89,36 +80,35 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
     expect(response.status).toBe(200);
     const body = (await response.json()) as { items: InstagramMedia[] };
     expect(body.items).toHaveLength(200);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(requestedUrls).toHaveLength(2);
   });
 
   it("【ハッシュタグ絞り込み＋複数ページスキャン】複数ページから対象ハッシュタグのみを抽出し、指定件数に達した時点で停止する", async () => {
     // 各ページ100件のうち、偶数インデックス（50件）のみが #100days を持つケース
     // maxCount=120 を満たすには 3ページ（50 + 50 + 50 = 150 >= 120）取得した時点で停止し、フィルタ後に120件が返る
-    const fetchMock = vi.fn().mockImplementation((urlStr: string) => {
-      const url = new URL(urlStr);
-      const after = url.searchParams.get("after") ?? "0";
-      const pageNum = Number(after) + 1;
-      const posts = buildMockPosts(100, {
-        prefix: `p${pageNum}`,
-        baseTimestampMs: Date.parse("2026-10-15T00:00:00Z") - pageNum * 86_400_000,
-        stepMs: 60_000,
-        caption: (idx) => (idx % 2 === 0 ? "#100days challenge" : "#daily lunch"),
-      });
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", ({ request }) => {
+        callCount += 1;
+        const url = new URL(request.url);
+        const after = url.searchParams.get("after") ?? "0";
+        const pageNum = Number(after) + 1;
+        const posts = buildMockPosts(100, {
+          prefix: `p${pageNum}`,
+          baseTimestampMs: Date.parse("2026-10-15T00:00:00Z") - pageNum * 86_400_000,
+          stepMs: 60_000,
+          caption: (idx) => (idx % 2 === 0 ? "#100days challenge" : "#daily lunch"),
+        });
 
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        json: async () => ({
+        return HttpResponse.json({
           data: posts,
           paging: {
             cursors: { after: String(pageNum) },
             next: `https://graph.instagram.com/me/media?after=${pageNum}`,
           },
-        }),
-      } as Response);
-    });
-    globalThis.fetch = fetchMock;
+        });
+      }),
+    );
 
     const response = await GET(
       new Request(
@@ -128,7 +118,7 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
 
     expect(response.status).toBe(200);
     const body = (await response.json()) as { items: InstagramMedia[] };
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(callCount).toBe(3);
     expect(body.items).toHaveLength(120);
     expect(body.items.every((item) => item.caption?.includes("#100days"))).toBe(true);
   });
@@ -147,38 +137,35 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
       baseTimestampMs: Date.now() - 800 * 86_400_000, // 2年超前
     });
 
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: page1,
-          paging: {
-            cursors: { after: "cursor-p2" },
-            next: "https://graph.instagram.com/me/media?after=cursor-p2",
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () => {
+        callCount += 1;
+        if (callCount === 1) {
+          return HttpResponse.json({
+            data: page1,
+            paging: {
+              cursors: { after: "cursor-p2" },
+              next: "https://graph.instagram.com/me/media?after=cursor-p2",
+            },
+          });
+        }
+        return HttpResponse.json({
           data: [...recentInPage2, ...olderThanTwoYearsInPage2],
           paging: {
             cursors: { after: "cursor-p3" },
             next: "https://graph.instagram.com/me/media?after=cursor-p3",
           },
-        }),
-      });
-    globalThis.fetch = fetchMock;
+        });
+      }),
+    );
 
     const response = await GET(new Request("http://localhost/api/instagram/media?maxCount=200"));
 
     expect(response.status).toBe(200);
     const body = (await response.json()) as { items: InstagramMedia[] };
     // 2ページ目で2年超前の投稿に到達したため、3ページ目はリクエストせず、2年以内の 130件 のみが返る
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(callCount).toBe(2);
     expect(body.items).toHaveLength(130);
   });
 
@@ -192,41 +179,35 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
       baseTimestampMs: Date.parse("2026-10-10T00:00:00Z"),
     });
 
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: page1,
-          paging: {
-            cursors: { after: "cursor-p2" },
-            next: "https://graph.instagram.com/me/media?after=cursor-p2",
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 400,
-        headers: new Headers({ "retry-after": "0" }),
-        text: async () =>
-          JSON.stringify({
-            error: {
-              message: "(#4) Application request limit reached",
-              code: 4,
-              is_transient: true,
-              fbtrace_id: "trace-rate-limit",
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () => {
+        callCount += 1;
+        if (callCount === 1) {
+          return HttpResponse.json({
+            data: page1,
+            paging: {
+              cursors: { after: "cursor-p2" },
+              next: "https://graph.instagram.com/me/media?after=cursor-p2",
             },
-          }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: page2,
-        }),
-      });
-    globalThis.fetch = fetchMock;
+          });
+        }
+        if (callCount === 2) {
+          return HttpResponse.json(
+            {
+              error: {
+                message: "(#4) Application request limit reached",
+                code: 4,
+                is_transient: true,
+                fbtrace_id: "trace-rate-limit",
+              },
+            },
+            { status: 400, headers: { "retry-after": "0" } },
+          );
+        }
+        return HttpResponse.json({ data: page2 });
+      }),
+    );
 
     const response = await GET(
       new Request(
@@ -237,31 +218,34 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
     expect(response.status).toBe(200);
     const body = (await response.json()) as { items: InstagramMedia[] };
     expect(body.items).toHaveLength(100);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(callCount).toBe(3);
   });
 
   it("【エラー応答ステータス結合】トークン失効(code: 190)はリトライせず即座に HTTP 401 を返す", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: false,
-      status: 400,
-      text: async () =>
-        JSON.stringify({
-          error: {
-            message: "Invalid OAuth access token.",
-            code: 190,
-            is_transient: false,
-            fbtrace_id: "trace-auth-error",
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () => {
+        callCount += 1;
+        return HttpResponse.json(
+          {
+            error: {
+              message: "Invalid OAuth access token.",
+              code: 190,
+              is_transient: false,
+              fbtrace_id: "trace-auth-error",
+            },
           },
-        }),
-    });
-    globalThis.fetch = fetchMock;
+          { status: 400 },
+        );
+      }),
+    );
 
     const response = await GET(
       new Request("http://localhost/api/instagram/media?startDate=2026-10-01&endDate=2026-10-20"),
     );
 
     expect(response.status).toBe(401);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(callCount).toBe(1);
     const body = (await response.json()) as { error: string };
     expect(body.error).toContain("Graph API error: 400");
   });
@@ -271,11 +255,9 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
       prefix: "order",
       baseTimestampMs: Date.parse("2026-10-15T12:00:00Z"),
     });
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: posts }),
-    });
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () => HttpResponse.json({ data: posts })),
+    );
 
     const response = await GET(
       new Request(
@@ -322,8 +304,13 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
       expectedError: "開始日は終了日以前の日付を指定してください",
     },
   ])("不正クエリパラメータ ($label) の場合は HTTP 400 を返す", async ({ query, expectedError }) => {
-    const fetchMock = vi.fn();
-    globalThis.fetch = fetchMock;
+    const requestSpy = vi.fn();
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () => {
+        requestSpy();
+        return HttpResponse.json({ data: [] });
+      }),
+    );
 
     const response = await GET(new Request(`http://localhost/api/instagram/media${query}`));
 
@@ -331,7 +318,7 @@ describe("投稿一覧取得 API の結合テスト (GET /api/instagram/media)",
     const body = await response.json();
     assertValidOpenApiSchema(bffSpec, "BffErrorResponse", body);
     expect(body).toEqual({ error: expectedError });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(requestSpy).not.toHaveBeenCalled();
   });
 
   it.each<

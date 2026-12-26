@@ -1,15 +1,14 @@
 /**
  * @file Instagram ドメインの CDN メディア取得境界モジュールの単体テスト。
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+import { mswServer } from "../../../test-fakes/msw/server";
 import {
   fetchMediaBinaries,
   fetchMediaBinary,
   INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
 } from "./media-fetcher";
-
-/** 元の fetch 実装（テスト後に確実に復元する） */
-const originalFetch = globalThis.fetch;
 
 /**
  * テスト用の非同期遅延ヘルパー。
@@ -19,11 +18,6 @@ function delay(ms: number): Promise<void> {
     setTimeout(resolve, ms);
   });
 }
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  vi.restoreAllMocks();
-});
 
 describe("Instagram CDN メディア取得 (fetchMediaBinary / fetchMediaBinaries)", () => {
   it.each([
@@ -57,19 +51,23 @@ describe("Instagram CDN メディア取得 (fetchMediaBinary / fetchMediaBinarie
     },
   ])("$label を解決してバイナリ取得すること", async ({ item, expectedFetchUrl }) => {
     const expectedBytes = Buffer.from("img");
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      arrayBuffer: async () =>
-        expectedBytes.buffer.slice(
-          expectedBytes.byteOffset,
-          expectedBytes.byteOffset + expectedBytes.byteLength,
-        ),
-    });
-    globalThis.fetch = fetchMock;
+    const requestedUrls: string[] = [];
+    mswServer.use(
+      http.get("http://example.com/*", ({ request }) => {
+        requestedUrls.push(request.url);
+        return HttpResponse.arrayBuffer(
+          expectedBytes.buffer.slice(
+            expectedBytes.byteOffset,
+            expectedBytes.byteOffset + expectedBytes.byteLength,
+          ),
+          { status: 200, headers: { "Content-Type": "image/jpeg" } },
+        );
+      }),
+    );
 
     const result = await fetchMediaBinary(item);
 
-    expect(fetchMock).toHaveBeenCalledWith(expectedFetchUrl);
+    expect(requestedUrls).toEqual([expectedFetchUrl]);
     expect(result).toEqual(expectedBytes);
   });
 
@@ -85,7 +83,9 @@ describe("Instagram CDN メディア取得 (fetchMediaBinary / fetchMediaBinarie
   });
 
   it("画像の取得に失敗した場合にエラーを送出する", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+    mswServer.use(
+      http.get("http://example.com/x.jpg", () => HttpResponse.text("error", { status: 500 })),
+    );
 
     await expect(
       fetchMediaBinary({
@@ -107,25 +107,28 @@ describe("Instagram CDN メディア取得 (fetchMediaBinary / fetchMediaBinarie
 
     let inFlight = 0;
     let maxInFlight = 0;
-    globalThis.fetch = vi.fn().mockImplementation(async () => {
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      await delay(15);
-      inFlight -= 1;
-      const bytes = Buffer.from("img");
-      return {
-        ok: true,
-        arrayBuffer: async () =>
+    let totalCalls = 0;
+    mswServer.use(
+      http.get("https://cdn.example.com/*", async () => {
+        totalCalls += 1;
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await delay(15);
+        inFlight -= 1;
+        const bytes = Buffer.from("img");
+        return HttpResponse.arrayBuffer(
           bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-      } as Response;
-    });
+          { status: 200, headers: { "Content-Type": "image/jpeg" } },
+        );
+      }),
+    );
 
     const binaries = await fetchMediaBinaries(items);
 
     expect(INSTAGRAM_MEDIA_FETCH_CONCURRENCY).toBe(5);
     expect(maxInFlight).toBe(INSTAGRAM_MEDIA_FETCH_CONCURRENCY);
     expect(binaries).toHaveLength(12);
-    expect(globalThis.fetch).toHaveBeenCalledTimes(12);
+    expect(totalCalls).toBe(12);
   });
 
   it("並列取得の完了順が前後しても入力順でバイナリを返す", async () => {
@@ -135,17 +138,17 @@ describe("Instagram CDN メディア取得 (fetchMediaBinary / fetchMediaBinarie
       permalink: `https://instagram.com/p/${id}`,
       timestamp: "2026-09-01T00:00:00.000Z",
     }));
-    globalThis.fetch = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input instanceof Request ? input.url : String(input);
-      const id = url.split("/").pop()?.replace(".jpg", "") ?? "";
-      await delay(id === "first" ? 30 : 5);
-      const bytes = Buffer.from(id);
-      return {
-        ok: true,
-        arrayBuffer: async () =>
+    mswServer.use(
+      http.get("https://cdn.example.com/*", async ({ request }) => {
+        const id = request.url.split("/").pop()?.replace(".jpg", "") ?? "";
+        await delay(id === "first" ? 30 : 5);
+        const bytes = Buffer.from(id);
+        return HttpResponse.arrayBuffer(
           bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-      } as Response;
-    });
+          { status: 200, headers: { "Content-Type": "image/jpeg" } },
+        );
+      }),
+    );
 
     const binaries = await fetchMediaBinaries(items);
 
