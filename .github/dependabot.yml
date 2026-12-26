@@ -11,6 +11,11 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
+    groups:
+      playwright:
+        patterns:
+          - "playwright"
+          - "@playwright/*"
 
   # Enable version updates for Docker
   - package-ecosystem: "docker"
