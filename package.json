@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@lesjoursfr/html-to-epub": "6.2.3",
-    "@logtape/adaptor-winston": "2.3.6",
+    "@logtape/adaptor-winston": "2.4.3",
     "@logtape/logtape": "2.4.3",
     "better-auth": "1.7.30",
     "fontkit": "3.0.0",
