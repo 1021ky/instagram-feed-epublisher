@@ -1,7 +1,9 @@
 /**
  * @file Unit tests for Instagram OAuth endpoint URL resolution (`better-auth.ts`).
  */
+import { http, HttpResponse } from "msw";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { mswServer } from "../../../test-fakes/msw/server";
 
 const originalAuthEnv = vi.hoisted(() => {
   const original = {
@@ -99,51 +101,38 @@ describe("Instagram OAuth エンドポイント URL 解決 (resolveInstagramOAut
 });
 
 describe("Instagram OAuth トークン交換・プロファイル取得 (exchangeInstagramToken & getInstagramUserInfo)", () => {
-  const originalFetch = globalThis.fetch;
-
   afterEach(() => {
-    globalThis.fetch = originalFetch;
     vi.restoreAllMocks();
   });
 
   it("認可コードから長期アクセストークンとプロファイル情報を取得してトークン結果を返すこと", async () => {
-    const fetchMock = vi.fn().mockImplementation((urlInput: string) => {
-      const url = String(urlInput);
-      if (url.includes("/oauth/access_token")) {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: async () => ({
-            access_token: "short_token_123",
-            user_id: "user_123",
-            expires_in: 3600,
-          }),
-        } as Response);
-      }
-      if (url.includes("/access_token")) {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: async () => ({
-            access_token: "long_token_456",
-            expires_in: 5184000,
-          }),
-        } as Response);
-      }
-      if (url.includes("/me")) {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: async () => ({
-            id: "1784140001",
-            username: "fast_user",
-          }),
-        } as Response);
-      }
-      return Promise.reject(new Error(`Unexpected url: ${url}`));
-    });
-
-    globalThis.fetch = fetchMock;
+    const requestedUrls: string[] = [];
+    let shortTokenBody = new URLSearchParams();
+    mswServer.use(
+      http.post("https://api.instagram.com/oauth/access_token", async ({ request }) => {
+        requestedUrls.push(request.url);
+        shortTokenBody = new URLSearchParams(await request.text());
+        return HttpResponse.json({
+          access_token: "short_token_123",
+          user_id: "user_123",
+          expires_in: 3600,
+        });
+      }),
+      http.get("https://graph.instagram.com/access_token", ({ request }) => {
+        requestedUrls.push(request.url);
+        return HttpResponse.json({
+          access_token: "long_token_456",
+          expires_in: 5184000,
+        });
+      }),
+      http.get("https://graph.instagram.com/me", ({ request }) => {
+        requestedUrls.push(request.url);
+        return HttpResponse.json({
+          id: "1784140001",
+          username: "fast_user",
+        });
+      }),
+    );
 
     const result = await exchangeInstagramToken({
       code: "code_abc",
@@ -160,23 +149,19 @@ describe("Instagram OAuth トークン交換・プロファイル取得 (exchang
         },
       }),
     );
-    const shortTokenRequest = fetchMock.mock.calls[0] as [string, RequestInit];
-    const shortTokenRawBody = shortTokenRequest[1].body;
-    const shortTokenBody = new URLSearchParams(
-      typeof shortTokenRawBody === "string"
-        ? shortTokenRawBody
-        : shortTokenRawBody instanceof URLSearchParams
-          ? shortTokenRawBody
-          : "",
-    );
     expect(shortTokenBody.get("code_verifier")).toBe("pkce_verifier_123");
     // 短期トークンPOSTおよび長期トークン・ユーザー情報GETが行われること
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(requestedUrls).toHaveLength(3);
   });
 
   it("getInstagramUserInfo は事前に profile が存在する場合、追加 fetch なしで即座に返却すること", async () => {
-    const fetchMock = vi.fn();
-    globalThis.fetch = fetchMock;
+    const requestSpy = vi.fn();
+    mswServer.use(
+      http.get("https://graph.instagram.com/me", () => {
+        requestSpy();
+        return HttpResponse.json({ id: "unused", username: "unused" });
+      }),
+    );
 
     const userInfo = await getInstagramUserInfo({
       accessToken: "long_token_456",
@@ -195,20 +180,20 @@ describe("Instagram OAuth トークン交換・プロファイル取得 (exchang
       emailVerified: false,
       image: undefined,
     });
-    // fetch が一切呼ばれていないこと（0ms）
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(requestSpy).not.toHaveBeenCalled();
   });
 
   it("getInstagramUserInfo は profile が未取得の場合、フォールバックとして /me を fetch すること", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        id: "1784140002",
-        username: "fallback_user",
+    let callCount = 0;
+    mswServer.use(
+      http.get("https://graph.instagram.com/me", () => {
+        callCount += 1;
+        return HttpResponse.json({
+          id: "1784140002",
+          username: "fallback_user",
+        });
       }),
-    });
-    globalThis.fetch = fetchMock;
+    );
 
     const userInfo = await getInstagramUserInfo({
       accessToken: "long_token_789",
@@ -221,7 +206,7 @@ describe("Instagram OAuth トークン交換・プロファイル取得 (exchang
       emailVerified: false,
       image: undefined,
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(callCount).toBe(1);
   });
 });
 

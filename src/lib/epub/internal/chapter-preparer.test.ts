@@ -5,16 +5,15 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { delay as mswDelay, http, HttpResponse } from "msw";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { InstagramMedia } from "@/lib/instagram";
 import {
   fetchMediaBinaries,
   INSTAGRAM_MEDIA_FETCH_CONCURRENCY,
 } from "@/lib/instagram/index.server";
+import { mswServer } from "../../../../test-fakes/msw/server";
 import { prepareChapters as prepareChaptersWithDependencies } from "./chapter-preparer";
-
-/** 元の fetch 実装（テスト後に確実に復元する） */
-const originalFetch = globalThis.fetch;
 
 /** テスト用の実サンプル画像（PNG）パス */
 const sampleImagePath = path.resolve(
@@ -37,23 +36,23 @@ function delay(ms: number): Promise<void> {
 }
 
 /**
- * 外部画像 CDN 応答を模擬する Response を生成します。
+ * 外部画像 CDN 応答を模擬する MSW HttpResponse を生成します。
  */
 function createImageResponse(imageBytes: Buffer): Response {
   const arrayBuffer = imageBytes.buffer.slice(
     imageBytes.byteOffset,
     imageBytes.byteOffset + imageBytes.byteLength,
   );
-  return {
-    ok: true,
+  return HttpResponse.arrayBuffer(arrayBuffer, {
     status: 200,
-    arrayBuffer: async () => arrayBuffer,
-  } as Response;
+    headers: { "Content-Type": "image/png" },
+  });
 }
 
 describe("固定レイアウト EPUB ページ準備 (prepareChapters)", () => {
   let tempDir: string;
   let sampleImageBytes: Buffer;
+  let requestedUrls: string[];
 
   beforeAll(async () => {
     sampleImageBytes = await readFile(sampleImagePath);
@@ -61,14 +60,16 @@ describe("固定レイアウト EPUB ページ準備 (prepareChapters)", () => {
 
   beforeEach(async () => {
     tempDir = await mkdtemp(path.join(os.tmpdir(), "chapter-preparer-test-"));
-    globalThis.fetch = vi
-      .fn()
-      .mockImplementation(async () => createImageResponse(sampleImageBytes));
+    requestedUrls = [];
+    mswServer.use(
+      http.get("https://cdn.example.com/*", ({ request }) => {
+        requestedUrls.push(request.url);
+        return createImageResponse(sampleImageBytes);
+      }),
+    );
   });
 
   afterEach(async () => {
-    globalThis.fetch = originalFetch;
-    vi.restoreAllMocks();
     await rm(tempDir, { recursive: true, force: true });
   });
 
@@ -261,9 +262,9 @@ describe("固定レイアウト EPUB ページ準備 (prepareChapters)", () => {
     expect(chapters[1]?.data).toContain('alt="Post 1: 2026/09/01 の写真（2/2）"');
     expect(chapters[2]?.data).toContain('<p class="caption">旅の思い出アルバム</p>');
     expect(chapters[3]?.title).toBe("Post 2: 2026/09/03");
-    expect(globalThis.fetch).toHaveBeenCalledTimes(3);
-    expect(globalThis.fetch).not.toHaveBeenCalledWith("https://cdn.example.com/c2.jpg");
-    expect(globalThis.fetch).not.toHaveBeenCalledWith("https://cdn.example.com/e1.jpg");
+    expect(requestedUrls).toHaveLength(3);
+    expect(requestedUrls).not.toContain("https://cdn.example.com/c2.jpg");
+    expect(requestedUrls).not.toContain("https://cdn.example.com/e1.jpg");
   });
 
   it("長文キャプションを持つ投稿は複数キャプションページへ自動分割され、先頭写真のみ目次掲載・最終ページのみ元投稿リンクを含む", async () => {
@@ -305,14 +306,18 @@ describe("固定レイアウト EPUB ページ準備 (prepareChapters)", () => {
 
     let inFlight = 0;
     let maxInFlight = 0;
+    let totalCalls = 0;
 
-    globalThis.fetch = vi.fn().mockImplementation(async () => {
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      await delay(15);
-      inFlight -= 1;
-      return createImageResponse(sampleImageBytes);
-    });
+    mswServer.use(
+      http.get("https://cdn.example.com/*", async () => {
+        totalCalls += 1;
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await mswDelay(15);
+        inFlight -= 1;
+        return createImageResponse(sampleImageBytes);
+      }),
+    );
 
     const chapters = await prepareChapters({
       items: manyItems,
@@ -323,7 +328,7 @@ describe("固定レイアウト EPUB ページ準備 (prepareChapters)", () => {
     expect(INSTAGRAM_MEDIA_FETCH_CONCURRENCY).toBe(5);
     expect(maxInFlight).toBe(INSTAGRAM_MEDIA_FETCH_CONCURRENCY);
     expect(chapters).toHaveLength(24);
-    expect(globalThis.fetch).toHaveBeenCalledTimes(12);
+    expect(totalCalls).toBe(12);
   });
 
   it("ダウンロード完了順が前後してもソート順どおりにページ順序を維持する", async () => {
@@ -366,11 +371,13 @@ describe("固定レイアウト EPUB ページ準備 (prepareChapters)", () => {
     };
     const completedUrls: string[] = [];
 
-    globalThis.fetch = vi.fn().mockImplementation(async (url: string) => {
-      await delay(delayByUrl[url] ?? 0);
-      completedUrls.push(url);
-      return createImageResponse(sampleImageBytes);
-    });
+    mswServer.use(
+      http.get("https://cdn.example.com/*", async ({ request }) => {
+        await delay(delayByUrl[request.url] ?? 0);
+        completedUrls.push(request.url);
+        return createImageResponse(sampleImageBytes);
+      }),
+    );
 
     const chapters = await prepareChapters({
       items: orderedItems,
@@ -435,11 +442,13 @@ describe("固定レイアウト EPUB ページ準備 (prepareChapters)", () => {
     };
     const completedUrls: string[] = [];
 
-    globalThis.fetch = vi.fn().mockImplementation(async (url: string) => {
-      await delay(delayByUrl[url] ?? 0);
-      completedUrls.push(url);
-      return createImageResponse(sampleImageBytes);
-    });
+    mswServer.use(
+      http.get("https://cdn.example.com/*", async ({ request }) => {
+        await delay(delayByUrl[request.url] ?? 0);
+        completedUrls.push(request.url);
+        return createImageResponse(sampleImageBytes);
+      }),
+    );
 
     const chapters = await prepareChapters({
       items: carouselAndSingleItems,
@@ -478,15 +487,17 @@ describe("固定レイアウト EPUB ページ準備 (prepareChapters)", () => {
 
     const startedUrls: string[] = [];
 
-    globalThis.fetch = vi.fn().mockImplementation(async (url: string) => {
-      startedUrls.push(url);
-      if (url === "https://cdn.example.com/post-2.jpg") {
-        await delay(5);
-        return { ok: false, status: 500 } as Response;
-      }
-      await delay(30);
-      return createImageResponse(sampleImageBytes);
-    });
+    mswServer.use(
+      http.get("https://cdn.example.com/*", async ({ request }) => {
+        startedUrls.push(request.url);
+        if (request.url === "https://cdn.example.com/post-2.jpg") {
+          await delay(5);
+          return HttpResponse.text("error", { status: 500 });
+        }
+        await delay(30);
+        return createImageResponse(sampleImageBytes);
+      }),
+    );
 
     await expect(
       prepareChapters({
@@ -501,7 +512,7 @@ describe("固定レイアウト EPUB ページ準備 (prepareChapters)", () => {
 
   it("画像最適化がフォールバックした場合でも width/height 省略で写真ページ生成を継続する", async () => {
     const invalidBytes = Buffer.from("not-an-image-buffer");
-    globalThis.fetch = vi.fn().mockResolvedValue(createImageResponse(invalidBytes));
+    mswServer.use(http.get("https://cdn.example.com/*", () => createImageResponse(invalidBytes)));
 
     const chapters = await prepareChapters({
       items: [

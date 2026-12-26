@@ -1,7 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { assertValidOpenApiSchema } from "../../../../scripts/openapi-contract.mjs";
 import { buildBffOpenApiDocument } from "../../../../scripts/openapi/bff-document";
-import { createMockInstagramHandler } from "../../../../scripts/mock-instagram-server.mjs";
+import { createMetaApiDefaultHandlers } from "../../../../test-fakes/msw/handlers";
+import { mswServer } from "../../../../test-fakes/msw/server";
 import { ApiUnauthorizedError } from "@/lib/http";
 import type { HashtagSuggestion } from "@/lib/instagram";
 
@@ -21,8 +23,6 @@ import { GET } from "./route";
 import { resolveInstagramAccessToken } from "@/lib/auth/session-service";
 import { fetchGraphMedia, InstagramGraphApiError } from "@/lib/instagram/internal/graph-client";
 
-/** テスト実行後にグローバル fetch を復元するための退避参照 */
-const originalFetch = globalThis.fetch;
 /** BFF OpenAPI 3.1 契約検証に用いるドキュメント */
 const bffSpec = buildBffOpenApiDocument();
 
@@ -31,19 +31,9 @@ beforeEach(() => {
   vi.mocked(resolveInstagramAccessToken).mockResolvedValue("mock-instagram-access-token");
 });
 
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-});
-
 describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト (GET /api/instagram/hashtags)", () => {
-  it("直近投稿を Meta Graph API（OpenAPI モックハンドラ）から取得・集計し、BFF OpenAPI スキーマ準拠のレスポンスを返すこと", async () => {
-    const mockUpstream = createMockInstagramHandler({
-      baseDate: new Date(),
-    });
-    globalThis.fetch = vi.fn().mockImplementation((input: string | URL | Request) => {
-      const req = input instanceof Request ? input : new Request(String(input));
-      return mockUpstream(req);
-    });
+  it("直近投稿を Meta Graph API（MSW デフォルトハンドラ）から取得・集計し、BFF OpenAPI スキーマ準拠のレスポンスを返すこと", async () => {
+    mswServer.use(...createMetaApiDefaultHandlers({ baseDate: new Date() }));
 
     const response = await GET(new Request("http://localhost:3100/api/instagram/hashtags"));
     expect(response.status).toBe(200);
@@ -67,11 +57,9 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
   });
 
   it("ハッシュタグ集計用フィールド (HASHTAG_SCAN_FIELDS) とスキャン上限 (HASHTAG_SCAN_MAX_POSTS) を指定して fetchGraphMedia を呼び出すこと", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: [] }),
-    });
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () => HttpResponse.json({ data: [] })),
+    );
 
     await GET(new Request("http://localhost:3100/api/instagram/hashtags"));
 
@@ -100,11 +88,11 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
       timestamp: new Date(Date.now() - idx * 60_000).toISOString(),
     }));
 
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: manyCaptions }),
-    });
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () =>
+        HttpResponse.json({ data: manyCaptions }),
+      ),
+    );
 
     const res = await GET(new Request(`http://localhost:3100/api/instagram/hashtags${query}`));
     expect(res.status).toBe(200);
@@ -126,8 +114,13 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
   ])(
     "不正な limit クエリパラメータ ($label) の場合は HTTP 400 と BffErrorResponse を返すこと",
     async ({ query }) => {
-      const fetchMock = vi.fn();
-      globalThis.fetch = fetchMock;
+      const requestSpy = vi.fn();
+      mswServer.use(
+        http.get("https://graph.instagram.com/me/media", () => {
+          requestSpy();
+          return HttpResponse.json({ data: [] });
+        }),
+      );
 
       const res = await GET(new Request(`http://localhost:3100/api/instagram/hashtags${query}`));
       expect(res.status).toBe(400);
@@ -137,7 +130,7 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
       expect(body).toEqual({
         error: "limit は 1 以上 50 以下の整数で指定してください",
       });
-      expect(fetchMock).not.toHaveBeenCalled();
+      expect(requestSpy).not.toHaveBeenCalled();
     },
   );
 
@@ -167,19 +160,21 @@ describe("ハッシュタグ候補取得 API の結合・OpenAPI 契約テスト
   );
 
   it("Meta Graph API がトークン失効 (190) を返した場合、HTTP 401 を伝播すること", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: false,
-      status: 400,
-      text: async () =>
-        JSON.stringify({
-          error: {
-            message: "Invalid OAuth access token.",
-            code: 190,
-            is_transient: false,
-            fbtrace_id: "trace-hashtag-auth",
+    mswServer.use(
+      http.get("https://graph.instagram.com/me/media", () =>
+        HttpResponse.json(
+          {
+            error: {
+              message: "Invalid OAuth access token.",
+              code: 190,
+              is_transient: false,
+              fbtrace_id: "trace-hashtag-auth",
+            },
           },
-        }),
-    });
+          { status: 400 },
+        ),
+      ),
+    );
 
     const response = await GET(new Request("http://localhost:3100/api/instagram/hashtags"));
     expect(response.status).toBe(401);

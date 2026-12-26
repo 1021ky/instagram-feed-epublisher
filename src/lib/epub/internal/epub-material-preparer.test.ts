@@ -5,14 +5,13 @@ import { existsSync, statSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InstagramMedia } from "@/lib/instagram";
 import { fetchMediaBinaries } from "@/lib/instagram/index.server";
+import { mswServer } from "../../../../test-fakes/msw/server";
 import type { CoverThemeId } from "../types";
 import { prepareEpubMaterials } from "./epub-material-preparer";
-
-/** 元の fetch 実装（テスト後に確実に復元する） */
-const originalFetch = globalThis.fetch;
 
 /** テスト用の実サンプル画像パス */
 const sampleImagePath = path.resolve(
@@ -41,23 +40,20 @@ describe("EPUB 材料準備 (prepareEpubMaterials)", () => {
 
   beforeEach(async () => {
     tempDir = await mkdtemp(path.join(os.tmpdir(), "epub-materials-test-"));
-    globalThis.fetch = vi.fn().mockImplementation(
-      async () =>
-        ({
-          ok: true,
-          status: 200,
-          arrayBuffer: async () =>
-            sampleImageBytes.buffer.slice(
-              sampleImageBytes.byteOffset,
-              sampleImageBytes.byteOffset + sampleImageBytes.byteLength,
-            ),
-        }) as Response,
+    mswServer.use(
+      http.get("https://cdn.example.com/*", () =>
+        HttpResponse.arrayBuffer(
+          sampleImageBytes.buffer.slice(
+            sampleImageBytes.byteOffset,
+            sampleImageBytes.byteOffset + sampleImageBytes.byteLength,
+          ),
+          { status: 200, headers: { "Content-Type": "image/png" } },
+        ),
+      ),
     );
   });
 
   afterEach(async () => {
-    globalThis.fetch = originalFetch;
-    vi.restoreAllMocks();
     await rm(tempDir, { recursive: true, force: true });
   });
 

@@ -3,9 +3,11 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import type { InstagramMedia } from "@/lib/instagram";
+import { mswServer } from "../../../test-fakes/msw/server";
 
 vi.mock("@/lib/auth/session-service", () => ({
   resolveInstagramAccessToken: vi.fn(),
@@ -28,9 +30,6 @@ import { fetchGraphMedia, InstagramGraphApiError } from "@/lib/instagram/interna
 
 /** BFF OpenAPI 3.1 契約検証に用いるドキュメント */
 const bffSpec = buildBffOpenApiDocument();
-
-/** 元の fetch 実装（テスト後に確実に復元する） */
-const originalFetch = globalThis.fetch;
 
 /** テスト用の実サンプル画像パス */
 const sampleImagePath = path.resolve(
@@ -59,22 +58,22 @@ const mockItems: InstagramMedia[] = [
 ];
 
 /**
- * 外部画像 CDN 応答を模擬する Response を生成します。
+ * 外部画像 CDN 応答を模擬する MSW HttpResponse を生成します。
  */
 function createImageResponse(imageBytes: Buffer): Response {
   const arrayBuffer = imageBytes.buffer.slice(
     imageBytes.byteOffset,
     imageBytes.byteOffset + imageBytes.byteLength,
   );
-  return {
-    ok: true,
+  return HttpResponse.arrayBuffer(arrayBuffer, {
     status: 200,
-    arrayBuffer: async () => arrayBuffer,
-  } as Response;
+    headers: { "Content-Type": "image/png" },
+  });
 }
 
 describe("EPUB 生成 API (POST /api/epub)", () => {
   let sampleImageBytes: Buffer;
+  let requestedImageUrls: string[];
 
   beforeAll(async () => {
     sampleImageBytes = await readFile(sampleImagePath);
@@ -82,16 +81,15 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    requestedImageUrls = [];
     vi.mocked(resolveInstagramAccessToken).mockResolvedValue("token");
     vi.mocked(fetchGraphMedia).mockResolvedValue(mockItems);
-    globalThis.fetch = vi
-      .fn()
-      .mockImplementation(async () => createImageResponse(sampleImageBytes));
-  });
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-    vi.restoreAllMocks();
+    mswServer.use(
+      http.get("https://cdn.example.com/*", ({ request }) => {
+        requestedImageUrls.push(request.url);
+        return createImageResponse(sampleImageBytes);
+      }),
+    );
   });
 
   it("従来ペイロードではデフォルト値を補い、選択投稿のみを収録したEPUBを返す", async () => {
@@ -365,9 +363,9 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     expect(entries.has("OEBPS/1-photo-2.xhtml")).toBe(true);
     expect(entries.has("OEBPS/1-caption-1.xhtml")).toBe(true);
     expect(entries.has("OEBPS/1-photo-3.xhtml")).toBe(false);
-    expect(globalThis.fetch).toHaveBeenCalledWith("https://cdn.example.com/c1.jpg");
-    expect(globalThis.fetch).toHaveBeenCalledWith("https://cdn.example.com/c3.jpg");
-    expect(globalThis.fetch).not.toHaveBeenCalledWith("https://cdn.example.com/c2.jpg");
+    expect(requestedImageUrls).toContain("https://cdn.example.com/c1.jpg");
+    expect(requestedImageUrls).toContain("https://cdn.example.com/c3.jpg");
+    expect(requestedImageUrls).not.toContain("https://cdn.example.com/c2.jpg");
   });
 
   it.each([
@@ -454,7 +452,7 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
   );
 
   it("画像取得などの予期せぬエラーでは HTTP 500 と BffErrorResponse を返す", async () => {
-    globalThis.fetch = vi.fn().mockRejectedValueOnce(new Error("CDN connection reset"));
+    mswServer.use(http.get("https://cdn.example.com/*", () => HttpResponse.error()));
 
     const response = await POST(
       new Request("http://localhost/api/epub", {
@@ -470,6 +468,6 @@ describe("EPUB 生成 API (POST /api/epub)", () => {
     expect(response.status).toBe(500);
     const body = await response.json();
     assertValidOpenApiSchema(bffSpec, "BffErrorResponse", body);
-    expect(body).toEqual({ error: "CDN connection reset" });
+    expect(body).toEqual({ error: expect.any(String) });
   });
 });

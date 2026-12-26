@@ -1,17 +1,26 @@
 /**
  * @file デモ用EPUB生成APIルートの結合テスト。
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import { assertValidOpenApiSchema } from "../../../../scripts/openapi-contract.mjs";
 import { buildBffOpenApiDocument } from "../../../../scripts/openapi/bff-document";
+import { mswServer } from "../../../../test-fakes/msw/server";
+
+vi.mock("@/lib/epub/index.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/epub/index.server")>();
+  return {
+    ...actual,
+    generateDemoEpub: vi.fn(actual.generateDemoEpub),
+  };
+});
+
+import { generateDemoEpub } from "@/lib/epub/index.server";
 import { POST } from "./route";
 
 /** BFF OpenAPI 3.1 契約検証に用いるドキュメント */
 const bffSpec = buildBffOpenApiDocument();
-
-/** 元の fetch 実装（テスト後に確実に復元する） */
-const originalFetch = globalThis.fetch;
 
 /**
  * `/api/epub/demo` 向けの JSON POST リクエストを生成するヘルパー。
@@ -27,11 +36,6 @@ function createDemoPostRequest(body: unknown): Request {
 }
 
 describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-    vi.restoreAllMocks();
-  });
-
   it("coverTheme・sortOrder・selectedMediaIds が指定された場合、サーバー側正本から指定投稿を指定順で EPUB 生成する", async () => {
     const response = await POST(
       createDemoPostRequest({
@@ -155,7 +159,13 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
   });
 
   it("クライアントから余剰な items フィールドが送信されても無視し、サーバー側正本のみを使用する", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const evilRequests: string[] = [];
+    mswServer.use(
+      http.get("https://evil.example.com/*", ({ request }) => {
+        evilRequests.push(request.url);
+        return HttpResponse.error();
+      }),
+    );
 
     const response = await POST(
       createDemoPostRequest({
@@ -174,11 +184,7 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
     );
 
     expect(response.status).toBe(200);
-    const requestedUrls = fetchSpy.mock.calls.map(([input]) =>
-      typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url,
-    );
-    expect(requestedUrls.length).toBeGreaterThan(0);
-    expect(requestedUrls.every((url) => !url.includes("evil.example.com"))).toBe(true);
+    expect(evilRequests).toEqual([]);
 
     const entries = readEpubEntries(Buffer.from(await response.arrayBuffer()));
     const captionHtml = entries.get("OEBPS/demo-001-caption-1.xhtml")?.toString("utf8") ?? "";
@@ -243,7 +249,7 @@ describe("デモ用 EPUB 生成 API (POST /api/epub/demo)", () => {
   });
 
   it("画像取得などの予期せぬエラーでは HTTP 500 と BffErrorResponse を返す", async () => {
-    globalThis.fetch = vi.fn().mockRejectedValueOnce(new Error("Demo fetch failed"));
+    vi.mocked(generateDemoEpub).mockRejectedValueOnce(new Error("Demo fetch failed"));
 
     const response = await POST(
       createDemoPostRequest({

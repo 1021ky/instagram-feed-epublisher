@@ -5,15 +5,14 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEpubEntries } from "@/__fixtures__/epub-zip";
 import type { InstagramMedia } from "@/lib/instagram";
 import { fetchMediaBinaries } from "@/lib/instagram/index.server";
+import { mswServer } from "../../../test-fakes/msw/server";
 import { generateEpub, renderEpubToBuffer, selectMediaItems } from "./epub-generation-service";
 import { EpubRequestValidationError, type NormalizedEpubRequest } from "./epub-request.schema";
-
-/** 元の fetch 実装（テスト後に確実に復元する） */
-const originalFetch = globalThis.fetch;
 
 /** テスト用の実サンプル画像パス */
 const sampleImagePath = path.resolve(
@@ -56,18 +55,17 @@ const baseNormalizedPayload: NormalizedEpubRequest = {
 };
 
 /**
- * 外部画像 CDN 応答を模擬する Response を生成します。
+ * 外部画像 CDN 応答を模擬する MSW HttpResponse を生成します。
  */
 function createImageResponse(imageBytes: Buffer): Response {
   const arrayBuffer = imageBytes.buffer.slice(
     imageBytes.byteOffset,
     imageBytes.byteOffset + imageBytes.byteLength,
   );
-  return {
-    ok: true,
+  return HttpResponse.arrayBuffer(arrayBuffer, {
     status: 200,
-    arrayBuffer: async () => arrayBuffer,
-  } as Response;
+    headers: { "Content-Type": "image/png" },
+  });
 }
 
 /** テスト間で共有する読み取り専用のサンプル画像バイナリ */
@@ -106,14 +104,9 @@ describe("投稿選択抽出 (selectMediaItems)", () => {
 describe("一時ディレクトリ管理付き EPUB 生成 (renderEpubToBuffer)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    globalThis.fetch = vi
-      .fn()
-      .mockImplementation(async () => createImageResponse(sampleImageBytes));
-  });
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-    vi.restoreAllMocks();
+    mswServer.use(
+      http.get("https://cdn.example.com/*", () => createImageResponse(sampleImageBytes)),
+    );
   });
 
   it("正常終了時に有効な EPUB Buffer を返し、一時ディレクトリを残さず削除すること", async () => {
@@ -148,7 +141,9 @@ describe("一時ディレクトリ管理付き EPUB 生成 (renderEpubToBuffer)"
 
   it("画像取得に失敗した場合でも一時ディレクトリを確実に削除すること", async () => {
     const tempPrefix = `epub-svc-err-${randomUUID()}-`;
-    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+    mswServer.use(
+      http.get("https://cdn.example.com/*", () => HttpResponse.text("error", { status: 500 })),
+    );
 
     await expect(
       renderEpubToBuffer(
@@ -173,16 +168,17 @@ describe("一時ディレクトリ管理付き EPUB 生成 (renderEpubToBuffer)"
 });
 
 describe("依存注入による共通 EPUB 生成パイプライン (generateEpub)", () => {
+  let imageRequestCount: number;
+
   beforeEach(() => {
     vi.clearAllMocks();
-    globalThis.fetch = vi
-      .fn()
-      .mockImplementation(async () => createImageResponse(sampleImageBytes));
-  });
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-    vi.restoreAllMocks();
+    imageRequestCount = 0;
+    mswServer.use(
+      http.get("https://cdn.example.com/*", () => {
+        imageRequestCount += 1;
+        return createImageResponse(sampleImageBytes);
+      }),
+    );
   });
 
   it.each([
@@ -256,7 +252,7 @@ describe("依存注入による共通 EPUB 生成パイプライン (generateEpu
         }),
       ).rejects.toThrow(EpubRequestValidationError);
 
-      expect(globalThis.fetch).not.toHaveBeenCalled();
+      expect(imageRequestCount).toBe(0);
     },
   );
 
@@ -271,6 +267,6 @@ describe("依存注入による共通 EPUB 生成パイプライン (generateEpu
       }),
     ).rejects.toThrow("Upstream fetch failed");
 
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(imageRequestCount).toBe(0);
   });
 });
