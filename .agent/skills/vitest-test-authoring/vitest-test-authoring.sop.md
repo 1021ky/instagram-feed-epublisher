@@ -43,7 +43,7 @@
 - トップレベル `vi.mock(...)` と `afterEach(() => vi.restoreAllMocks())` を併用する場合は、`beforeEach` 内でモックのデフォルト戻り値を毎回明示的に設定し、2件目以降のテストで `undefined` になる順序依存を防ぐこと（MUST）。
 - `process.env` や `globalThis.fetch` を書き換えるテストでは、元の値を退避し `afterEach` で確実に復元すること（MUST）。
 - React コンポーネントは Small テスト（`*.test.tsx` / `renderToStaticMarkup`）と Medium テスト（`*.browser.test.tsx` / Vitest Browser Mode）を使い分け、BFF・認証を含む主要導線は Playwright E2E で検証すること（SHOULD）。
-- Route Handler 等の結合テストで OpenAPI 定義対象エンドポイントを扱う場合は、`scripts/openapi-contract.mjs` の `assertValidOpenApiSchema` でレスポンス契約もあわせて検証すること（SHOULD）。
+- Route Handler 等の結合テストで OpenAPI 定義対象エンドポイントを扱う場合は、`scripts/openapi-contract.mjs`（`yaml` + `ajv/dist/2020` + `ajv-formats`）の `assertValidOpenApiSchema` で実 HTTP レスポンス JSON の OpenAPI 仕様準拠チェックもあわせて実施すること（SHOULD）。
 
 ### 4. 品質ゲート実行とセルフレビュー
 

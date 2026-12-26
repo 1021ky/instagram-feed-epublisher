@@ -56,7 +56,7 @@ description: >-
   - **Small テスト（`*.test.tsx` / `pnpm test:small`）**: `react-dom/server` の `renderToStaticMarkup` を用いて静的なマークアップ・WAI-ARIA 属性・各表示バリエーションを高速検証する。
   - **Medium テスト（`*.browser.test.tsx` / `pnpm test:medium` / Vitest Browser Mode）**: 実ブラウザ（Playwright Chromium）＋ Tailwind CSS 上で、クリック・入力・キーボード操作・フォーカス移動・実タップ領域・画面内状態遷移を検証する。
   - サーバー（Next.js BFF）や認証リダイレクトまで含む一気通貫の主要導線（Large テスト・`pnpm test:large`）は Playwright E2E（`playwright-e2e-authoring` スキル）で検証する。
-- Route Handler 等の結合テストで OpenAPI 定義対象エンドポイントを扱う場合は、`scripts/openapi-contract.mjs` の `assertValidOpenApiSchema` でレスポンス契約もあわせて検証すること（SHOULD）。
+- Route Handler 等の結合テストで OpenAPI 定義対象エンドポイントを扱う場合は、`scripts/openapi-contract.mjs`（`yaml` + `ajv/dist/2020` + `ajv-formats`）の `assertValidOpenApiSchema` で実 HTTP レスポンス JSON の OpenAPI 仕様準拠チェックもあわせて実施すること（SHOULD）。
 
 ### 4. 品質ゲート実行とセルフレビュー
 
