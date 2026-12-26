@@ -163,6 +163,17 @@ export function createMockInstagramHandler(options = {}) {
       return buildValidatedJsonResponse(200, spec, null, { status: "ok" });
     }
 
+    if (request.method === "GET" && url.pathname === "/mock-avatar.svg") {
+      const avatarSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="60" fill="#0f172a"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="700" fill="#fff">E2E</text></svg>`;
+      return new Response(avatarSvg, {
+        status: 200,
+        headers: {
+          "content-type": "image/svg+xml; charset=utf-8",
+          "cache-control": "no-store",
+        },
+      });
+    }
+
     // 1. OAuth 2.0 Authorization Redirect
     if (request.method === "GET" && url.pathname === "/oauth/authorize") {
       const clientId = url.searchParams.get("client_id");
@@ -265,10 +276,18 @@ export function createMockInstagramHandler(options = {}) {
         });
       }
 
-      return buildValidatedJsonResponse(200, spec, "GraphUserProfile", {
+      const requestedFields = (url.searchParams.get("fields") ?? "")
+        .split(",")
+        .map((field) => field.trim());
+      const profilePayload = {
         id: "17841400000001",
         username: "e2e_creator",
-      });
+        ...(requestedFields.includes("profile_picture_url") && accessToken !== "no_avatar_token"
+          ? { profile_picture_url: `${url.origin}/mock-avatar.svg` }
+          : {}),
+      };
+
+      return buildValidatedJsonResponse(200, spec, "GraphUserProfile", profilePayload);
     }
 
     // 5. User Media (/me/media)

@@ -40,10 +40,14 @@ export function createInitialEpubSettings(): EpubCustomSettings {
     subtitle: "",
     author: "",
     coverTheme: "navy",
+    coverMode: "theme",
     sortOrder: "asc",
     chapterTitleTemplate: DEFAULT_CHAPTER_TITLE_TEMPLATE,
     contact: "",
     instagramUrl: "",
+    preface: "",
+    afterword: "",
+    authorIntroduction: "",
   };
 }
 
@@ -58,8 +62,12 @@ export function createDemoEpubSettings(demoUsername: string): EpubCustomSettings
     contact: "",
     instagramUrl: `https://www.instagram.com/${demoUsername}/`,
     coverTheme: "navy",
+    coverMode: "theme",
     sortOrder: "asc",
     chapterTitleTemplate: DEFAULT_CHAPTER_TITLE_TEMPLATE,
+    preface: "",
+    afterword: "",
+    authorIntroduction: "",
   };
 }
 
@@ -108,6 +116,13 @@ export function resolveExportFilename(isDemoMode: boolean): string {
 }
 
 /**
+ * 空白のみの文字列を省略対象（`undefined`）へ正規化する。
+ */
+function optionalNonBlank(value?: string): string | undefined {
+  return value && value.trim().length > 0 ? value : undefined;
+}
+
+/**
  * 選択済み投稿と装丁設定から EPUB 生成 API 用のリクエストペイロードを組み立てる。
  */
 export function buildEpubExportPayload({
@@ -123,6 +138,11 @@ export function buildEpubExportPayload({
     }
   }
   const hasCarouselSelections = Object.keys(selectedCarouselChildren).length > 0;
+  const preface = optionalNonBlank(settings.preface);
+  const afterword = optionalNonBlank(settings.afterword);
+  const authorIntroduction = optionalNonBlank(settings.authorIntroduction);
+  const coverImageDataUrl =
+    settings.coverMode === "custom" ? optionalNonBlank(settings.coverImageDataUrl) : undefined;
 
   return {
     filter,
@@ -133,8 +153,12 @@ export function buildEpubExportPayload({
       contact: settings.contact ?? "",
       instagramUrl: settings.instagramUrl ?? "",
       coverTheme: settings.coverTheme,
+      ...(preface ? { preface } : {}),
+      ...(afterword ? { afterword } : {}),
+      ...(authorIntroduction ? { authorIntroduction } : {}),
     },
     coverTheme: settings.coverTheme,
+    ...(coverImageDataUrl ? { coverImageDataUrl } : {}),
     sortOrder: settings.sortOrder,
     chapterTitleTemplate: settings.chapterTitleTemplate.trim(),
     timeZone: timeZone ?? detectBrowserTimeZone(),

@@ -72,10 +72,14 @@ describe("EPUB 装丁設定とペイロード組み立て (export-payload)", () 
       subtitle: "",
       author: "",
       coverTheme: "navy",
+      coverMode: "theme",
       sortOrder: "asc",
       chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
       contact: "",
       instagramUrl: "",
+      preface: "",
+      afterword: "",
+      authorIntroduction: "",
     });
 
     expect(createDemoEpubSettings("demo_100days")).toEqual({
@@ -85,8 +89,12 @@ describe("EPUB 装丁設定とペイロード組み立て (export-payload)", () 
       contact: "",
       instagramUrl: "https://www.instagram.com/demo_100days/",
       coverTheme: "navy",
+      coverMode: "theme",
       sortOrder: "asc",
       chapterTitleTemplate: "Post {N}: {YYYY/MM/DD}",
+      preface: "",
+      afterword: "",
+      authorIntroduction: "",
     });
   });
 
@@ -217,6 +225,38 @@ describe("EPUB 装丁設定とペイロード組み立て (export-payload)", () 
       });
 
       expect("selectedCarouselChildren" in payload).toBe(false);
+    });
+
+    it("カスタム表紙モード時のみ coverImageDataUrl を含め、非空の前付け・後付けテキストを metadata に含めること", () => {
+      const sampleDataUrl = "data:image/jpeg;base64,/9j/4AAQ";
+      const customPayload = buildEpubExportPayload({
+        filter: baseFilter,
+        settings: {
+          ...baseSettings,
+          coverMode: "custom",
+          coverImageDataUrl: sampleDataUrl,
+          preface: "まえがき本文",
+          afterword: "   ",
+          authorIntroduction: "著者紹介文",
+        },
+        selectedPosts: [sampleSelectedPosts[1]],
+      });
+
+      expect(customPayload.coverImageDataUrl).toBe(sampleDataUrl);
+      expect(customPayload.metadata.preface).toBe("まえがき本文");
+      expect("afterword" in customPayload.metadata).toBe(false);
+      expect(customPayload.metadata.authorIntroduction).toBe("著者紹介文");
+
+      const themePayload = buildEpubExportPayload({
+        filter: baseFilter,
+        settings: {
+          ...baseSettings,
+          coverMode: "theme",
+          coverImageDataUrl: sampleDataUrl,
+        },
+        selectedPosts: [sampleSelectedPosts[1]],
+      });
+      expect("coverImageDataUrl" in themePayload).toBe(false);
     });
   });
 });

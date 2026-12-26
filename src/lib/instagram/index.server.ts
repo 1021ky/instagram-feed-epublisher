@@ -15,3 +15,9 @@ export {
   fetchHashtagSuggestionsForUser,
   HASHTAG_SCAN_MAX_POSTS,
 } from "./media-feed-service";
+export {
+  AUTHOR_AVATAR_AUTH_EXPIRED_MESSAGE,
+  AUTHOR_AVATAR_FETCH_FAILED_MESSAGE,
+  type FetchAuthorAvatar,
+  fetchAuthorAvatarBinary,
+} from "./profile-service";

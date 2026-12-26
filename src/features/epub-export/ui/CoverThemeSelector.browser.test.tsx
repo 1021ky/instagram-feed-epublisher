@@ -2,7 +2,7 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import type { CoverThemeId } from "@/types/ui";
+import type { CoverSelectionMode, CoverThemeId } from "@/types/ui";
 import { CoverThemeSelector } from "./CoverThemeSelector";
 
 /**
@@ -10,12 +10,23 @@ import { CoverThemeSelector } from "./CoverThemeSelector";
  */
 function StatefulCoverThemeSelector({ initialTheme = "navy" }: { initialTheme?: CoverThemeId }) {
   const [selectedTheme, setSelectedTheme] = useState<CoverThemeId>(initialTheme);
+  const [coverMode, setCoverMode] = useState<CoverSelectionMode>("theme");
 
-  return <CoverThemeSelector selectedTheme={selectedTheme} onChange={setSelectedTheme} />;
+  return (
+    <CoverThemeSelector
+      selectedTheme={selectedTheme}
+      coverMode={coverMode}
+      onChange={(themeId) => {
+        setCoverMode("theme");
+        setSelectedTheme(themeId);
+      }}
+      onSelectCustom={() => setCoverMode("custom")}
+    />
+  );
 }
 
 describe("表紙テーマセレクターの操作 (CoverThemeSelector)", () => {
-  it("クリックで別の表紙テーマへ選択を切り替えられること", async () => {
+  it("クリックで別の表紙テーマおよびカスタム画像へ選択を切り替えられること", async () => {
     const screen = await render(<StatefulCoverThemeSelector initialTheme="navy" />);
     const group = screen.getByRole("group", { name: "表紙テーマ" });
 
@@ -24,9 +35,14 @@ describe("表紙テーマセレクターの操作 (CoverThemeSelector)", () => {
     await expect
       .element(group.getByRole("radio", { checked: true }))
       .toHaveAttribute("data-theme-id", "ivory");
+
+    await group.getByRole("radio", { name: /カスタム画像/ }).click();
+    await expect
+      .element(group.getByRole("radio", { checked: true }))
+      .toHaveAttribute("data-theme-id", "custom");
   });
 
-  it("左右矢印キーで先頭と末尾を含めて循環選択しフォーカスも追従すること", async () => {
+  it("左右矢印キーで先頭と末尾（カスタム画像）を含めて循環選択しフォーカスも追従すること", async () => {
     const screen = await render(<StatefulCoverThemeSelector initialTheme="navy" />);
     const group = screen.getByRole("group", { name: "表紙テーマ" });
 
@@ -40,8 +56,8 @@ describe("表紙テーマセレクターの操作 (CoverThemeSelector)", () => {
     await userEvent.keyboard("{ArrowLeft}");
     await userEvent.keyboard("{ArrowLeft}");
 
-    const purpleRadio = group.getByRole("radio", { checked: true });
-    await expect.element(purpleRadio).toHaveAttribute("data-theme-id", "purple");
-    await expect.element(purpleRadio).toHaveFocus();
+    const customRadio = group.getByRole("radio", { checked: true });
+    await expect.element(customRadio).toHaveAttribute("data-theme-id", "custom");
+    await expect.element(customRadio).toHaveFocus();
   });
 });

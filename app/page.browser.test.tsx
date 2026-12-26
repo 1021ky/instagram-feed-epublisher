@@ -513,5 +513,45 @@ describe("トップページ全体の結合振る舞い", () => {
         .element(screen.getByRole("link", { name: "データ削除手順ページ" }))
         .toBeVisible();
     });
+
+    it("ログイン中のユーザー ID が別ユーザーに切り替わった際に、取得済みフィードとカスタム装丁設定がリセットされること", async () => {
+      let currentSession = {
+        data: {
+          user: {
+            id: "user-1",
+            name: "alice",
+            email: "alice@instagram.local",
+            image: undefined,
+          },
+        },
+        isPending: false,
+      };
+      authMocks.useSession.mockImplementation(() => currentSession);
+      setupLoggedInFeedApiMock();
+
+      const screen = await render(<Page />);
+      const filterSection = screen.getByRole("region", { name: "フィード絞り込みフォーム" });
+      await filterSection.getByRole("button", { name: "この条件で投稿を取得" }).click();
+      await expect.element(screen.getByText("選択中: 1 / 1 件")).toBeVisible();
+
+      const titleInput = screen.getByLabelText(/書籍タイトル/);
+      await titleInput.fill("alice専用の書籍タイトル");
+
+      currentSession = {
+        data: {
+          user: {
+            id: "user-2",
+            name: "bob",
+            email: "bob@instagram.local",
+            image: undefined,
+          },
+        },
+        isPending: false,
+      };
+      await screen.rerender(<Page />);
+
+      await expect.element(screen.getByText("選択中: 1 / 1 件")).not.toBeInTheDocument();
+      await expect.element(screen.getByLabelText(/書籍タイトル/)).toHaveValue("@bobの投稿記録");
+    });
   });
 });

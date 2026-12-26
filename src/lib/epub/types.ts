@@ -17,6 +17,9 @@ export type EpubMetadata = {
   language?: string;
   subtitle?: string;
   coverTheme?: CoverThemeId;
+  preface?: string;
+  afterword?: string;
+  authorIntroduction?: string;
 };
 
 /**
@@ -51,6 +54,7 @@ export type EpubInput = {
   metadata: EpubMetadata;
   items: InstagramMedia[];
   coverTheme?: CoverThemeId;
+  coverImageDataUrl?: string;
   sortOrder?: EpubSortOrder;
   chapterTitleTemplate?: string;
   timeZone?: string;

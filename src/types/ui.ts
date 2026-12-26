@@ -89,6 +89,11 @@ export type EpubSortOrder = "asc" | "desc";
 export type CoverThemeId = "navy" | "slate" | "ivory" | "white" | "purple";
 
 /**
+ * 表紙ソースの選択モード（プリセットテーマ / カスタム1枚画像）。
+ */
+export type CoverSelectionMode = "theme" | "custom";
+
+/**
  * 表紙カラーテーマの定義情報。
  */
 export interface CoverTheme {
@@ -136,6 +141,16 @@ export interface EpubCustomSettings {
   contact?: string;
   /** 著者の Instagram プロフィール URL */
   instagramUrl?: string;
+  /** 表紙の選択モード（未指定時は `"theme"`） */
+  coverMode?: CoverSelectionMode;
+  /** 正規化済みカスタム表紙画像の JPEG Data URL（`1600×2560`） */
+  coverImageDataUrl?: string;
+  /** まえがき本文（最大400文字） */
+  preface?: string;
+  /** あとがき本文（最大400文字） */
+  afterword?: string;
+  /** 著者紹介文（最大400文字、入力時のみ著者紹介ページを生成） */
+  authorIntroduction?: string;
 }
 
 /**

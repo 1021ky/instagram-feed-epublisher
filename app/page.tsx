@@ -3,7 +3,7 @@
  */
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBanner, InAppBrowserAlert } from "@/components/molecules";
 import { Navbar, StickyActionBar } from "@/components/organisms";
 import {
@@ -55,6 +55,14 @@ export default function Page() {
     setCustomSettings,
     setSortOrder,
     setChapterTitleTemplate,
+    setCoverMode,
+    coverPreviewUrl,
+    coverFileName,
+    coverErrors,
+    isProcessingCover,
+    coverInputRef,
+    selectCustomCoverFile,
+    clearCustomCover,
     recommendedTitle,
     exportProgress,
     isGenerating: isGeneratingEpub,
@@ -160,6 +168,29 @@ export default function Page() {
     });
   }, [canUseApp, fetchFilter, generateEpub, selectedPosts]);
 
+  // 別アカウントへの切替またはセッション失効時にクライアントメモリ上の投稿・絞り込み・装丁状態を即時リセットする
+  const activeUserId = isDemoMode ? "__demo__" : (activeProfile?.id ?? null);
+  const prevActiveUserIdRef = useRef<string | null>(activeUserId);
+  useEffect(() => {
+    const previousUserId = prevActiveUserIdRef.current;
+    prevActiveUserIdRef.current = activeUserId;
+    if (previousUserId !== null && previousUserId !== activeUserId) {
+      clearFeed();
+      resetFetchState();
+      resetFilter();
+      resetExportState(isDemoMode || !activeUserId ? undefined : username);
+      setError(null);
+    }
+  }, [
+    activeUserId,
+    clearFeed,
+    isDemoMode,
+    resetExportState,
+    resetFetchState,
+    resetFilter,
+    username,
+  ]);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("scroll") === "filters") {
@@ -242,6 +273,14 @@ export default function Page() {
                   defaultTitle={recommendedTitle}
                   showValidationErrors={showCustomizeErrors}
                   titleInputRef={titleInputRef}
+                  onCoverModeChange={setCoverMode}
+                  coverPreviewUrl={coverPreviewUrl}
+                  coverFileName={coverFileName}
+                  coverErrors={coverErrors}
+                  isProcessingCover={isProcessingCover}
+                  coverInputRef={coverInputRef}
+                  onSelectCustomCoverFile={selectCustomCoverFile}
+                  onClearCustomCover={clearCustomCover}
                 />
 
                 <EpubExportActionSection

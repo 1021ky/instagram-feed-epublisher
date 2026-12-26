@@ -243,6 +243,9 @@ components:
         username:
           type: string
           minLength: 1
+        profile_picture_url:
+          type: string
+          format: uri
     InstagramMediaChild:
       type: object
       additionalProperties: false

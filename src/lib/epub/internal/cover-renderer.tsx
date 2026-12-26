@@ -11,8 +11,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import React from "react";
 import satori from "satori";
-import sharp from "sharp";
+import sharp, { type Metadata as SharpMetadata } from "sharp";
 import { getLogger } from "@/lib/logger";
+import { COVER_IMAGE_MAX_BYTES, EpubRequestValidationError } from "../epub-request.schema";
 import { resolveCoverTheme } from "../themes";
 import type { CoverThemeId, EpubMetadata } from "../types";
 import { COVER_DIMENSIONS } from "./page-layout";
@@ -24,6 +25,24 @@ const LIGHT_COVER_BORDER_THEMES = new Set<CoverThemeId>(["white", "ivory"]);
 
 /** 明るい表紙テーマへ適用する 4px の淡灰色枠線スタイル */
 const LIGHT_COVER_BORDER_STYLE = "4px solid #d1d5db";
+
+/** カスタム表紙画像の許可フォーマット（sharp が返す `metadata().format`） */
+const ALLOWED_CUSTOM_COVER_FORMATS = new Set(["jpeg", "png", "webp"]);
+
+/** カスタム表紙画像の最小寸法（px・1:1.6） */
+const CUSTOM_COVER_MIN_WIDTH = 1400;
+const CUSTOM_COVER_MIN_HEIGHT = 2240;
+
+/** カスタム表紙画像の最大寸法（px・1:1.6） */
+const CUSTOM_COVER_MAX_WIDTH = 3200;
+const CUSTOM_COVER_MAX_HEIGHT = 5120;
+
+/** カスタム表紙画像の Data URL 形式パターン */
+const CUSTOM_COVER_DATA_URL_PATTERN =
+  /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+
+/** 透過 PNG / WebP を JPEG へ正規化する際の白背景色 */
+const CUSTOM_COVER_FLATTEN_BACKGROUND = "#ffffff";
 
 /**
  * 表紙カードの左右・下端へ適用する輪郭枠線スタイル（明るい背景用／暗い背景用）。
@@ -279,13 +298,94 @@ export async function renderCoverSvg(
 }
 
 /**
- * Satoriとsharpを使って表紙画像（JPG）を生成します。
+ * カスタム表紙画像の Base64 Data URL を検証・デコードし、`sharp` で
+ * 形式・容量・比率（1:1.6 厳密）・解像度範囲（1400×2240〜3200×5120）を再検証のうえ
+ * EXIF 除去・sRGB 正規化済みの `1600×2560` JPEG として書き出します。
+ *
+ * 外部 URL 取得は行わず（SSRF 回避）、Data URL の Base64 本文はログへ記録しません。
+ */
+async function renderCustomCoverJpg(coverImageDataUrl: string, outputDir: string): Promise<string> {
+  const match = CUSTOM_COVER_DATA_URL_PATTERN.exec(coverImageDataUrl);
+  if (!match?.[1]) {
+    throw new EpubRequestValidationError("画像フォーマットはJPEG・PNG・WebPにしてください。");
+  }
+
+  const rawBuffer = Buffer.from(match[1], "base64");
+  if (rawBuffer.byteLength === 0) {
+    throw new EpubRequestValidationError("画像フォーマットはJPEG・PNG・WebPにしてください。");
+  }
+  if (rawBuffer.byteLength > COVER_IMAGE_MAX_BYTES) {
+    throw new EpubRequestValidationError("画像サイズは5MB以下にしてください。");
+  }
+
+  let metadata: SharpMetadata;
+  try {
+    metadata = await sharp(rawBuffer).metadata();
+  } catch {
+    throw new EpubRequestValidationError("画像フォーマットはJPEG・PNG・WebPにしてください。");
+  }
+
+  if (!metadata.format || !ALLOWED_CUSTOM_COVER_FORMATS.has(metadata.format)) {
+    throw new EpubRequestValidationError("画像フォーマットはJPEG・PNG・WebPにしてください。");
+  }
+
+  const rawWidth = metadata.width ?? 0;
+  const rawHeight = metadata.height ?? 0;
+  const swapsAxes =
+    metadata.orientation === 5 ||
+    metadata.orientation === 6 ||
+    metadata.orientation === 7 ||
+    metadata.orientation === 8;
+  const effectiveWidth = swapsAxes ? rawHeight : rawWidth;
+  const effectiveHeight = swapsAxes ? rawWidth : rawHeight;
+
+  const violations: string[] = [];
+  if (effectiveWidth <= 0 || effectiveHeight <= 0 || effectiveWidth * 8 !== effectiveHeight * 5) {
+    violations.push("画像は横1 : 縦1.6の比率にしてください。");
+  }
+  if (
+    effectiveWidth < CUSTOM_COVER_MIN_WIDTH ||
+    effectiveWidth > CUSTOM_COVER_MAX_WIDTH ||
+    effectiveHeight < CUSTOM_COVER_MIN_HEIGHT ||
+    effectiveHeight > CUSTOM_COVER_MAX_HEIGHT
+  ) {
+    violations.push("画像解像度は1400 × 2240px〜3200 × 5120pxの範囲にしてください。");
+  }
+  if (violations.length > 0) {
+    throw new EpubRequestValidationError(violations.join("\n"));
+  }
+
+  const jpegBuffer = await sharp(rawBuffer)
+    .rotate()
+    .flatten({ background: CUSTOM_COVER_FLATTEN_BACKGROUND })
+    .resize(COVER_DIMENSIONS.width, COVER_DIMENSIONS.height, { fit: "fill" })
+    .toColourspace("srgb")
+    .jpeg({ quality: COVER_JPEG_QUALITY, mozjpeg: true })
+    .toBuffer();
+
+  const coverPath = path.join(outputDir, "cover.jpg");
+  await writeFile(coverPath, jpegBuffer);
+  logger.info("Custom cover JPEG written successfully", {
+    size: jpegBuffer.length,
+    width: COVER_DIMENSIONS.width,
+    height: COVER_DIMENSIONS.height,
+  });
+  return coverPath;
+}
+
+/**
+ * Satori と sharp（カスタム画像指定時は sharp 再検証・正規化）を使って表紙画像（JPG）を生成します。
  */
 export async function renderCoverJpg(
   metadata: EpubMetadata,
   outputDir: string,
   themeId?: CoverThemeId,
+  coverImageDataUrl?: string,
 ): Promise<string> {
+  if (coverImageDataUrl) {
+    return renderCustomCoverJpg(coverImageDataUrl, outputDir);
+  }
+
   logger.debug("Rendering cover SVG with Satori", { title: metadata.title, themeId });
   const svg = await renderCoverSvg(metadata, themeId);
 

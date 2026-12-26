@@ -8,8 +8,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { requestEpub } from "@/lib/client/epub";
 import type { FeedFilter } from "@/lib/client/instagram";
 import { getClientLogger } from "@/lib/client/logger";
-import { validateChapterTitleTemplate, validateEpubTitle } from "@/lib/epub";
-import type { EpubCustomSettings, EpubSortOrder, ExportProgress, FeedPostItem } from "@/types/ui";
+import { validateChapterTitleTemplate, validateEditorialText, validateEpubTitle } from "@/lib/epub";
+import type {
+  CoverSelectionMode,
+  EpubCustomSettings,
+  EpubSortOrder,
+  ExportProgress,
+  FeedPostItem,
+} from "@/types/ui";
+import {
+  CUSTOM_COVER_REQUIRED_ERROR,
+  formatCoverErrorBullets,
+  normalizeCoverImageToJpegDataUrl,
+  validateCustomCoverFile,
+} from "./custom-cover";
 import {
   applyUsernameDefaultsToSettings,
   buildEpubExportPayload,
@@ -58,6 +70,22 @@ export interface UseEpubExportResult {
   setSortOrder: (sortOrder: EpubSortOrder) => void;
   /** 各ページの章タイトルテンプレートのみを更新するハンドラ */
   setChapterTitleTemplate: (chapterTitleTemplate: string) => void;
+  /** 表紙モード（テーマ / カスタム画像）を切り替えるハンドラ */
+  setCoverMode: (mode: CoverSelectionMode) => void;
+  /** カスタム表紙プレビュー用 ObjectURL（未選択時は `null`） */
+  coverPreviewUrl: string | null;
+  /** 選択済みカスタム表紙の元ファイル名 */
+  coverFileName: string | null;
+  /** カスタム表紙の検証エラーメッセージ一覧 */
+  coverErrors: string[];
+  /** カスタム表紙の検証・正規化処理中フラグ */
+  isProcessingCover: boolean;
+  /** カスタム表紙ファイル入力欄へフォーカス誘導するための Ref */
+  coverInputRef: React.RefObject<HTMLInputElement | null>;
+  /** カスタム表紙画像を検証・正規化して設定するハンドラ */
+  selectCustomCoverFile: (file: File) => Promise<boolean>;
+  /** カスタム表紙画像とプレビューをクリアするハンドラ */
+  clearCustomCover: () => void;
   /** 現在のユーザー名に応じた推奨書籍タイトル */
   recommendedTitle: string;
   /** EPUB 生成・書き出しの進行状態 */
@@ -78,8 +106,8 @@ export interface UseEpubExportResult {
   chapterTitleInputRef: React.RefObject<HTMLInputElement | null>;
   /** デモ体験モード用の装丁設定を適用するハンドラ */
   applyDemoSettings: (demoUsername: string) => void;
-  /** 装丁設定・バリデーション状態・生成済みリソースを初期化するハンドラ */
-  resetExportState: () => void;
+  /** 装丁設定・バリデーション状態・生成済みリソースを初期化するハンドラ（ユーザー名指定時は推奨初期値を再補完） */
+  resetExportState: (nextUsername?: string) => void;
   /** EPUB 生成 API 呼び出しと初回ダウンロードを実行するハンドラ */
   generateEpub: (params: GenerateEpubParams) => Promise<void>;
   /** 生成済みの Blob URL を用いて EPUB を再ダウンロードするハンドラ */
@@ -113,9 +141,16 @@ export function useEpubExport({
   const [exportProgress, setExportProgress] = useState<ExportProgress>(INITIAL_EXPORT_PROGRESS);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showValidationErrors, setShowValidationErrors] = useState(false);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
+  const [coverFileName, setCoverFileName] = useState<string | null>(null);
+  const [coverErrors, setCoverErrors] = useState<string[]>([]);
+  const [isProcessingCover, setIsProcessingCover] = useState(false);
   const downloadUrlRef = useRef<string | null>(null);
+  const coverPreviewUrlRef = useRef<string | null>(null);
+  const coverSelectionTokenRef = useRef(0);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const chapterTitleInputRef = useRef<HTMLInputElement | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
 
   if (prevUsername !== username) {
     setPrevUsername(username);
@@ -132,13 +167,101 @@ export function useEpubExport({
     }
   }, []);
 
+  const revokeCurrentCoverPreviewUrl = useCallback(() => {
+    if (coverPreviewUrlRef.current) {
+      window.URL.revokeObjectURL(coverPreviewUrlRef.current);
+      coverPreviewUrlRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
       if (downloadUrlRef.current) {
         window.URL.revokeObjectURL(downloadUrlRef.current);
       }
+      if (coverPreviewUrlRef.current) {
+        window.URL.revokeObjectURL(coverPreviewUrlRef.current);
+      }
     };
   }, []);
+
+  const clearCustomCover = useCallback(() => {
+    coverSelectionTokenRef.current += 1;
+    revokeCurrentCoverPreviewUrl();
+    setCoverPreviewUrl(null);
+    setCoverFileName(null);
+    setCoverErrors([]);
+    setIsProcessingCover(false);
+    setCustomSettings((prev) => ({ ...prev, coverImageDataUrl: undefined }));
+  }, [revokeCurrentCoverPreviewUrl]);
+
+  const setCoverMode = useCallback(
+    (mode: CoverSelectionMode) => {
+      if (mode === "theme") {
+        clearCustomCover();
+      }
+      setCustomSettings((prev) => ({ ...prev, coverMode: mode }));
+    },
+    [clearCustomCover],
+  );
+
+  const selectCustomCoverFile = useCallback(
+    async (file: File): Promise<boolean> => {
+      const requestToken = coverSelectionTokenRef.current + 1;
+      coverSelectionTokenRef.current = requestToken;
+      setIsProcessingCover(true);
+      setCoverErrors([]);
+
+      try {
+        const errors = await validateCustomCoverFile(file);
+        if (coverSelectionTokenRef.current !== requestToken) {
+          return false;
+        }
+        if (errors.length > 0) {
+          revokeCurrentCoverPreviewUrl();
+          setCoverPreviewUrl(null);
+          setCoverFileName(null);
+          setCustomSettings((prev) => ({ ...prev, coverImageDataUrl: undefined }));
+          setCoverErrors(errors);
+          return false;
+        }
+
+        const normalizedDataUrl = await normalizeCoverImageToJpegDataUrl(file);
+        if (coverSelectionTokenRef.current !== requestToken) {
+          return false;
+        }
+        const nextPreviewUrl = window.URL.createObjectURL(file);
+        revokeCurrentCoverPreviewUrl();
+        coverPreviewUrlRef.current = nextPreviewUrl;
+        setCoverPreviewUrl(nextPreviewUrl);
+        setCoverFileName(file.name);
+        setCoverErrors([]);
+        setCustomSettings((prev) => ({
+          ...prev,
+          coverMode: "custom",
+          coverImageDataUrl: normalizedDataUrl,
+        }));
+        onError(null);
+        return true;
+      } catch (error) {
+        if (coverSelectionTokenRef.current !== requestToken) {
+          return false;
+        }
+        logger.error("カスタム表紙画像の読み込み・正規化に失敗しました", { error });
+        revokeCurrentCoverPreviewUrl();
+        setCoverPreviewUrl(null);
+        setCoverFileName(null);
+        setCustomSettings((prev) => ({ ...prev, coverImageDataUrl: undefined }));
+        setCoverErrors(["画像の読み込みに失敗しました。別の画像でお試しください。"]);
+        return false;
+      } finally {
+        if (coverSelectionTokenRef.current === requestToken) {
+          setIsProcessingCover(false);
+        }
+      }
+    },
+    [onError, revokeCurrentCoverPreviewUrl],
+  );
 
   const setSortOrder = useCallback((sortOrder: EpubSortOrder) => {
     setCustomSettings((prev) => ({ ...prev, sortOrder }));
@@ -156,18 +279,27 @@ export function useEpubExport({
     setIsModalOpen(false);
   }, []);
 
-  const applyDemoSettings = useCallback((demoUsername: string) => {
-    setCustomSettings(createDemoEpubSettings(demoUsername));
-    setShowValidationErrors(false);
-  }, []);
+  const applyDemoSettings = useCallback(
+    (demoUsername: string) => {
+      clearCustomCover();
+      setCustomSettings(createDemoEpubSettings(demoUsername));
+      setShowValidationErrors(false);
+    },
+    [clearCustomCover],
+  );
 
-  const resetExportState = useCallback(() => {
-    revokeCurrentDownloadUrl();
-    setCustomSettings(createInitialEpubSettings());
-    setExportProgress(INITIAL_EXPORT_PROGRESS);
-    setIsModalOpen(false);
-    setShowValidationErrors(false);
-  }, [revokeCurrentDownloadUrl]);
+  const resetExportState = useCallback(
+    (nextUsername?: string) => {
+      revokeCurrentDownloadUrl();
+      clearCustomCover();
+      const base = createInitialEpubSettings();
+      setCustomSettings(nextUsername ? applyUsernameDefaultsToSettings(base, nextUsername) : base);
+      setExportProgress(INITIAL_EXPORT_PROGRESS);
+      setIsModalOpen(false);
+      setShowValidationErrors(false);
+    },
+    [clearCustomCover, revokeCurrentDownloadUrl],
+  );
 
   const redownload = useCallback(() => {
     if (downloadUrlRef.current) {
@@ -199,6 +331,31 @@ export function useEpubExport({
         onError(titleError);
         titleInputRef.current?.focus();
         return;
+      }
+      if (customSettings.coverMode === "custom" && !customSettings.coverImageDataUrl) {
+        setShowValidationErrors(true);
+        setCoverErrors((prev) => (prev.length > 0 ? prev : [CUSTOM_COVER_REQUIRED_ERROR]));
+        onError(
+          coverErrors.length > 0
+            ? formatCoverErrorBullets(coverErrors)
+            : CUSTOM_COVER_REQUIRED_ERROR,
+        );
+        coverInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        coverInputRef.current?.focus();
+        return;
+      }
+      const editorialChecks: Array<{ label: string; value?: string }> = [
+        { label: "まえがき", value: customSettings.preface },
+        { label: "あとがき", value: customSettings.afterword },
+        { label: "著者紹介文", value: customSettings.authorIntroduction },
+      ];
+      for (const check of editorialChecks) {
+        const editorialError = validateEditorialText(check.value ?? "", check.label);
+        if (editorialError) {
+          setShowValidationErrors(true);
+          onError(editorialError);
+          return;
+        }
       }
 
       setShowValidationErrors(false);
@@ -251,7 +408,7 @@ export function useEpubExport({
         setIsModalOpen(true);
       }
     },
-    [customSettings, isDemoMode, onError, revokeCurrentDownloadUrl],
+    [coverErrors, customSettings, isDemoMode, onError, revokeCurrentDownloadUrl],
   );
 
   return {
@@ -259,6 +416,14 @@ export function useEpubExport({
     setCustomSettings,
     setSortOrder,
     setChapterTitleTemplate,
+    setCoverMode,
+    coverPreviewUrl,
+    coverFileName,
+    coverErrors,
+    isProcessingCover,
+    coverInputRef,
+    selectCustomCoverFile,
+    clearCustomCover,
     recommendedTitle,
     exportProgress,
     isGenerating,

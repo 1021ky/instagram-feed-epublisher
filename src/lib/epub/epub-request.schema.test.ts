@@ -3,9 +3,11 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  countEditorialGraphemes,
   EpubRequestValidationError,
   parseEpubRequestPayload,
   validateChapterTitleTemplate,
+  validateEditorialText,
   validateEpubTitle,
 } from "./epub-request.schema";
 
@@ -279,5 +281,116 @@ describe("EPUB生成リクエストの正規化パーサー (parseEpubRequestPay
     expect(parsed.selectedMediaIds).toEqual(["demo-001"]);
     expect("demoMode" in parsed).toBe(false);
     expect("items" in parsed).toBe(false);
+  });
+
+  it("まえがき・あとがき・著者紹介文が空白のみの場合は未設定扱いとして正規化結果に含めないこと", () => {
+    const parsed = parseEpubRequestPayload({
+      filter: { maxCount: 10 },
+      metadata: {
+        ...validMetadata,
+        preface: "   \n\t　",
+        afterword: "",
+        authorIntroduction: "  ",
+      },
+    });
+
+    expect(parsed.metadata.preface).toBeUndefined();
+    expect(parsed.metadata.afterword).toBeUndefined();
+    expect(parsed.metadata.authorIntroduction).toBeUndefined();
+  });
+
+  it("まえがき・あとがき・著者紹介文の CRLF 改行を LF に正規化して保持し、正当な coverImageDataUrl も通すこと", () => {
+    const validDataUrl = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff]).toString("base64")}`;
+    const parsed = parseEpubRequestPayload({
+      filter: { maxCount: 10 },
+      metadata: {
+        ...validMetadata,
+        preface: "1行目\r\n2行目",
+        afterword: "あとがき",
+        authorIntroduction: "紹介文",
+      },
+      coverImageDataUrl: validDataUrl,
+    });
+
+    expect(parsed.metadata.preface).toBe("1行目\n2行目");
+    expect(parsed.metadata.afterword).toBe("あとがき");
+    expect(parsed.metadata.authorIntroduction).toBe("紹介文");
+    expect(parsed.coverImageDataUrl).toBe(validDataUrl);
+  });
+
+  it.each([
+    {
+      label: "まえがきが書記素401文字で上限超過",
+      raw: {
+        filter: { maxCount: 10 },
+        metadata: { ...validMetadata, preface: "あ".repeat(401) },
+      },
+      expectedMessage: "まえがきは400文字以内で入力してください",
+    },
+    {
+      label: "あとがきが書記素401文字で上限超過",
+      raw: {
+        filter: { maxCount: 10 },
+        metadata: { ...validMetadata, afterword: "a".repeat(401) },
+      },
+      expectedMessage: "あとがきは400文字以内で入力してください",
+    },
+    {
+      label: "著者紹介文が書記素401文字で上限超過",
+      raw: {
+        filter: { maxCount: 10 },
+        metadata: { ...validMetadata, authorIntroduction: "👨‍👩‍👧‍👦".repeat(401) },
+      },
+      expectedMessage: "著者紹介文は400文字以内で入力してください",
+    },
+    {
+      label: "coverImageDataUrl が外部 HTTP URL（data URL 以外）",
+      raw: {
+        filter: { maxCount: 10 },
+        metadata: validMetadata,
+        coverImageDataUrl: "https://example.com/cover.jpg",
+      },
+      expectedMessage: "画像フォーマットはJPEG・PNG・WebPにしてください。",
+    },
+    {
+      label: "coverImageDataUrl が非対応 MIME（SVG）",
+      raw: {
+        filter: { maxCount: 10 },
+        metadata: validMetadata,
+        coverImageDataUrl: `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}`,
+      },
+      expectedMessage: "画像フォーマットはJPEG・PNG・WebPにしてください。",
+    },
+    {
+      label: "coverImageDataUrl が 5MB 超過",
+      raw: {
+        filter: { maxCount: 10 },
+        metadata: validMetadata,
+        coverImageDataUrl: `data:image/jpeg;base64,${Buffer.alloc(5 * 1024 * 1024 + 1).toString("base64")}`,
+      },
+      expectedMessage: "画像サイズは5MB以下にしてください。",
+    },
+  ])(
+    "追加仕様の不正入力 ($label) で EpubRequestValidationError を送出すること",
+    ({ raw, expectedMessage }) => {
+      expect(() => parseEpubRequestPayload(raw)).toThrow(EpubRequestValidationError);
+      expect(() => parseEpubRequestPayload(raw)).toThrow(expectedMessage);
+    },
+  );
+});
+
+describe("前付け・後付けテキストの書記素文字数検証 (countEditorialGraphemes / validateEditorialText)", () => {
+  it.each([
+    { label: "結合絵文字400文字ちょうど", text: "👨‍👩‍👧‍👦".repeat(400), count: 400, error: null },
+    { label: "全角・半角・CRLF改行混在", text: "あA\r\n1", count: 4, error: null },
+    {
+      label: "結合絵文字401文字で上限超過",
+      text: "👨‍👩‍👧‍👦".repeat(401),
+      count: 401,
+      error: "まえがきは400文字以内で入力してください",
+    },
+  ])("$label の文字数が $count として検証されること", ({ text, count, error }) => {
+    expect(countEditorialGraphemes(text)).toBe(count);
+    expect(validateEditorialText(text, "まえがき")).toBe(error);
   });
 });
