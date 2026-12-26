@@ -2,7 +2,7 @@ openapi: "3.1.0"
 info:
   title: "Meta (Instagram) Graph API External Contract Specification"
   version: "1.0.0"
-  description: "Contract specification for external Meta (Instagram) OAuth and Graph API endpoints consumed by instagram-feed-epublisher and emulated by the local E2E mock server."
+  description: "外部 Meta (Instagram) OAuth および Graph API の契約仕様定義。ローカル E2E モックサーバーのルーティング・必須パラメータ検証と、結合テストでのレスポンス JSON 検証に使用する（アプリ自身の BFF API 仕様は scripts/openapi/bff-document.ts で Zod v4 から別管理で生成する）。"
 servers:
   - url: "https://graph.instagram.com"
     description: "Production Meta (Instagram) Graph API"
@@ -43,6 +43,27 @@ paths:
           required: false
           schema:
             type: string
+        - name: enable_fb_login
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - "0"
+              - "1"
+        - name: code_challenge
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: code_challenge_method
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - S256
       responses:
         "302":
           description: "Redirects back to redirect_uri with authorization code and state"

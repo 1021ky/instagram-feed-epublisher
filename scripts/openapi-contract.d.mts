@@ -8,15 +8,7 @@
 export const DEFAULT_OPENAPI_SPEC_PATH: string;
 
 /**
- * 2 スペースインデントのブロック YAML 文字列をオブジェクトへパースする。
- *
- * @param yamlText - パース対象の OpenAPI 3.1 YAML 文字列
- * @returns パース結果のルートオブジェクト
- */
-export function parseSimpleYaml(yamlText: string): Record<string, unknown>;
-
-/**
- * 指定パス（省略時は `DEFAULT_OPENAPI_SPEC_PATH`）の OpenAPI 3.1 YAML 仕様を読み込んで返す。
+ * 指定パス（省略時は `DEFAULT_OPENAPI_SPEC_PATH`）の OpenAPI 3.1 YAML 仕様を `yaml` で読み込んで返す。
  *
  * @param specPath - 読み込む OpenAPI YAML ファイルのパス（任意）
  * @returns パース済みの OpenAPI 3.1 ドキュメントオブジェクト
@@ -24,7 +16,8 @@ export function parseSimpleYaml(yamlText: string): Record<string, unknown>;
 export function loadInstagramOpenApiSpec(specPath?: string): Record<string, unknown>;
 
 /**
- * 任意の値が OpenAPI ドキュメントの `components.schemas[schemaName]` に適合するか検証する。
+ * 任意の値が OpenAPI 3.1 ドキュメントの `components.schemas[schemaName]` に適合するかを
+ * `ajv`（JSON Schema Draft 2020-12 + `ajv-formats`）で検証する。
  *
  * @param spec - `loadInstagramOpenApiSpec()` または `buildBffOpenApiDocument()` で得た OpenAPI 3.1 ドキュメント
  * @param schemaName - 検証対象のスキーマ名（例: `BffErrorResponse`, `GraphMediaListResponse`）
@@ -41,7 +34,7 @@ export function validateOpenApiSchema(
 };
 
 /**
- * 任意の値が OpenAPI ドキュメントの `components.schemas[schemaName]` に適合することを表明する。
+ * 任意の値が OpenAPI 3.1 ドキュメントの `components.schemas[schemaName]` に適合することを表明する。
  * 契約違反がある場合は詳細メッセージ付きの `Error` を送出する。
  *
  * @param spec - `loadInstagramOpenApiSpec()` または `buildBffOpenApiDocument()` で得た OpenAPI 3.1 ドキュメント
