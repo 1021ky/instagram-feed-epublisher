@@ -192,8 +192,8 @@ importers:
         specifier: 6.2.3
         version: 6.2.3(patch_hash=dd480ea1c310f1aa041a97268f7f3fab3b12e287d871a130142c72ab4f557f15)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       '@logtape/adaptor-winston':
-        specifier: 2.3.6
-        version: 2.3.6(@logtape/logtape@2.4.3)(winston@3.19.0)
+        specifier: 2.4.3
+        version: 2.4.3(@logtape/logtape@2.4.3)(winston@3.19.0)
       '@logtape/logtape':
         specifier: 2.4.3
         version: 2.4.3
@@ -887,10 +887,10 @@ packages:
     resolution: {integrity: sha512-jFAjoXDpoM/XPCJ/5zEjnwXGr7FVNT3LeUdYLDhhemqgHWHHEQPnW8DxUwI5oqWWBsIXqME85MxRGo29OUPPJQ==}
     engines: {node: 22.x || 24.x || 26.x}
 
-  '@logtape/adaptor-winston@2.3.6':
-    resolution: {integrity: sha512-IQsqDj7Be8bzFEbhXWfn0kwY/S45u59aRwWZgHqK0EzOyQ0Ww9q1GCfFN1PyBbvDqpMnigElhf3VBW6Q7yXB6g==}
+  '@logtape/adaptor-winston@2.4.3':
+    resolution: {integrity: sha512-NoMJz0QotCIYWLVDNZeG56B0sE/ewMbsh73qkruhpAZuCnw3IQg0k9LMJMV3PWrmlmLVeZAUpnxP4MTZqqjOLg==}
     peerDependencies:
-      '@logtape/logtape': ^2.3.6
+      '@logtape/logtape': ^2.4.3
       winston: ^3.17.0
 
   '@logtape/logtape@2.4.3':
@@ -5254,7 +5254,7 @@ snapshots:
       - react-native-b4a
       - supports-color
 
-  '@logtape/adaptor-winston@2.3.6(@logtape/logtape@2.4.3)(winston@3.19.0)':
+  '@logtape/adaptor-winston@2.4.3(@logtape/logtape@2.4.3)(winston@3.19.0)':
     dependencies:
       '@logtape/logtape': 2.4.3
       winston: 3.19.0
