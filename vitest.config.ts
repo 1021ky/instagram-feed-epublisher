@@ -62,7 +62,6 @@ export default defineConfig({
           // サーバー専用依存の遅延プリバンドルによるテスト途中リロードを防ぐ
           exclude: [
             "@lesjoursfr/html-to-epub",
-            "@logtape/adaptor-winston",
             "better-auth",
             "better-auth/next-js",
             "better-auth/plugins",
