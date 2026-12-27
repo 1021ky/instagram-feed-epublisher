@@ -242,7 +242,9 @@ describe("トップページ全体の結合振る舞い", () => {
 
       await chapterTitleInput.fill("Day {N}: {YYYY/MM/DD}");
       await screen.getByRole("button", { name: /EPUBを生成してダウンロード/ }).click();
-      await expect.element(screen.getByRole("dialog")).toBeVisible();
+      await expect
+        .element(screen.getByRole("dialog").getByText("EPUBの準備ができました"))
+        .toBeVisible();
 
       expect(sentBodies).toHaveLength(1);
       expect(sentBodies[0].chapterTitleTemplate).toBe("Day {N}: {YYYY/MM/DD}");
@@ -292,7 +294,9 @@ describe("トップページ全体の結合振る舞い", () => {
         .toHaveAttribute("data-theme-id", "slate");
 
       await screen.getByRole("button", { name: /EPUBを生成してダウンロード/ }).click();
-      await expect.element(screen.getByRole("dialog")).toBeVisible();
+      await expect
+        .element(screen.getByRole("dialog").getByText("EPUBの準備ができました"))
+        .toBeVisible();
 
       expect(captured).toHaveLength(1);
       expect(captured[0].pathname).toBe("/api/epub/demo");
