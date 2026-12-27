@@ -16,6 +16,12 @@ updates:
         patterns:
           - "playwright"
           - "@playwright/*"
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
 
   # Enable version updates for Docker
   - package-ecosystem: "docker"
