@@ -47,11 +47,13 @@ description: >-
 **Constraints:**
 
 - **古典派モック方針（Small / Medium 共通・MUST）**:
-  - モックはシステム境界（`globalThis.fetch`、外部 API クライアント（`graph-client` 等）、外部認証セッション、ブラウザ API 等の外部 I/O）のみに限定すること。
+  - モックはシステム境界（HTTP 通信は **MSW**、外部 API クライアント（`graph-client` 等）、外部認証セッション、ブラウザ API 等の外部 I/O）のみに限定すること。
+  - HTTP 通信の差し替えは `globalThis.fetch` への直接代入・`vi.stubGlobal("fetch", ...)`・`Object.defineProperty(..., "fetch", ...)`・`vi.spyOn(globalThis, "fetch")` を使用せず（`pnpm lint` の `testing/no-global-fetch-mock` で禁止）、Small は `test-fakes/msw/server.ts` の `mswServer.use(...)`、Medium（Browser Mode）は `test-fakes/msw/browser.ts` の `mswWorker.use(...)` と `http.*` / `HttpResponse.*` を使用すること（MUST）。
+  - ハンドラは `vitest.setup.ts` / `vitest.browser.setup.ts` の `afterEach` で `resetHandlers()` により自動復元される。
   - アプリ内部のモジュール・関数・サービス・子コンポーネント同士はモックせず実物を動かして振る舞いを検証し、リファクタリング耐性を担保すること。
   - 一時ファイル出力を伴う処理（EPUB 生成・表紙画像生成等）の検証では `node:fs/promises` / `fs/promises` をモックせず（`pnpm lint` で禁止）、`mkdtemp(path.join(os.tmpdir(), ...))` と `finally` での `rm(..., { recursive: true, force: true })` を用いて実ファイルシステム上で検証すること。
 - トップレベル `vi.mock(...)` と `afterEach(() => vi.restoreAllMocks())` を併用する場合は、`beforeEach` 内でモックのデフォルト戻り値を毎回明示的に設定し、2件目以降のテストで `undefined` になる順序依存を防ぐこと（MUST）。
-- `process.env` や `globalThis.fetch` を書き換えるテストでは、元の値を退避し `afterEach` で確実に復元すること（MUST）。
+- `process.env` を書き換えるテストでは、元の値を退避し `afterEach` で確実に復元すること（MUST）。
 - React コンポーネントのテストは以下の 2 層を使い分けること（SHOULD）：
   - **Small テスト（`*.test.tsx` / `pnpm test:small`）**: `react-dom/server` の `renderToStaticMarkup` を用いて静的なマークアップ・WAI-ARIA 属性・各表示バリエーションを高速検証する。
   - **Medium テスト（`*.browser.test.tsx` / `pnpm test:medium` / Vitest Browser Mode）**: 実ブラウザ（Playwright Chromium）＋ Tailwind CSS 上で、クリック・入力・キーボード操作・フォーカス移動・実タップ領域・画面内状態遷移を検証する。
@@ -64,34 +66,30 @@ description: >-
 
 **Constraints:**
 
-- テスト品質（`.only` / `.skip`、条件付き `expect`、重複タイトル、フック／`expect` 配置・構文、コメントアウト済みテスト、`for` ループ内テスト定義）、テスト表記（日本語タイトル必須・一時採番禁止）、`node:fs/promises` モック禁止、および未使用 `oxlint-disable` 残存は `pnpm lint`（設定正本: `.oxlintrc.json`）で機械検証される。
+- テスト品質（`.only` / `.skip`、条件付き `expect`、重複タイトル、フック／`expect` 配置・構文、コメントアウト済みテスト、`for` ループ内テスト定義）、テスト表記（日本語タイトル必須・一時採番禁止）、`node:fs/promises` モック禁止、`globalThis.fetch` 等の直接モック禁止（`testing/no-global-fetch-mock`）、および未使用 `oxlint-disable` 残存は `pnpm lint`（設定正本: `.oxlintrc.json`）で機械検証される。
 - `pnpm test:small`、`pnpm test:medium`（`*.browser.test.tsx` を追加・変更した場合）、必要に応じて `pnpm verify` を実行し、全ステップがエラー・新規警告 0 件で通過することを確認すること（MUST）。
 - セルフレビューでは機械検知できない観点（境界値の網羅、直列アサート・コピペ `it` の排除、内部モジュール非モック、1 テスト 1 責務、`RuleTester` ケース名やコメントの日本語統一・一時採番残存なし）を確認すること（MUST）。
 
 ## Examples
 
-### Good Example 1: 通常の単体テスト（日本語の `describe` + `it`、一時番号なし）
+### Good Example 1: 通常の単体テスト（MSW 使用・日本語の `describe` + `it`、一時番号なし）
 
 ```typescript
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
 import { fetchHashtagSuggestions } from "@/lib/client/instagram";
-
-const originalFetch = globalThis.fetch;
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  vi.restoreAllMocks();
-});
+import { mswWorker } from "../../../test-fakes/msw/browser";
 
 describe("Instagram クライアント API ヘルパー", () => {
   it("fetchHashtagSuggestions が正常応答時にハッシュタグ候補一覧を返す", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        hashtags: [{ tag: "京都カフェ", count: 5, lastUsedAt: "2026-10-18T09:00:00.000Z" }],
-        scannedPosts: 20,
-      }),
-    } as Response);
+    mswWorker.use(
+      http.get("/api/instagram/hashtags", () =>
+        HttpResponse.json({
+          hashtags: [{ tag: "京都カフェ", count: 5, lastUsedAt: "2026-10-18T09:00:00.000Z" }],
+          scannedPosts: 20,
+        }),
+      ),
+    );
 
     const result = await fetchHashtagSuggestions(10);
     expect(result).toHaveLength(1);

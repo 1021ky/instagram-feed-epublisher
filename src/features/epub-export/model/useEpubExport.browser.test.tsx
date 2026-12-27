@@ -1,12 +1,11 @@
+import { http, HttpResponse } from "msw";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import type { FeedFilter } from "@/lib/client/instagram";
 import type { FeedPostItem } from "@/types/ui";
+import { mswWorker } from "../../../../test-fakes/msw/browser";
 import { useEpubExport } from "./useEpubExport";
-
-/** ブラウザテスト内で差し替える前のグローバル fetch の退避参照 */
-const originalFetch = globalThis.fetch;
 
 /** EPUB 生成呼び出し時に渡す基準フィルター条件 */
 const sampleFilter: FeedFilter = {
@@ -122,7 +121,6 @@ describe("EPUB 書き出し状態フックの振る舞い (useEpubExport)", () =
 
   beforeEach(() => {
     vi.clearAllMocks();
-    globalThis.fetch = vi.fn();
     let blobIndex = 0;
     createObjectUrlSpy = vi.spyOn(window.URL, "createObjectURL").mockImplementation(() => {
       blobIndex += 1;
@@ -133,7 +131,6 @@ describe("EPUB 書き出し状態フックの振る舞い (useEpubExport)", () =
   });
 
   afterEach(() => {
-    globalThis.fetch = originalFetch;
     vi.restoreAllMocks();
   });
 
@@ -174,11 +171,15 @@ describe("EPUB 書き出し状態フックの振る舞い (useEpubExport)", () =
   });
 
   it("生成成功時にダウンロードが起動し、再生成時とアンマウント時に古い Blob URL が解放されること", async () => {
-    globalThis.fetch = vi.fn().mockImplementation(async () => {
-      return new Response(new Blob(["mock-epub"], { type: "application/epub+zip" }), {
-        status: 200,
-      });
-    });
+    mswWorker.use(
+      http.post(
+        "/api/epub",
+        () =>
+          new HttpResponse(new Blob(["mock-epub"], { type: "application/epub+zip" }), {
+            status: 200,
+          }),
+      ),
+    );
 
     const onError = vi.fn();
     const screen = await render(<EpubExportHarness initialUsername="alice" onError={onError} />);
@@ -201,11 +202,10 @@ describe("EPUB 書き出し状態フックの振る舞い (useEpubExport)", () =
   });
 
   it("生成 API が失敗した場合にエラー状態とエラーモーダル表示へ遷移すること", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ error: "画像取得に失敗しました" }), {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      }),
+    mswWorker.use(
+      http.post("/api/epub", () =>
+        HttpResponse.json({ error: "画像取得に失敗しました" }, { status: 500 }),
+      ),
     );
 
     const onError = vi.fn();
@@ -231,12 +231,18 @@ describe("EPUB 書き出し状態フックの振る舞い (useEpubExport)", () =
   ])(
     "$label で $expectedUrl へ送信し、リクエストボディに demoMode や items を混入しないこと",
     async ({ initialDemoMode, expectedUrl }) => {
-      const fetchMock = vi.fn().mockResolvedValue(
-        new Response(new Blob(["mock-epub"], { type: "application/epub+zip" }), {
-          status: 200,
+      const captured: Array<{ pathname: string; body: Record<string, unknown> }> = [];
+      mswWorker.use(
+        http.post(expectedUrl, async ({ request }) => {
+          captured.push({
+            pathname: new URL(request.url).pathname,
+            body: (await request.json()) as Record<string, unknown>,
+          });
+          return new HttpResponse(new Blob(["mock-epub"], { type: "application/epub+zip" }), {
+            status: 200,
+          });
         }),
       );
-      globalThis.fetch = fetchMock;
 
       const onError = vi.fn();
       const screen = await render(
@@ -250,12 +256,9 @@ describe("EPUB 書き出し状態フックの振る舞い (useEpubExport)", () =
       await screen.getByRole("button", { name: "EPUB生成" }).click();
       await expect.element(screen.getByTestId("status")).toHaveTextContent("completed");
 
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      const [requestUrl, requestInit] = fetchMock.mock.calls[0] as [string, RequestInit];
-      expect(requestUrl).toBe(expectedUrl);
-      const sentBody = JSON.parse(
-        typeof requestInit.body === "string" ? requestInit.body : "",
-      ) as Record<string, unknown>;
+      expect(captured).toHaveLength(1);
+      expect(captured[0].pathname).toBe(expectedUrl);
+      const sentBody = captured[0].body;
       expect(sentBody.selectedMediaIds).toEqual(["post-1"]);
       expect("demoMode" in sentBody).toBe(false);
       expect("items" in sentBody).toBe(false);
@@ -263,15 +266,20 @@ describe("EPUB 書き出し状態フックの振る舞い (useEpubExport)", () =
   );
 
   it("カスタム表紙モードで画像未選択のまま生成すると送信をブロックし入力欄へフォーカス誘導すること", async () => {
-    const fetchMock = vi.fn();
-    globalThis.fetch = fetchMock;
+    const requestSpy = vi.fn();
+    mswWorker.use(
+      http.post("/api/epub", () => {
+        requestSpy();
+        return new HttpResponse(new Blob(["mock-epub"]), { status: 200 });
+      }),
+    );
     const onError = vi.fn();
     const screen = await render(<EpubExportHarness initialUsername="alice" onError={onError} />);
 
     await screen.getByRole("button", { name: "カスタム表紙モード" }).click();
     await screen.getByRole("button", { name: "EPUB生成" }).click();
 
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(requestSpy).not.toHaveBeenCalled();
     expect(onError).toHaveBeenCalledWith("カスタム表紙画像を選択してください。");
     await expect
       .element(screen.getByTestId("cover-errors"))
