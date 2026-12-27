@@ -1,13 +1,12 @@
 /**
  * @file Unit tests for Instagram OAuth client helpers (`auth-client.ts`).
  */
+import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
-const originalFetch = globalThis.fetch;
+import { mswServer } from "../../test-fakes/msw/server";
 
 describe("Instagram クライアントログインヘルパー (signInWithInstagram)", () => {
   afterEach(() => {
-    globalThis.fetch = originalFetch;
     vi.unstubAllGlobals();
     vi.resetModules();
     vi.restoreAllMocks();
@@ -22,27 +21,29 @@ describe("Instagram クライアントログインヘルパー (signInWithInstag
     });
     vi.resetModules();
 
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({ url: "https://www.instagram.com/oauth/authorize", redirect: false }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        },
-      ),
+    const capturedRequests: Array<{ url: string; method: string; body: unknown }> = [];
+    mswServer.use(
+      http.post(/\/api\/auth\/sign-in\/social$/, async ({ request }) => {
+        capturedRequests.push({
+          url: request.url,
+          method: request.method,
+          body: await request.json(),
+        });
+        return HttpResponse.json({
+          url: "https://www.instagram.com/oauth/authorize",
+          redirect: false,
+        });
+      }),
     );
-    globalThis.fetch = fetchMock;
 
     const { signInWithInstagram } = await import("./auth-client");
     await signInWithInstagram();
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit];
-    const parsed = new URL(calledUrl);
+    expect(capturedRequests).toHaveLength(1);
+    const parsed = new URL(capturedRequests[0].url);
     expect(`${parsed.pathname}${parsed.search}`).toBe("/api/auth/sign-in/social");
-    expect(calledInit.method).toBe("POST");
-    expect(typeof calledInit.body).toBe("string");
-    expect(JSON.parse(typeof calledInit.body === "string" ? calledInit.body : "")).toEqual({
+    expect(capturedRequests[0].method).toBe("POST");
+    expect(capturedRequests[0].body).toEqual({
       provider: "instagram",
       callbackURL: "/?scroll=filters",
     });
