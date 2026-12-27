@@ -883,7 +883,7 @@
       }
     },
     {
-      // テストスイートの独立性・再現性・仕様書としての可読性（日本語タイトル・実ファイルでの検証）を保つ。
+      // テストスイートの独立性・再現性・仕様書としての可読性（日本語タイトル・実ファイル検証・MSW 統一）を保つ。
       // 例外（`"off"`）: `require-mock-type-parameters` は TypeScript の型推論で十分な場面でも冗長な型引数を要求し、
       // `require-to-throw-message` は型・クラスのみを検証したいケースでノイズとなるため無効化する。
       "files": ["**/*.test.{ts,tsx}"],
@@ -923,7 +923,8 @@
         "vitest/require-to-throw-message": "off",
         "testing/require-japanese-test-title": "error",
         "testing/no-temp-test-id": "error",
-        "testing/no-fs-promises-mock": "error"
+        "testing/no-fs-promises-mock": "error",
+        "testing/no-global-fetch-mock": "error"
       }
     },
     {

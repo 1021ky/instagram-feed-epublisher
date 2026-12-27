@@ -1,11 +1,10 @@
 /**
- * @file EPUB クライアント API ラッパーの単体テスト。
+ * @file EPUB クライアント API ラッパーのブラウザテスト（MSW Service Worker 駆動）。
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
 import { type EpubRequestBody, requestEpub } from "@/lib/client/epub";
-
-/** テスト実行後にグローバル fetch を復元するための退避参照 */
-const originalFetch = globalThis.fetch;
+import { mswWorker } from "../../../test-fakes/msw/browser";
 
 /** EPUB 生成クライアント呼び出しで共通利用するリクエストボディフィクスチャ */
 const baseRequestBody: EpubRequestBody = {
@@ -22,11 +21,6 @@ const baseRequestBody: EpubRequestBody = {
   sortOrder: "asc",
   selectedMediaIds: ["post-1", "post-2"],
 };
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  vi.restoreAllMocks();
-});
 
 describe("EPUB クライアント API ラッパー (requestEpub)", () => {
   it.each([
@@ -48,38 +42,41 @@ describe("EPUB クライアント API ラッパー (requestEpub)", () => {
   ])(
     "$label に $expectedUrl へ送信し、demoMode をボディへ混入させずに EPUB の Blob を返すこと",
     async ({ options, expectedUrl }) => {
-      const blob = new Blob(["epub-binary"], { type: "application/epub+zip" });
-      const response = {
-        ok: true,
-        status: 200,
-        blob: async () => blob,
-        headers: new Headers({ "content-type": "application/epub+zip" }),
-      } as unknown as Response;
-      const fetchMock = vi.fn().mockResolvedValue(response);
-      globalThis.fetch = fetchMock;
+      const captured: Array<{
+        pathname: string;
+        method: string;
+        contentType: string | null;
+        body: Record<string, unknown>;
+      }> = [];
 
-      const result = await requestEpub(baseRequestBody, options);
-
-      expect(result).toBe(blob);
-      expect(fetchMock).toHaveBeenCalledWith(
-        expectedUrl,
-        expect.objectContaining({
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          credentials: "include",
-          body: JSON.stringify(baseRequestBody),
+      mswWorker.use(
+        http.post(expectedUrl, async ({ request }) => {
+          captured.push({
+            pathname: new URL(request.url).pathname,
+            method: request.method,
+            contentType: request.headers.get("content-type"),
+            body: (await request.json()) as Record<string, unknown>,
+          });
+          return new HttpResponse(new Blob(["epub-binary"], { type: "application/epub+zip" }), {
+            status: 200,
+            headers: { "content-type": "application/epub+zip" },
+          });
         }),
       );
 
-      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-      const parsedBody = JSON.parse(typeof init.body === "string" ? init.body : "") as Record<
-        string,
-        unknown
-      >;
-      expect("demoMode" in parsedBody).toBe(false);
-      expect("items" in parsedBody).toBe(false);
+      const result = await requestEpub(baseRequestBody, options);
+
+      expect(result).toBeInstanceOf(Blob);
+      expect(result.type).toBe("application/epub+zip");
+      await expect(result.text()).resolves.toBe("epub-binary");
+
+      expect(captured).toHaveLength(1);
+      expect(captured[0].pathname).toBe(expectedUrl);
+      expect(captured[0].method).toBe("POST");
+      expect(captured[0].contentType).toBe("application/json");
+      expect(captured[0].body).toEqual(baseRequestBody);
+      expect("demoMode" in captured[0].body).toBe(false);
+      expect("items" in captured[0].body).toBe(false);
     },
   );
 
@@ -99,11 +96,7 @@ describe("EPUB クライアント API ラッパー (requestEpub)", () => {
   ])(
     "$label 時にステータスと詳細を含む例外を送出すること",
     async ({ status, text, expectedMessage }) => {
-      globalThis.fetch = vi.fn().mockResolvedValue({
-        ok: false,
-        status,
-        text: async () => text,
-      });
+      mswWorker.use(http.post("/api/epub", () => HttpResponse.text(text, { status })));
 
       await expect(requestEpub(baseRequestBody)).rejects.toThrow(expectedMessage);
     },

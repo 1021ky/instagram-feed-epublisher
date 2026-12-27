@@ -1,6 +1,6 @@
 # ADR-0006: OpenAPI 契約検証とモックサーバー／Vitest HTTP モックの標準化（`yaml` + `ajv` + `openapi-backend` + `msw`）
 
-- **ステータス**: Accepted（2 段階 PR で順次実装）
+- **ステータス**: Accepted（実装済み）
 - **日付**: 2026-12-26
 - **関連 ADR**: [ADR-0002](0002-api-validation-and-openapi-architecture.md) / [ADR-0004](0004-bff-route-service-di-and-composition-root.md)
 
@@ -75,5 +75,5 @@
 1. **OpenAPI 3.1 方言への対応**: `docs/openapi/instagram-graph-api.openapi.yaml` および BFF 生成仕様はいずれも `openapi: "3.1.0"` のため、`ajv/dist/2020`（JSON Schema Draft 2020-12）と `ajv-formats` を使用する。
 2. **既存 BFF 結合テストの維持**: `assertValidOpenApiSchema` のインターフェースを維持したまま内部実装を `ajv` へ差し替えるため、既存の `app/api/*/route.test.ts`（5 ファイル）の変更コストを抑えられる。
 3. **仕様外ルートの分離**: `/health` と `/mock-avatar.svg` は `docs/openapi/instagram-graph-api.openapi.yaml` に混入させず、モックサーバー側で明確に分離する。
-4. **本番バンドル非影響**: `yaml` / `ajv` / `ajv-formats` / `openapi-backend` / `msw` はすべて `devDependencies` に閉じる。Step 2 で Vitest Browser Mode 用に `msw` の Service Worker ファイル（`mockServiceWorker.js`）を配置する場合は、本番コンテナ配信へ不要に含めない構成とする。
-5. **Agent-SOP の同期更新**: Step 1 / Step 2 各 PR にて、導入済みの実態に合わせて `.agent/skills/vitest-test-authoring/SKILL.md` 等を同期更新する。
+4. **本番バンドル非影響**: `yaml` / `ajv` / `ajv-formats` / `openapi-backend` / `msw` はすべて `devDependencies` に閉じる。Vitest Browser Mode 用の `mockServiceWorker.js` は `test-fakes/msw/public/` へ配置し、`vitest.config.ts` の `medium` プロジェクト専用 `publicDir` で配信することで本番コンテナ配信（`/app/public`）から除外している。
+5. **機械強制と Agent-SOP**: テストコードでの `globalThis.fetch` 等の直接モックは `scripts/oxlint-plugin-testing.mjs` の `testing/no-global-fetch-mock` で禁止し、`.agent/skills/vitest-test-authoring/SKILL.md` 等を実態と同期させている。

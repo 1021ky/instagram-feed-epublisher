@@ -270,4 +270,80 @@ describe("テスト規約カスタム Oxlint プラグイン (oxlint-plugin-test
       ],
     },
   );
+
+  ruleTester.run(
+    "グローバル fetch 直接モック禁止ルール (no-global-fetch-mock)",
+    rules["no-global-fetch-mock"],
+    {
+      valid: [
+        {
+          name: "MSW の http.get・mswServer.use・mswWorker.use の利用を許可する",
+          code: [
+            'mswServer.use(http.get("https://graph.instagram.com/me", () => HttpResponse.json({ id: "1" })));',
+            'mswWorker.use(http.post("/api/user/delete", () => HttpResponse.json({ ok: true })));',
+          ].join("\n"),
+        },
+        {
+          name: "通常の fetch 呼び出しや別オブジェクトの fetch プロパティ代入を許可する",
+          code: ['const res = await fetch("https://example.com");', "client.fetch = vi.fn();"].join(
+            "\n",
+          ),
+        },
+        {
+          name: "fetch 以外の stubGlobal / defineProperty / spyOn を許可する",
+          code: [
+            'vi.stubGlobal("ResizeObserver", MockObserver);',
+            'Object.defineProperty(globalThis, "crypto", { value: mockCrypto });',
+            'vi.spyOn(console, "warn").mockImplementation(() => {});',
+          ].join("\n"),
+        },
+      ],
+      invalid: [
+        {
+          name: "globalThis.fetch / window.fetch / global.fetch / self.fetch への直接代入を禁止する",
+          code: [
+            "globalThis.fetch = vi.fn();",
+            'globalThis["fetch"] = vi.fn();',
+            "globalThis[`fetch`] = vi.fn();",
+            "window.fetch = vi.fn();",
+            "global.fetch = vi.fn();",
+            "self.fetch = vi.fn();",
+            "fetch = vi.fn();",
+          ].join("\n"),
+          errors: [
+            { message: /Direct mocking or reassignment of global `fetch` is forbidden/ },
+            { message: /Direct mocking or reassignment of global `fetch` is forbidden/ },
+            { message: /Direct mocking or reassignment of global `fetch` is forbidden/ },
+            { message: /Direct mocking or reassignment of global `fetch` is forbidden/ },
+            { message: /Direct mocking or reassignment of global `fetch` is forbidden/ },
+            { message: /Direct mocking or reassignment of global `fetch` is forbidden/ },
+            { message: /Direct mocking or reassignment of global `fetch` is forbidden/ },
+          ],
+        },
+        {
+          name: 'vi.stubGlobal("fetch", ...) および vitest.stubGlobal("fetch", ...) を禁止する',
+          code: ['vi.stubGlobal("fetch", vi.fn());', "vitest.stubGlobal(`fetch`, vi.fn());"].join(
+            "\n",
+          ),
+          errors: [
+            { message: /Direct mocking or reassignment of global `fetch` is forbidden/ },
+            { message: /Direct mocking or reassignment of global `fetch` is forbidden/ },
+          ],
+        },
+        {
+          name: 'Object.defineProperty(globalThis, "fetch", ...) を禁止する',
+          code: 'Object.defineProperty(globalThis, "fetch", { value: vi.fn() });',
+          errors: [{ message: /Direct mocking or reassignment of global `fetch` is forbidden/ }],
+        },
+        {
+          name: 'vi.spyOn(globalThis, "fetch") および vitest.spyOn(window, "fetch") を禁止する',
+          code: ['vi.spyOn(globalThis, "fetch");', 'vitest.spyOn(window, "fetch");'].join("\n"),
+          errors: [
+            { message: /Direct mocking or reassignment of global `fetch` is forbidden/ },
+            { message: /Direct mocking or reassignment of global `fetch` is forbidden/ },
+          ],
+        },
+      ],
+    },
+  );
 });

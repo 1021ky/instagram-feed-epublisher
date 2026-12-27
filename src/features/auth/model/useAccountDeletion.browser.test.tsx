@@ -1,5 +1,7 @@
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
+import { mswWorker } from "../../../../test-fakes/msw/browser";
 
 /** 退会処理時のクライアント側 signOut 呼び出しを検証するための Better Auth モック */
 const authMocks = vi.hoisted(() => ({
@@ -19,36 +21,27 @@ vi.mock("@/lib/auth-client", async (importOriginal) => {
 
 import { useAccountDeletion } from "./useAccountDeletion";
 
-/** ブラウザテスト内でモックへ差し替える前のグローバル fetch の退避参照 */
-const originalFetch = globalThis.fetch;
-
 describe("退会フローフック (useAccountDeletion)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     authMocks.signOut.mockResolvedValue(undefined);
-    globalThis.fetch = vi.fn();
   });
 
   afterEach(() => {
-    globalThis.fetch = originalFetch;
     vi.restoreAllMocks();
   });
 
   it("API 失敗時はエラーを保持して confirm ステップに留まり、再実行成功で completed へ遷移すること", async () => {
     let attempt = 0;
-    globalThis.fetch = vi.fn(async () => {
-      attempt += 1;
-      if (attempt === 1) {
-        return new Response(JSON.stringify({ error: "セッション破棄に失敗しました" }), {
-          status: 500,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-      return new Response(JSON.stringify({ ok: true }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }) as typeof fetch;
+    mswWorker.use(
+      http.post("/api/user/delete", () => {
+        attempt += 1;
+        if (attempt === 1) {
+          return HttpResponse.json({ error: "セッション破棄に失敗しました" }, { status: 500 });
+        }
+        return HttpResponse.json({ ok: true });
+      }),
+    );
 
     const onDeleted = vi.fn();
     const onNavigateHome = vi.fn();

@@ -35,14 +35,15 @@ applyTo: ["**/*.test.ts", "**/*.test.tsx", "e2e/**/*.spec.ts"]
 Small テスト（`*.test.ts`, `*.test.tsx`）および Medium テスト（`*.browser.test.tsx`）のいずれにおいても、**古典派（Classical School）** のテスト方針を原則とします。
 
 1. **モック対象の限定**:
-   - モックはシステム境界（`globalThis.fetch`、外部 API クライアント（`graph-client` 等）、外部認証セッション、ブラウザ API 等の外部 I/O）のみに限定すること（MUST）。
+   - モックはシステム境界（HTTP 通信は **MSW**、外部 API クライアント（`graph-client` 等）、外部認証セッション、ブラウザ API 等の外部 I/O）のみに限定すること（MUST）。
+   - HTTP 通信のモックは `globalThis.fetch` 等の直接代入・`vi.stubGlobal("fetch", ...)`・`Object.defineProperty(..., "fetch", ...)`・`vi.spyOn(globalThis, "fetch")` を禁止し、Small は `mswServer.use(...)`、Medium（Browser Mode）は `mswWorker.use(...)` を使用すること（MUST）。
 2. **内部モジュール・実ファイルシステムの利用**:
    - アプリ内部のモジュール・関数・サービス・子コンポーネント同士は原則モックせず、実物を動かして入出力の振る舞いを検証すること（MUST）。
    - 一時ディレクトリ・一時ファイル出力を伴う処理は `node:fs/promises` / `fs/promises` をモックせず、`mkdtemp(path.join(os.tmpdir(), ...))` と `finally` での `rm` を用いて実ファイルシステム上で検証すること（MUST）。
 
 ## 5. 静的解析による機械検証
 
-`.only` / `.skip` 残存、条件付き `expect`、重複タイトル、フック／アサーション配置・構文、コメントアウト済みテスト、`for` ループ内テスト定義、英語のみのテストタイトル、一時採番プレフィックス、`node:fs/promises` / `fs/promises` モック、および未使用 `oxlint-disable` は、`pnpm lint`（設定正本: `.oxlintrc.json`）により機械検証されます。レビュー・セルフレビューでは、機械検知できない仕様網羅性・直列アサート排除・内部モジュール非モックなどの設計品質に集中してください。
+`.only` / `.skip` 残存、条件付き `expect`、重複タイトル、フック／アサーション配置・構文、コメントアウト済みテスト、`for` ループ内テスト定義、英語のみのテストタイトル、一時採番プレフィックス、`node:fs/promises` / `fs/promises` モック、`globalThis.fetch` 等の直接モック（`testing/no-global-fetch-mock`）、および未使用 `oxlint-disable` は、`pnpm lint`（設定定義: `.oxlintrc.json`）により機械検証されます。レビュー・セルフレビューでは、機械検知できない仕様網羅性・直列アサート排除・内部モジュール非モックなどの設計品質に集中してください。
 
 ## 6. Oxlint 設定・自作プラグインの検証方針（`oxlint 設定テスト`）
 

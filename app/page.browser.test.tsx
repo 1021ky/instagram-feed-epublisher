@@ -1,9 +1,11 @@
 /**
  * @file トップページの結合テスト。
  */
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import { mswWorker } from "../test-fakes/msw/browser";
 
 const authMocks = vi.hoisted(() => ({
   useSession: vi.fn(),
@@ -27,15 +29,6 @@ vi.mock("@/lib/auth-client", async (importOriginal) => {
 import Page from "./page";
 import { calculatePresetDates } from "@/features/feed-filter";
 
-const originalFetch = globalThis.fetch;
-
-/**
- * fetch モック引数からリクエスト URL 文字列を安全に取り出す。
- */
-function resolveFetchUrl(input: RequestInfo | URL): string {
-  return typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-}
-
 function createLoggedInSession(username = "alice") {
   return {
     data: {
@@ -48,13 +41,6 @@ function createLoggedInSession(username = "alice") {
     },
     isPending: false,
   };
-}
-
-function createJsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
 }
 
 async function renderDemoPage() {
@@ -73,14 +59,12 @@ describe("トップページ全体の結合振る舞い", () => {
     authMocks.useSession.mockReturnValue({ data: null, isPending: false });
     authMocks.signOut.mockResolvedValue(undefined);
     authMocks.signInWithInstagram.mockResolvedValue(undefined);
-    globalThis.fetch = vi.fn();
     vi.spyOn(window.URL, "createObjectURL").mockReturnValue("blob:mock-epub-url");
     vi.spyOn(window.URL, "revokeObjectURL").mockImplementation(() => {});
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   });
 
   afterEach(() => {
-    globalThis.fetch = originalFetch;
     vi.restoreAllMocks();
   });
 
@@ -93,9 +77,11 @@ describe("トップページ全体の結合振る舞い", () => {
       isPending: boolean;
     }) {
       authMocks.useSession.mockReturnValue(session);
-      globalThis.fetch = vi
-        .fn()
-        .mockResolvedValue(createJsonResponse({ hashtags: [], scannedPosts: 0 }));
+      mswWorker.use(
+        http.get("/api/instagram/hashtags", () =>
+          HttpResponse.json({ hashtags: [], scannedPosts: 0 }),
+        ),
+      );
 
       const screen = await render(<Page />);
       return {
@@ -229,12 +215,20 @@ describe("トップページ全体の結合振る舞い", () => {
 
   describe("EPUB 装丁設定と書き出しフロー", () => {
     it("章タイトルテンプレートが空欄で生成を実行すると Step 2 の入力欄へフォーカス誘導され、変更後はリクエストへ反映されること", async () => {
-      const fetchMock = vi.fn().mockResolvedValue(
-        new Response(new Blob(["mock-epub-binary"], { type: "application/epub+zip" }), {
-          status: 200,
+      const sentBodies: Array<{ chapterTitleTemplate: string; timeZone: string }> = [];
+      mswWorker.use(
+        http.post("/api/epub/demo", async ({ request }) => {
+          sentBodies.push(
+            (await request.json()) as { chapterTitleTemplate: string; timeZone: string },
+          );
+          return new HttpResponse(
+            new Blob(["mock-epub-binary"], { type: "application/epub+zip" }),
+            {
+              status: 200,
+            },
+          );
         }),
       );
-      globalThis.fetch = fetchMock;
 
       const { screen } = await renderDemoPage();
       const chapterTitleInput = screen.getByLabelText(/各ページのタイトル/);
@@ -244,21 +238,18 @@ describe("トップページ全体の結合振る舞い", () => {
 
       await expect.element(chapterTitleInput).toHaveAttribute("aria-invalid", "true");
       await expect.element(chapterTitleInput).toHaveFocus();
-      expect(fetchMock).not.toHaveBeenCalled();
+      expect(sentBodies).toHaveLength(0);
 
       await chapterTitleInput.fill("Day {N}: {YYYY/MM/DD}");
       await screen.getByRole("button", { name: /EPUBを生成してダウンロード/ }).click();
-      await expect.element(screen.getByRole("dialog")).toBeVisible();
+      await expect
+        .element(screen.getByRole("dialog").getByText("EPUBの準備ができました"))
+        .toBeVisible();
 
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      const [, requestInit] = fetchMock.mock.calls[0] as [string, RequestInit];
-      const sentBody = JSON.parse(typeof requestInit.body === "string" ? requestInit.body : "") as {
-        chapterTitleTemplate: string;
-        timeZone: string;
-      };
-      expect(sentBody.chapterTitleTemplate).toBe("Day {N}: {YYYY/MM/DD}");
-      expect(typeof sentBody.timeZone).toBe("string");
-      expect(sentBody.timeZone.length).toBeGreaterThan(0);
+      expect(sentBodies).toHaveLength(1);
+      expect(sentBodies[0].chapterTitleTemplate).toBe("Day {N}: {YYYY/MM/DD}");
+      expect(typeof sentBodies[0].timeZone).toBe("string");
+      expect(sentBodies[0].timeZone.length).toBeGreaterThan(0);
     });
 
     it("タイトル空欄で生成を実行するとエラー表示と入力欄フォーカスが行われ、推奨タイトル入力で解消されること", async () => {
@@ -277,12 +268,21 @@ describe("トップページ全体の結合振る舞い", () => {
     });
 
     it("表紙テーマをキーボード矢印キーで変更でき、選択テーマが EPUB 生成リクエストへ反映されること", async () => {
-      const fetchMock = vi.fn().mockResolvedValue(
-        new Response(new Blob(["mock-epub-binary"], { type: "application/epub+zip" }), {
-          status: 200,
+      const captured: Array<{ pathname: string; body: Record<string, unknown> }> = [];
+      mswWorker.use(
+        http.post("/api/epub/demo", async ({ request }) => {
+          captured.push({
+            pathname: new URL(request.url).pathname,
+            body: (await request.json()) as Record<string, unknown>,
+          });
+          return new HttpResponse(
+            new Blob(["mock-epub-binary"], { type: "application/epub+zip" }),
+            {
+              status: 200,
+            },
+          );
         }),
       );
-      globalThis.fetch = fetchMock;
 
       const { screen } = await renderDemoPage();
       const themeGroup = screen.getByRole("group", { name: "表紙テーマ" });
@@ -294,12 +294,13 @@ describe("トップページ全体の結合振る舞い", () => {
         .toHaveAttribute("data-theme-id", "slate");
 
       await screen.getByRole("button", { name: /EPUBを生成してダウンロード/ }).click();
-      await expect.element(screen.getByRole("dialog")).toBeVisible();
+      await expect
+        .element(screen.getByRole("dialog").getByText("EPUBの準備ができました"))
+        .toBeVisible();
 
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      const [requestUrl, requestInit] = fetchMock.mock.calls[0] as [string, RequestInit];
-      expect(requestUrl).toBe("/api/epub/demo");
-      const sentBody = JSON.parse(typeof requestInit.body === "string" ? requestInit.body : "") as {
+      expect(captured).toHaveLength(1);
+      expect(captured[0].pathname).toBe("/api/epub/demo");
+      const sentBody = captured[0].body as {
         coverTheme: string;
         metadata: { title: string };
         selectedMediaIds: string[];
@@ -312,10 +313,14 @@ describe("トップページ全体の結合振る舞い", () => {
     });
 
     it("EPUB 生成完了モーダル表示中は背面が inert 化され、閉じた後も完了バナーから再表示できること", async () => {
-      globalThis.fetch = vi.fn().mockResolvedValue(
-        new Response(new Blob(["mock-epub-binary"], { type: "application/epub+zip" }), {
-          status: 200,
-        }),
+      mswWorker.use(
+        http.post(
+          "/api/epub/demo",
+          () =>
+            new HttpResponse(new Blob(["mock-epub-binary"], { type: "application/epub+zip" }), {
+              status: 200,
+            }),
+        ),
       );
 
       const { screen } = await renderDemoPage();
@@ -336,9 +341,11 @@ describe("トップページ全体の結合振る舞い", () => {
     });
 
     it("EPUB 生成 API が失敗した場合、エラーモーダルが表示されること", async () => {
-      globalThis.fetch = vi
-        .fn()
-        .mockResolvedValue(createJsonResponse({ error: "画像取得に失敗しました" }, 500));
+      mswWorker.use(
+        http.post("/api/epub/demo", () =>
+          HttpResponse.json({ error: "画像取得に失敗しました" }, { status: 500 }),
+        ),
+      );
 
       const { screen } = await renderDemoPage();
       await screen.getByRole("button", { name: /EPUBを生成してダウンロード/ }).click();
@@ -352,16 +359,15 @@ describe("トップページ全体の結合振る舞い", () => {
 
   describe("ログイン済み時のフィルター・認証・退会フロー", () => {
     function setupLoggedInFeedApiMock() {
-      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-        const url = resolveFetchUrl(input);
-        if (url.startsWith("/api/instagram/hashtags")) {
-          return createJsonResponse({
+      mswWorker.use(
+        http.get("/api/instagram/hashtags", () =>
+          HttpResponse.json({
             hashtags: [{ tag: "京都カフェ", count: 3, lastUsedAt: "2026-09-20T09:00:00.000Z" }],
             scannedPosts: 5,
-          });
-        }
-        if (url.startsWith("/api/instagram/media")) {
-          return createJsonResponse({
+          }),
+        ),
+        http.get("/api/instagram/media", () =>
+          HttpResponse.json({
             items: [
               {
                 id: "post-1",
@@ -373,10 +379,9 @@ describe("トップページ全体の結合振る舞い", () => {
                 permalink: "https://www.instagram.com/p/post1/",
               },
             ],
-          });
-        }
-        return new Response("Not Found", { status: 404 });
-      }) as typeof fetch;
+          }),
+        ),
+      );
     }
 
     it("ハッシュタグ候補チップの選択と期間プリセット切替で入力欄が連動すること", async () => {
@@ -439,9 +444,11 @@ describe("トップページ全体の結合振る舞い", () => {
       authMocks.signOut.mockImplementation(async () => {
         currentSession = { data: null, isPending: false };
       });
-      globalThis.fetch = vi
-        .fn()
-        .mockResolvedValue(createJsonResponse({ hashtags: [], scannedPosts: 0 }));
+      mswWorker.use(
+        http.get("/api/instagram/hashtags", () =>
+          HttpResponse.json({ hashtags: [], scannedPosts: 0 }),
+        ),
+      );
 
       const screen = await render(<Page />);
       await screen.getByRole("button", { name: "ログアウト" }).click();
@@ -459,9 +466,11 @@ describe("トップページ全体の結合振る舞い", () => {
 
     it("退会モーダルを開くと背面が inert 化され、Escape キーで閉じられること", async () => {
       authMocks.useSession.mockReturnValue(createLoggedInSession("alice"));
-      globalThis.fetch = vi
-        .fn()
-        .mockResolvedValue(createJsonResponse({ hashtags: [], scannedPosts: 0 }));
+      mswWorker.use(
+        http.get("/api/instagram/hashtags", () =>
+          HttpResponse.json({ hashtags: [], scannedPosts: 0 }),
+        ),
+      );
 
       const screen = await render(<Page />);
       await screen.getByRole("button", { name: "退会して連携を解除" }).click();
@@ -478,20 +487,18 @@ describe("トップページ全体の結合振る舞い", () => {
       authMocks.useSession.mockReturnValue(createLoggedInSession("alice"));
 
       let deleteAttempt = 0;
-      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-        const url = resolveFetchUrl(input);
-        if (url.startsWith("/api/instagram/hashtags")) {
-          return createJsonResponse({ hashtags: [], scannedPosts: 0 });
-        }
-        if (url === "/api/user/delete") {
+      mswWorker.use(
+        http.get("/api/instagram/hashtags", () =>
+          HttpResponse.json({ hashtags: [], scannedPosts: 0 }),
+        ),
+        http.post("/api/user/delete", () => {
           deleteAttempt += 1;
           if (deleteAttempt === 1) {
-            return createJsonResponse({ error: "セッション破棄に失敗しました" }, 500);
+            return HttpResponse.json({ error: "セッション破棄に失敗しました" }, { status: 500 });
           }
-          return createJsonResponse({ ok: true });
-        }
-        return new Response("Not Found", { status: 404 });
-      }) as typeof fetch;
+          return HttpResponse.json({ ok: true });
+        }),
+      );
 
       const screen = await render(<Page />);
       await screen.getByRole("button", { name: "退会して連携を解除" }).click();

@@ -37,11 +37,12 @@
 **Constraints:**
 
 - **古典派モック方針（Small / Medium 共通・MUST）**:
-  - モックはシステム境界（`globalThis.fetch`、外部 API クライアント（`graph-client` 等）、外部認証セッション、ブラウザ API 等の外部 I/O）のみに限定すること。
+  - モックはシステム境界（HTTP 通信は **MSW**、外部 API クライアント（`graph-client` 等）、外部認証セッション、ブラウザ API 等の外部 I/O）のみに限定すること。
+  - HTTP 通信の差し替えは `globalThis.fetch` 等の直接モックを使用せず（`pnpm lint` の `testing/no-global-fetch-mock` で禁止）、Small は `mswServer.use(...)`、Medium は `mswWorker.use(...)` を使用すること（MUST）。
   - アプリ内部のモジュール・関数・サービス・子コンポーネント同士はモックせず実物を動かして振る舞いを検証し、リファクタリング耐性を担保すること。
   - 一時ファイル出力を伴う処理（EPUB 生成・表紙画像生成等）の検証では `node:fs/promises` / `fs/promises` をモックせず（`pnpm lint` で禁止）、`mkdtemp(path.join(os.tmpdir(), ...))` と `finally` での `rm(..., { recursive: true, force: true })` を用いて実ファイルシステム上で検証すること。
 - トップレベル `vi.mock(...)` と `afterEach(() => vi.restoreAllMocks())` を併用する場合は、`beforeEach` 内でモックのデフォルト戻り値を毎回明示的に設定し、2件目以降のテストで `undefined` になる順序依存を防ぐこと（MUST）。
-- `process.env` や `globalThis.fetch` を書き換えるテストでは、元の値を退避し `afterEach` で確実に復元すること（MUST）。
+- `process.env` を書き換えるテストでは、元の値を退避し `afterEach` で確実に復元すること（MUST）。
 - React コンポーネントは Small テスト（`*.test.tsx` / `renderToStaticMarkup`）と Medium テスト（`*.browser.test.tsx` / Vitest Browser Mode）を使い分け、BFF・認証を含む主要導線は Playwright E2E で検証すること（SHOULD）。
 - Route Handler 等の結合テストで OpenAPI 定義対象エンドポイントを扱う場合は、`scripts/openapi-contract.mjs`（`yaml` + `ajv/dist/2020` + `ajv-formats`）の `assertValidOpenApiSchema` で実 HTTP レスポンス JSON の OpenAPI 仕様準拠チェックもあわせて実施すること（SHOULD）。
 
@@ -51,6 +52,6 @@
 
 **Constraints:**
 
-- テスト品質（`.only` / `.skip`、条件付き `expect`、重複タイトル、フック／`expect` 配置・構文、コメントアウト済みテスト、`for` ループ内テスト定義）、テスト表記（日本語タイトル必須・一時採番禁止）、`node:fs/promises` モック禁止、および未使用 `oxlint-disable` 残存は `pnpm lint`（設定正本: `.oxlintrc.json`）で機械検証される。
+- テスト品質（`.only` / `.skip`、条件付き `expect`、重複タイトル、フック／`expect` 配置・構文、コメントアウト済みテスト、`for` ループ内テスト定義）、テスト表記（日本語タイトル必須・一時採番禁止）、`node:fs/promises` モック禁止、`globalThis.fetch` 等の直接モック禁止（`testing/no-global-fetch-mock`）、および未使用 `oxlint-disable` 残存は `pnpm lint`（設定正本: `.oxlintrc.json`）で機械検証される。
 - `pnpm test`、`pnpm lint`、`pnpm format:check`、`pnpm typecheck`（完了前は `pnpm verify`）を実行し、エラー・新規警告 0 件で通過することを確認すること（MUST）。
 - セルフレビューでは機械検知できない観点（境界値の網羅、直列アサート・コピペ `it` の排除、内部モジュール非モック、1 テスト 1 責務、`RuleTester` ケース名やコメントの日本語統一・一時採番残存なし）を確認すること（MUST）。

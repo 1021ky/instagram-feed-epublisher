@@ -1,42 +1,42 @@
 /**
- * @file Instagram クライアント API ラッパーの単体テスト。
+ * @file Instagram クライアント API ラッパーのブラウザテスト（MSW Service Worker 駆動）。
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
 import { fetchHashtagSuggestions, fetchInstagramFeed } from "@/lib/client/instagram";
-
-/** テスト実行後にグローバル fetch を復元するための退避参照 */
-const originalFetch = globalThis.fetch;
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  vi.restoreAllMocks();
-});
+import { mswWorker } from "../../../test-fakes/msw/browser";
 
 describe("Instagram クライアント API ヘルパー", () => {
   it("fetchInstagramFeed が正常応答時に投稿アイテム一覧を返す", async () => {
-    const response = {
-      ok: true,
-      json: async () => ({ items: [{ id: "1", media_url: "x", permalink: "p", timestamp: "t" }] }),
-    } as Response;
-    const fetchMock = vi.fn().mockResolvedValue(response);
-    globalThis.fetch = fetchMock;
+    const captured: Array<{ pathWithSearch: string; credentials: RequestCredentials }> = [];
+    mswWorker.use(
+      http.get("/api/instagram/media", ({ request }) => {
+        const url = new URL(request.url);
+        captured.push({
+          pathWithSearch: `${url.pathname}${url.search}`,
+          credentials: request.credentials,
+        });
+        return HttpResponse.json({
+          items: [{ id: "1", media_url: "x", permalink: "p", timestamp: "t" }],
+        });
+      }),
+    );
 
     const items = await fetchInstagramFeed({ maxCount: 10, sortOrder: "asc" });
     expect(items).toHaveLength(1);
     expect(items[0]?.id).toBe("1");
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/instagram/media?maxCount=10&sortOrder=asc",
-      expect.objectContaining({ credentials: "include" }),
-    );
+    expect(captured).toEqual([
+      {
+        pathWithSearch: "/api/instagram/media?maxCount=10&sortOrder=asc",
+        credentials: "include",
+      },
+    ]);
   });
 
   it("fetchInstagramFeed がエラー応答時に例外を送出する", async () => {
-    const response = {
-      ok: false,
-      status: 500,
-      text: async () => "error message",
-    } as Response;
-    globalThis.fetch = vi.fn().mockResolvedValue(response);
+    mswWorker.use(
+      http.get("/api/instagram/media", () => HttpResponse.text("error message", { status: 500 })),
+    );
 
     await expect(fetchInstagramFeed({ maxCount: 10 })).rejects.toThrow(
       "フィード取得に失敗しました",
@@ -44,17 +44,23 @@ describe("Instagram クライアント API ヘルパー", () => {
   });
 
   it("fetchHashtagSuggestions が正常応答時にハッシュタグ候補一覧を返す", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        hashtags: [
-          { tag: "100日チャレンジ", count: 12, lastUsedAt: "2026-10-20T09:00:00.000Z" },
-          { tag: "京都カフェ", count: 5, lastUsedAt: "2026-10-18T09:00:00.000Z" },
-        ],
-        scannedPosts: 50,
+    const captured: Array<{ pathWithSearch: string; credentials: RequestCredentials }> = [];
+    mswWorker.use(
+      http.get("/api/instagram/hashtags", ({ request }) => {
+        const url = new URL(request.url);
+        captured.push({
+          pathWithSearch: `${url.pathname}${url.search}`,
+          credentials: request.credentials,
+        });
+        return HttpResponse.json({
+          hashtags: [
+            { tag: "100日チャレンジ", count: 12, lastUsedAt: "2026-10-20T09:00:00.000Z" },
+            { tag: "京都カフェ", count: 5, lastUsedAt: "2026-10-18T09:00:00.000Z" },
+          ],
+          scannedPosts: 50,
+        });
       }),
-    });
-    globalThis.fetch = fetchMock;
+    );
 
     const suggestions = await fetchHashtagSuggestions(15);
     expect(suggestions).toHaveLength(2);
@@ -63,32 +69,41 @@ describe("Instagram クライアント API ヘルパー", () => {
       count: 12,
       lastUsedAt: "2026-10-20T09:00:00.000Z",
     });
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/instagram/hashtags?limit=15",
-      expect.objectContaining({ credentials: "include" }),
-    );
+    expect(captured).toEqual([
+      {
+        pathWithSearch: "/api/instagram/hashtags?limit=15",
+        credentials: "include",
+      },
+    ]);
   });
 
   it("fetchHashtagSuggestions が引数省略時に limit=20 を使い、空の候補配列を返す", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ hashtags: [], scannedPosts: 0 }),
-    });
-    globalThis.fetch = fetchMock;
+    const captured: Array<{ pathWithSearch: string; credentials: RequestCredentials }> = [];
+    mswWorker.use(
+      http.get("/api/instagram/hashtags", ({ request }) => {
+        const url = new URL(request.url);
+        captured.push({
+          pathWithSearch: `${url.pathname}${url.search}`,
+          credentials: request.credentials,
+        });
+        return HttpResponse.json({ hashtags: [], scannedPosts: 0 });
+      }),
+    );
 
     const suggestions = await fetchHashtagSuggestions();
     expect(suggestions).toEqual([]);
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/instagram/hashtags?limit=20",
-      expect.objectContaining({ credentials: "include" }),
-    );
+    expect(captured).toEqual([
+      {
+        pathWithSearch: "/api/instagram/hashtags?limit=20",
+        credentials: "include",
+      },
+    ]);
   });
 
   it("fetchHashtagSuggestions が契約違反レスポンス（hashtags 欠落）受信時に Zod 検証エラーを送出する", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ scannedPosts: 0 }),
-    });
+    mswWorker.use(
+      http.get("/api/instagram/hashtags", () => HttpResponse.json({ scannedPosts: 0 })),
+    );
 
     await expect(fetchHashtagSuggestions()).rejects.toThrow(
       "ハッシュタグ候補の取得に失敗しました: レスポンス形式が不正です",
@@ -96,10 +111,7 @@ describe("Instagram クライアント API ヘルパー", () => {
   });
 
   it("fetchInstagramFeed が契約違反レスポンス（items 欠落）受信時に Zod 検証エラーを送出する", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: [] }),
-    });
+    mswWorker.use(http.get("/api/instagram/media", () => HttpResponse.json({ data: [] })));
 
     await expect(fetchInstagramFeed({ maxCount: 10 })).rejects.toThrow(
       "フィード取得に失敗しました: レスポンス形式が不正です",
@@ -128,11 +140,7 @@ describe("Instagram クライアント API ヘルパー", () => {
   ])(
     "fetchHashtagSuggestions が $label のエラー応答時にステータスと詳細を含む例外を送出する",
     async ({ status, text, expected }) => {
-      globalThis.fetch = vi.fn().mockResolvedValue({
-        ok: false,
-        status,
-        text: async () => text,
-      });
+      mswWorker.use(http.get("/api/instagram/hashtags", () => HttpResponse.text(text, { status })));
 
       await expect(fetchHashtagSuggestions()).rejects.toThrow(expected);
     },

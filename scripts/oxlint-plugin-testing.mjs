@@ -1,7 +1,8 @@
 /**
  * @file テストコード（Vitest `*.test.{ts,tsx}` および Playwright `e2e/*.spec.ts`）における
- * 表記規約（日本語タイトル必須・一時採番 `UT-`/`IT-`/`TC-`/`E2E-` 禁止）および
- * 古典派モック規約（`node:fs/promises` / `fs/promises` モック禁止）を強制するカスタム Oxlint JS プラグイン。
+ * 表記規約（日本語タイトル必須・一時採番 `UT-`/`IT-`/`TC-`/`E2E-` 禁止）、
+ * 古典派モック規約（`node:fs/promises` / `fs/promises` モック禁止）、および
+ * HTTP モック統一規約（`globalThis.fetch` 等の直接モック禁止・MSW 使用強制）を強制するカスタム Oxlint JS プラグイン。
  */
 
 /** テストタイトルに日本語が含まれているかを判定する正規表現（ひらがな・カタカナ・漢字） */
@@ -38,6 +39,53 @@ const FORBIDDEN_FS_PROMISES_MODULES = new Set(["node:fs/promises", "fs/promises"
 
 /** `vi` オブジェクト上でモジュールモック登録を行うメソッド名集合 */
 const VI_MOCK_METHODS = new Set(["mock", "doMock"]);
+
+/** グローバル `fetch` を保持しうるルート識別子集合 */
+const GLOBAL_OBJECT_IDENTIFIERS = new Set(["globalThis", "window", "global", "self"]);
+
+/**
+ * AST ノードから補間なしの静的文字列値を抽出する。
+ *
+ * @param node - AST ノード
+ * @returns 静的文字列値、または解決できない場合は `null`
+ */
+function extractStaticStringValue(node) {
+  if (!node) {
+    return null;
+  }
+  if (node.type === "Literal" && typeof node.value === "string") {
+    return node.value;
+  }
+  if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
+    return node.quasis[0]?.value.cooked ?? node.quasis[0]?.value.raw ?? null;
+  }
+  return null;
+}
+
+/**
+ * AST ノードがグローバルオブジェクト（`globalThis` / `window` / `global` / `self`）識別子か判定する。
+ *
+ * @param node - AST ノード
+ * @returns グローバルオブジェクト識別子であれば `true`
+ */
+function isGlobalObjectIdentifier(node) {
+  return node?.type === "Identifier" && GLOBAL_OBJECT_IDENTIFIERS.has(node.name);
+}
+
+/**
+ * メンバー式のプロパティ名が静的に `"fetch"` かどうかを判定する。
+ *
+ * ドット記法（`.fetch`）・文字列リテラル添字（`["fetch"]`）・補間なしテンプレート（`` [`fetch`] ``）に対応する。
+ *
+ * @param node - MemberExpression ノード
+ * @returns プロパティ名が静的に `"fetch"` であれば `true`
+ */
+function isFetchMemberProperty(node) {
+  if (!node.computed) {
+    return node.property?.type === "Identifier" && node.property.name === "fetch";
+  }
+  return extractStaticStringValue(node.property) === "fetch";
+}
 
 /**
  * 呼び出し式ノードの callee が Vitest / Playwright のテストまたはスイート定義かどうかを判定する。
@@ -253,6 +301,83 @@ export const rules = {
               node: moduleArg,
               message: `Mocking \`${specifier}\` via \`${callee.object.name}.${callee.property.name}()\` is forbidden. Verify file I/O against a real temporary directory (\`mkdtemp\` + \`rm\` in \`finally\`).`,
             });
+          }
+        },
+      };
+    },
+  },
+  "no-global-fetch-mock": {
+    meta: {
+      type: "problem",
+      docs: {
+        description:
+          "Disallow mocking or reassigning global `fetch` directly in tests. Use MSW (`mswServer.use` / `mswWorker.use` with `http.*` and `HttpResponse.*`) instead.",
+      },
+    },
+    /**
+     * グローバル `fetch` への直接代入・`vi.stubGlobal`・`Object.defineProperty`・`vi.spyOn` を検出するビジターを生成する。
+     */
+    create(context) {
+      const message =
+        "Direct mocking or reassignment of global `fetch` is forbidden in tests. Use MSW (`mswServer.use` / `mswWorker.use` with `http.*` and `HttpResponse.*`) instead.";
+
+      return {
+        /**
+         * `globalThis.fetch = ...` / `window.fetch = ...` / `fetch = ...` の直接代入を報告する。
+         */
+        AssignmentExpression(node) {
+          const { left } = node;
+          if (left?.type === "Identifier" && left.name === "fetch") {
+            context.report({ node: left, message });
+            return;
+          }
+          if (
+            left?.type === "MemberExpression" &&
+            isGlobalObjectIdentifier(left.object) &&
+            isFetchMemberProperty(left)
+          ) {
+            context.report({ node: left, message });
+          }
+        },
+
+        /**
+         * `vi.stubGlobal("fetch", ...)`・`Object.defineProperty(globalThis, "fetch", ...)`・
+         * `vi.spyOn(globalThis, "fetch")` 呼び出しを報告する。
+         */
+        CallExpression(node) {
+          const { callee } = node;
+          if (callee?.type !== "MemberExpression" || callee.computed) {
+            return;
+          }
+          const objectName = callee.object?.type === "Identifier" ? callee.object.name : null;
+          const propName = callee.property?.type === "Identifier" ? callee.property.name : null;
+
+          if (
+            (objectName === "vi" || objectName === "vitest") &&
+            propName === "stubGlobal" &&
+            extractStaticStringValue(node.arguments[0]) === "fetch"
+          ) {
+            context.report({ node, message });
+            return;
+          }
+
+          if (
+            objectName === "Object" &&
+            propName === "defineProperty" &&
+            isGlobalObjectIdentifier(node.arguments[0]) &&
+            extractStaticStringValue(node.arguments[1]) === "fetch"
+          ) {
+            context.report({ node, message });
+            return;
+          }
+
+          if (
+            (objectName === "vi" || objectName === "vitest") &&
+            propName === "spyOn" &&
+            isGlobalObjectIdentifier(node.arguments[0]) &&
+            extractStaticStringValue(node.arguments[1]) === "fetch"
+          ) {
+            context.report({ node, message });
           }
         },
       };
