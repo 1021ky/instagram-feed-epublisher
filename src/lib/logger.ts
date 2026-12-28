@@ -15,6 +15,7 @@ import {
   type LoggerConfig,
   type LogLevel,
   type LogRecord,
+  sanitizeControlSequences,
   type Sink,
 } from "@logtape/logtape";
 import winston from "winston";
@@ -221,6 +222,27 @@ function appendSafeMetadata(
 }
 
 /**
+ * JSON 文字列内の DEL (`U+007F`) および C1 制御文字 (`U+0080`–`U+009F`) を `\uXXXX` へエスケープする。
+ * `JSON.stringify()` がそのまま出力する 8 ビット CSI (`U+009B`) / OSC (`U+009D`) 等を無害化しつつ、
+ * `JSON.parse()` での往復同一性を維持する（LogTape 2.3.7 の `getJsonLinesFormatter()` 相当）。
+ */
+function escapeJsonControlChars(json: string): string {
+  let result: string | null = null;
+  for (let i = 0; i < json.length; i++) {
+    const code = json.charCodeAt(i);
+    if (code >= 0x7f && code <= 0x9f) {
+      if (result === null) {
+        result = json.slice(0, i);
+      }
+      result += `\\u${code.toString(16).padStart(4, "0")}`;
+    } else if (result !== null) {
+      result += json[i];
+    }
+  }
+  return result ?? json;
+}
+
+/**
  * Winston の TransformableInfo を Cloud Logging 互換の 1 行 JSON 文字列へ整形する。
  */
 function formatCloudLoggingJson(info: winston.Logform.TransformableInfo): string {
@@ -234,7 +256,7 @@ function formatCloudLoggingJson(info: winston.Logform.TransformableInfo): string
       message: envelope.message,
     };
     appendSafeMetadata(payload, envelope.properties, RESERVED_CLOUD_FIELDS);
-    return JSON.stringify(payload);
+    return escapeJsonControlChars(JSON.stringify(payload));
   }
 
   const { level, message, timestamp, category, severity, ...rest } = info;
@@ -254,7 +276,7 @@ function formatCloudLoggingJson(info: winston.Logform.TransformableInfo): string
           : formatPlainInterpolatedValue(message),
   };
   appendSafeMetadata(payload, rest, RESERVED_CLOUD_FIELDS);
-  return JSON.stringify(payload);
+  return escapeJsonControlChars(JSON.stringify(payload));
 }
 
 /**
@@ -313,7 +335,9 @@ function createLogTapeWinstonSink(
       return;
     }
 
-    const devMessage = category.length > 0 ? `[${category}] ${plainMessage}` : plainMessage;
+    const safeCategory = sanitizeControlSequences(category, { sgr: "escape", newlines: "escape" });
+    const safeMessage = sanitizeControlSequences(plainMessage);
+    const devMessage = safeCategory.length > 0 ? `[${safeCategory}] ${safeMessage}` : safeMessage;
     const devPayload: Record<string, unknown> = {};
     appendSafeMetadata(devPayload, record.properties, RESERVED_DEV_FIELDS);
     winstonLogger.log({
@@ -445,6 +469,7 @@ export function configureServerLogger(
           category: ["logtape", "meta"],
           lowestLevel: null,
           sinks: [],
+          parentSinks: "override",
         },
       ]
     : [
@@ -457,6 +482,7 @@ export function configureServerLogger(
           category: ["logtape", "meta"],
           lowestLevel: "warning",
           sinks: ["winston"],
+          parentSinks: "override",
         },
       ];
 

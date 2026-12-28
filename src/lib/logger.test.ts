@@ -365,6 +365,61 @@ describe("サーバー構造化ロガー (logger)", () => {
         expect(parsedLines.map((entry) => entry.severity)).toEqual(["WARNING", "ERROR"]);
       });
     });
+
+    it("DEL および C1 制御文字 (U+007F–U+009F) を JSON \\uXXXX へエスケープしつつ JSON.parse 往復同一性を保つこと", async () => {
+      await withTempLogDir(async (logDir) => {
+        const memoryStdout = createMemoryStdout();
+        const configured = configureServerLogger(
+          { NODE_ENV: "production", LOG_LEVEL: "info" },
+          { stdout: memoryStdout.stream, logDir },
+        );
+
+        const rawMessage = `制御文字テスト${String.fromCharCode(0x7f)}${String.fromCharCode(0x9b)}31m${String.fromCharCode(0x9d)}0;title`;
+
+        try {
+          getLogger("api.epub").warn(rawMessage, {
+            detail: `val${String.fromCharCode(0x80)}${String.fromCharCode(0x9f)}`,
+          });
+        } finally {
+          await configured.close();
+        }
+
+        const lines = memoryStdout.getLines();
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain("\\u007f");
+        expect(lines[0]).toContain("\\u009b");
+        expect(lines[0]).toContain("\\u009d");
+        expect(lines[0]).toContain("\\u0080");
+        expect(lines[0]).toContain("\\u009f");
+
+        const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+        expect(parsed.message).toBe(rawMessage);
+        expect(parsed.detail).toBe(`val${String.fromCharCode(0x80)}${String.fromCharCode(0x9f)}`);
+      });
+    });
+
+    it("logtape.meta カテゴリへの警告ログがルートシンクへ二重出力されないこと", async () => {
+      await withTempLogDir(async (logDir) => {
+        const memoryStdout = createMemoryStdout();
+        const configured = configureServerLogger(
+          { NODE_ENV: "production", LOG_LEVEL: "info" },
+          { stdout: memoryStdout.stream, logDir },
+        );
+
+        try {
+          getLogger(["logtape", "meta"]).warn("meta warning check");
+        } finally {
+          await configured.close();
+        }
+
+        const lines = memoryStdout.getLines();
+        expect(lines).toHaveLength(1);
+        const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+        expect(parsed.category).toBe("logtape.meta");
+        expect(parsed.severity).toBe("WARNING");
+        expect(parsed.message).toBe("meta warning check");
+      });
+    });
   });
 
   describe("ログ抑止 (NODE_ENV=test / LOG_LEVEL=silent)", () => {
@@ -463,6 +518,30 @@ describe("サーバー構造化ロガー (logger)", () => {
         const fileEntry = JSON.parse(content.trim()) as Record<string, unknown>;
         expect(fileEntry.message).toBe("[api.auth] Nested log directory test");
         expect(fileEntry.ok).toBe(true);
+      });
+    });
+    it("開発環境コンソール出力ではメッセージ・カテゴリの危険な制御文字・ANSI シーケンスを無害化すること", async () => {
+      await withTempLogDir(async (logDir) => {
+        const memoryStdout = createMemoryStdout();
+        const configured = configureServerLogger(
+          { NODE_ENV: "development", LOG_LEVEL: "info" },
+          { stdout: memoryStdout.stream, logDir },
+        );
+
+        const esc = String.fromCharCode(0x1b);
+        const csi8Bit = String.fromCharCode(0x9b);
+
+        try {
+          getLogger(`cat${esc}[31m\nspoof`).info(`clear${esc}[2J hidden${esc}[8m c1${csi8Bit}31m`);
+        } finally {
+          await configured.close();
+        }
+
+        const output = memoryStdout.getOutput();
+        expect(output).toContain("[cat\\x1b[31m\\nspoof]");
+        expect(output).toContain(`clear\\x1b[2J hidden${esc}[8m c1\\x9b31m${esc}[0m`);
+        expect(output).not.toContain(`${esc}[2J`);
+        expect(output).not.toContain(csi8Bit);
       });
     });
   });
